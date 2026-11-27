@@ -1011,23 +1011,23 @@
   },
   {
     "id": "B02-007",
-    "status": "Niet gestart",
-    "validatie": "Niet getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "VOORTGANG.md, S-P2-120 ([2]). Commit 5916f82 en tests/e2e/test_incidenten.py::test_onderzoek_en_herstel_voorstellen_zonder_uitvoering dekken het bestaande runbookvoorstel en de veilige modus.",
-    "blokkade": "",
-    "opmerking": "VERSIE 2: De herstelketen die uitgevoerde pogingen telt en na twee mislukte pogingen stopt is uitgesteld.",
+    "status": "Bezig",
+    "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "VOORTGANG.md, S-P2-120 ([2]). Commit 5916f82 en tests/e2e/test_incidenten.py::test_onderzoek_en_herstel_voorstellen_zonder_uitvoering dekken het bestaande runbookvoorstel en de veilige modus. S-P2-120 unitproef. apps/api/tests/unit/test_runbooks.py en apps/web/tests/unit/incident-herstel.test.tsx.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): D09 en een echte aanbieder staan open.",
+    "opmerking": "De unitproef controleert de runbookkeuze en de link naar de opgeslagen preview. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "B02-008",
-    "status": "Niet gestart",
-    "validatie": "Niet getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "VOORTGANG.md, S-P2-120 ([2]). De bestaande updatecontrole in f7111a4 is gedekt door apps/executor/tests/test_checkpoint.py. Deze proeven beginnen bij een updateverzoek.",
-    "blokkade": "",
-    "opmerking": "VERSIE 2: AI-voorstellen voor code- en configuratiewijzigingen met eigen tests en goedkeuring zijn uitgesteld.",
+    "status": "Bezig",
+    "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "VOORTGANG.md, S-P2-120 ([2]). De bestaande updatecontrole in f7111a4 is gedekt door apps/executor/tests/test_checkpoint.py. Deze proeven beginnen bij een updateverzoek. S-P2-120 unitproef. apps/api/tests/unit/test_ai_updateproef.py.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): D09 en een echte aanbieder staan open.",
+    "opmerking": "De unitproef controleert het parameterschema voor de opgegeven updatekandidaat. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "B02-010",
@@ -1043,9 +1043,9 @@
     "id": "B02-012",
     "status": "Bezig",
     "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "S-P2-200. apps/web/tests/unit/ai-schermen.test.tsx controleert dat S-071 de ontbrekende bron uitlegt en geen wisactie of geslaagde vrijgave toont. De browserproef staat in apps/web/e2e/35-ai-schermen.spec.ts.",
-    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten (D09 open). Aanbevelingen, effectmeting en het afgebakend wissen vereisen de feedbackroutes van S-P2-120.",
-    "opmerking": "De unitvalidatie betreft de schermtoestand bij een ontbrekende bron. Opslaan en wissen met behoud van audit en logs staan open. Zie docs/ontwerp/HUB_P2_ONTWERP.md, S-071.",
+    "bewijs": "S-P2-200. apps/web/tests/unit/ai-schermen.test.tsx controleert dat S-071 de ontbrekende bron uitlegt en geen wisactie of geslaagde vrijgave toont. De browserproef staat in apps/web/e2e/35-ai-schermen.spec.ts. S-P2-120 unitproef. apps/api/tests/unit/test_ai_feedback.py.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): D09 en een echte aanbieder staan open.",
+    "opmerking": "De unitproef weigert feedback die een beleidsklasse meestuurt. De API voor eigen beheerfeedback is gebouwd. De aanbevelingenpagina wacht op effectmetingen. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"
   },
