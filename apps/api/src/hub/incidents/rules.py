@@ -373,6 +373,18 @@ def _hub(ev: EventIn) -> Signaal | None:
             samenvatting=f"Export {eid} mislukt: {reden}.",
             details=_safe_details(ev, ("status", "reason_code")),
         )
+    if et == "action.recovery.stopped":
+        return Signaal(
+            "probleem",
+            "herstel.gestopt",
+            f"{APP_ID}:herstel_gestopt:{eid}",
+            "Herstel gestopt na twee herstelpogingen",
+            "kritiek",
+            "hub:acties",
+            "incident",
+            eid,
+            samenvatting="Onderzoek de oorzaak van het oorspronkelijke incident voordat je verdergaat.",
+        )
     if et in ("action.run.failed", "action.run.succeeded", "action.outcome.clarified"):
         # Uitvoering van een actie via de executor (contract §8). Alleen een afwijking of een onbekende uitkomst is een
         # incident; een nette weigering of een mislukte TrueNAS-aanroep (toestand onveranderd) staat in de audit.

@@ -373,6 +373,12 @@ def apply_signal(db: Session, settings: Settings, sig: Signaal, ev: EventIn, now
 
         rb = runbook_for(inc)
         inc.runbook_id = rb.id if rb is not None else None
+        if rb and rb.herstart_voorstel and not inc.veilige_modus:
+            from hub.runbooks import herstel
+
+            doel = herstel.doelapp(db, inc)
+            if doel and len(herstel.pogingen(db, inc, f"app:{doel.runtime_id}")) >= 2:
+                herstel.stop(db, inc, now)
         if reopened and check_safe_mode(db, settings, inc, now):
             stats.meldingen += notify(db, inc, "veilige_modus", now)
         if opened or reopened or sig.meldt_elke_keer:

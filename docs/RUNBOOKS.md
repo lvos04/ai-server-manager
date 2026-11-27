@@ -1,12 +1,12 @@
 # Stappenplannen (B09-006)
 
 Gegenereerd uit `apps/api/src/hub/runbooks/catalogus.py` (`python -m hub export-runbooks`); niet met de hand
-bewerken. `runbook_hash`: `8cdd9fc1ca31694230654a3ab27b522bc449a8849f979663cf90c7ff9d0b8bf0`.
+bewerken. `runbook_hash`: `c4738415fd8ef72682bc449d1aaf5d97916abe94dbfd93d09aac996c960a50c4`.
 
 Elke stap is getypeerd: **Hub toont** (alleen lezen), **Zelf doen** (in een bestaande UI, nooit een
 terminal) of **Voorstel** (een actie uit de lijst met toegestane acties van de executor, contract §8, met
-minimale risicoklasse; de Hub voert niets zelf uit — uitvoering via policy-engine, goedkeuring en executor
-volgt in P2). Veilige modus: faalt een incident telkens opnieuw, dan stelt de Hub geen herstart meer voor.
+minimale risicoklasse). De Hub maakt een voorstel met de catalogushash. Een beheerder beoordeelt de
+preview. Na twee mislukte herstartpogingen gaat het incident in veilige modus en volgt een escalatie.
 
 ## Dienst offline of crasht (`service_offline`)
 
@@ -25,7 +25,7 @@ Een app of dienst is onbereikbaar, crasht of doet geen werk meer (ook: monitorin
 
 **Mitigeren**
 
-- Voorstel: Herstart de app één keer (alleen buiten de veilige modus). — `app.restart` (minimaal R1)
+- Voorstel: Stel bij een gemeten crash één herstart voor. Keur de preview goed en controleer de uitkomst. — `app.restart` (minimaal R1)
 - Zelf doen: Is de app bewust gestopt? Erken het incident en demp de regel 'App onbereikbaar' voor deze app.
 
 **Terugdraaien**

@@ -59,6 +59,7 @@ from hub.models import ActionRequest, Approval, Notification, NotificationChanne
 from hub.monitoring.alerts import ERNST_RANK
 from hub.redact import redact, redact_log_text, redact_text
 from hub.registry import EXECUTOR_APP_ID, service_base_url
+from hub.runbooks import herstel
 from hub.security import Role
 from hub.timeutil import iso, utcnow
 from hub.vault import Vault
@@ -169,6 +170,7 @@ def weergave(db: Session, req: ActionRequest) -> dict[str, Any]:
         "reason": redact_text(req.reden or ""),
         "actor": {"type": req.actor_type, "id": req.actor_id},
         "evidence_ids": redact(req.evidence_ids),
+        **({"runbook_hash": req.evidence_ids[2]} if herstel.gebonden(req) and len(req.evidence_ids or []) == 3 else {}),
         "risk_class": req.risk_class,
         "risk_claim": req.risk_claim,
         "risk_claim_genegeerd": req.risk_claim is not None,
@@ -850,6 +852,22 @@ def _hashes(req: ActionRequest) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ goedkeuren en afwijzen
+def _hercontroleer_advies(db: Session, req: ActionRequest, doel: Doel, principal: Principal, stap: str) -> None:
+    try:
+        herstel.hercontroleer(db, req, doel.staat)
+    except HubError as exc:
+        audit.record(
+            db,
+            actor_type="user",
+            actor_id=principal.name,
+            action="action.advice.blocked",
+            target_type="action_request",
+            target_id=str(req.id),
+            details={"stap": stap, "code": exc.code},
+        )
+        raise Bewaard(exc.status, exc.code, exc.message, exc.details) from None
+
+
 def keur_goed(
     db: Session,
     settings: Settings,
@@ -877,6 +895,7 @@ def keur_goed(
             {"status": req.status, "goedkeuring_nodig": _goedkeuring_nodig(req)},
         )
     actie, cls, _doel, preview, phash = _herbereken(db, settings, vault, policy, req, now, keyring)
+    _hercontroleer_advies(db, req, _doel, principal, "goedkeuren")
     anders = _neem_over(req, policy, cls, _doel, preview, phash, now)
     if not cls.requires_approval:
         # Het doel is niet meer kritiek of het beleid is gewijzigd: er valt niets meer goed te keuren.
@@ -1232,6 +1251,7 @@ def _sluit(
             **correlaties,
         },
     )
+    herstel.na_uitkomst(db, req)
     _event(db, req, status, {**(extra or {}), **correlaties})
     if was_onbekend and status != "onbekend":
         # De onzekerheid is weg: het incident "uitkomst onbekend" van dit verzoek mag dicht.
@@ -1740,6 +1760,7 @@ def voer_uit(
                 {"verwacht": oude_etag, "gevonden": doel.etag, **_hashes(req)},
             )
     _vergrendel_doel(db, req.action_id, req.doel_sleutel)
+    _hercontroleer_advies(db, req, doel, principal, "uitvoeren")
     blok, checkpoint = blok_mod.dynamisch(db, settings, policy, actie, cls, req, now=now)
     req.blokkades, req.bijgewerkt_op = blok, now
     if blok:

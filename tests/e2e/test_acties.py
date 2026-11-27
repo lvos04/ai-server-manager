@@ -2263,3 +2263,108 @@ def test_te_groot_of_onleesbaar_executorantwoord(stack: Stack, monkeypatch: pyte
     assert r.status_code == 502 and r.json()["code"] == "uitkomst_onbekend", r.text
     assert r.json()["details"]["reden"] == "executor_http_409", r.text
     assert haal(admin, x)["status"] == "onbekend"
+
+
+def _crashincident(stack: Stack, naam: str, *, soort: str = "alert.app-down") -> str:
+    from sqlalchemy import select
+
+    from hub.models import CatalogApp, Incident
+    from hub.timeutil import utcnow
+
+    app = stack.nas.app(naam)
+    assert app is not None
+    stack.nas._set_state(app, "CRASHED")
+    stack.vernieuw()
+    with stack.app.state.sessionmaker() as db:
+        cat = db.scalars(select(CatalogApp).where(CatalogApp.runtime_id == naam)).one()
+        nu = utcnow()
+        inc = Incident(
+            vingerafdruk=uuid.uuid4().hex,
+            soort=soort,
+            bron="hub:alerts",
+            titel="App gecrasht",
+            status="open",
+            ernst="kritiek",
+            onderwerp_type="app",
+            onderwerp_id=str(cat.id),
+            eerste_op=nu - timedelta(hours=1),
+            laatste_op=nu,
+            geopend_op=nu,
+        )
+        db.add(inc)
+        db.commit()
+        return str(inc.id)
+
+
+def test_runbook_van_crash_tot_escalatie_na_twee_pogingen(stack: Stack, periodic_run: Any) -> None:
+    from hub.models import ActionRequest
+    from hub.runbooks.catalogus import runbook_hash
+    from hub.timeutil import utcnow
+
+    admin, nas = stack.admin, stack.nas
+    iid = _crashincident(stack, "my-house")
+    pad = f"/api/v1/incidents/{iid}/herstel-voorstellen"
+
+    def nieuw() -> dict[str, Any]:
+        r = admin.post(pad, headers=idem())
+        assert r.status_code == 200 and r.json()["runbook_hash"] == runbook_hash(), r.text
+        return haal(admin, r.json())
+
+    # Een extra, vooraf goedgekeurd verzoek mag het budget later evenmin passeren.
+    eerder = nieuw()
+    assert keur_goed(admin, eerder).status_code == 200
+    nas.fail["app.redeploy"] = "herstartproef"
+    for poging in range(2):
+        if poging == 0:
+            v = nieuw()
+            assert v["evidence_ids"] == [f"incident:{iid}", "runbook:service_offline", runbook_hash()]
+        else:
+            # Ook een handmatige herstart in het appbeheer verbruikt het incidentbudget.
+            v = stel_voor(admin, "app.restart", app_target("my-house")).json()
+            assert v["actor"]["type"] == "user"
+        assert voer_uit(admin, v).json()["code"] == "goedkeuring_nodig"
+        assert keur_goed(admin, v).status_code == 200
+        r = voer_uit(admin, v)
+        assert (r.status_code, r.json()["code"]) == (502, "uitvoering_mislukt"), r.text
+        assert haal(admin, v)["status"] == "mislukt"
+        if poging == 0:
+            tussen = nieuw()
+            _geblokkeerd(keur_goed(admin, tussen), "cooldown")
+            # De eerste poging ligt voor de volgende proef buiten de tien minuten afkoeltijd.
+            with stack.app.state.sessionmaker() as db:
+                rij = db.get(ActionRequest, uuid.UUID(v["request_id"]))
+                rij.gestart_op = utcnow() - timedelta(minutes=11)
+                db.commit()
+    periodic_run("incidenten_bijwerken")
+    assert admin.get(f"/api/v1/incidents/{iid}").json()["veilige_modus"]["actief"]
+    reeks = admin.get(f"/api/v1/incidents/{iid}/onderzoek").json()["herstelreeks"]
+    assert reeks == {"pogingen": 2, "maximum": 2, "laatste_uitkomst": "mislukt"}
+    escalaties = _incidenten(admin, "herstel.gestopt")
+    assert len(escalaties) == 1 and escalaties[0]["onderwerp"]["id"] == iid
+    assert admin.post(pad, headers=idem()).json()["reden"] == "veilige_modus"
+    assert voer_uit(admin, eerder).json()["code"] == "herstel_gestopt"
+    assert schrijfaanroepen(nas) == ["app.redeploy", "app.redeploy"]
+
+
+def test_runbook_herstart_heeft_goedkeuring_readback_en_appbescherming(
+    stack: Stack, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    iid = _crashincident(stack, "my-house")
+    v = stack.admin.post(f"/api/v1/incidents/{iid}/herstel-voorstellen", headers=idem()).json()
+    actie = haal(stack.admin, v)
+    assert actie["runbook_hash"] == v["runbook_hash"] == actie["evidence_ids"][-1]
+    assert keur_goed(stack.admin, actie).status_code == 200
+    with monkeypatch.context() as wijziging:
+        wijziging.setattr("hub.runbooks.herstel.runbook_hash", lambda: "0" * 64)
+        assert voer_uit(stack.admin, actie).json()["code"] == "runbook_gewijzigd"
+        assert schrijfaanroepen(stack.nas) == []
+    r = voer_uit(stack.admin, actie)
+    assert r.status_code == 200 and r.json()["resultaat"]["methode"] == "app.redeploy", r.text
+    assert stack.nas.app("my-house")["state"] == "RUNNING"
+    beschermd = copy.deepcopy(stack.nas.app("my-house"))
+    beschermd["name"] = beschermd["id"] = "emby"
+    stack.nas.data["app.query"].append(beschermd)
+    inc = _crashincident(stack, "emby")
+    r = stack.admin.post(f"/api/v1/incidents/{inc}/herstel-voorstellen", headers=idem())
+    assert r.status_code == 403 and "emby_nooit_door_platform" in r.text
+    assert schrijfaanroepen(stack.nas) == ["app.redeploy"]

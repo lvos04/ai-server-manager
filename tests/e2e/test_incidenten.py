@@ -482,24 +482,28 @@ def test_alert_overgang_wordt_incident_zonder_dubbele_melding(
     assert done["readback"]["toestand"] == "hersteld" and done["readback"]["bron"] == "alert"
 
 
-def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(admin: Any, app: Any, periodic_run: Any) -> None:
+def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(
+    admin: Any, app: Any, periodic_run: Any, fake_nas: Any, worker_once: Any
+) -> None:
     """'Onderzoek' toont het runbook met ingevulde routes; 'Herstel voorstellen' geeft alleen een ActionProposal
     (uitvoerbaar: false), na herhaald falen geen herstart (veilige modus); opheffen kan alleen met reden + audit."""
+    from copy import deepcopy
+
+    from asm_policy.etag import app_etag
+    from nashelpers import connect, refresh
+
     from hub.events.envelope import emit
     from hub.models import CatalogApp
 
+    testapp = deepcopy(fake_nas.app("my-house"))
+    testapp["id"] = testapp["name"] = "prowlarr"
+    fake_nas._set_state(testapp, "CRASHED")
+    fake_nas.data["app.query"].append(testapp)
+    connect(admin, fake_nas)
+    refresh(admin, worker_once)
     with app.state.sessionmaker() as db:
-        cat = CatalogApp(
-            runtime_id="prowlarr",
-            naam="prowlarr",
-            adaptertype="truenas",
-            soort="derde",
-            installatiewijze="catalog_app",
-            runtime_staat="CRASHED",
-            image_digest="sha256:" + "a" * 64,
-        )
-        db.add(cat)
-        db.flush()
+        cat = db.scalars(select(CatalogApp).where(CatalogApp.runtime_id == "prowlarr")).one()
+        jobs_voor = db.scalar(select(func.count()).select_from(Job))
         cid = str(cat.id)
         rule = str(uuid.uuid4())
         t0 = datetime.now(UTC) - timedelta(minutes=30)
@@ -525,7 +529,7 @@ def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(admin: Any, app: Any
         alert("fired", t0)
         db.commit()
     periodic_run("incidenten_bijwerken")
-    inc = active(admin)[0]
+    inc = next(i for i in active(admin) if i["onderwerp"]["id"] == cid)
     assert inc["hypothese"]["sleutel"] == "app:crasht" and inc["hypothese"]["zekerheid"] == 0.7
     ond = admin.get(f"/api/v1/incidents/{inc['id']}/onderzoek").json()
     assert ond["runbook"]["id"] == "service_offline"
@@ -538,9 +542,16 @@ def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(admin: Any, app: Any
     v = out["voorstel"]
     assert v["action_id"] == "app.restart" and v["parameters"] == {}
     assert v["target"] == {"host_id": "nas-primary", "app_id": "prowlarr"}
-    assert v["expected_version"] == "sha256:" + "a" * 64 and v["risk_claim"] == "R1"
+    assert v["expected_version"] == app_etag(testapp, fake_nas.data["app.image.query"]) and v["risk_claim"] == "R1"
+    gekoppeld = admin.get(f"/api/v1/actions/{out['request_id']}").json()
+    assert gekoppeld["evidence_ids"] == [
+        f"incident:{inc['id']}",
+        "runbook:service_offline",
+        out["runbook_hash"],
+    ]
+    assert gekoppeld["status"] == "wacht_op_goedkeuring" and not fake_nas.mutations
     with app.state.sessionmaker() as db:
-        assert db.scalar(select(func.count()).select_from(Job)) == 0  # niets uitgevoerd of ingepland
+        assert db.scalar(select(func.count()).select_from(Job)) == jobs_voor  # alleen de eerdere inventarisatie
         for k in range(2):
             alert("resolved", t0 + timedelta(minutes=2 * k + 1))
             alert("fired", t0 + timedelta(minutes=2 * k + 2))

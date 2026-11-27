@@ -154,6 +154,7 @@ class PlanUit(BaseModel):
     actor: dict[str, str]
     risk_class: Literal["R0", "R1", "R2", "R3"]
     evidence_ids: list[str]
+    runbook_hash: str | None = None
     preview: dict[str, Any]
     preview_hash: str
     policy_hash: str

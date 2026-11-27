@@ -25,6 +25,7 @@ import { ROLE_LABEL, useRole } from "@/lib/session";
 import { ernstVan, zekerheidVan } from "@/lib/status";
 import { useAction } from "@/lib/use-action";
 import { useApi } from "@/lib/use-api";
+import { isUuid } from "@/lib/uuid";
 
 interface Bewijs {
   hypothese: Incident["hypothese"];
@@ -198,6 +199,18 @@ function Stappenplan({ data, Sub }: { data: Onderzoek; Sub: "h3" | "h4" }) {
       <p>
         <strong>{data.runbook.titel}.</strong> {data.runbook.scenario}
       </p>
+      {data.herstelreeks && (
+        <dl className="kv">
+          <dt>Herstelpogingen</dt>
+          <dd>{data.herstelreeks.pogingen} van {data.herstelreeks.maximum}</dd>
+          {data.herstelreeks.laatste_uitkomst && (
+            <>
+              <dt>Laatste uitkomst</dt>
+              <dd>{data.herstelreeks.laatste_uitkomst}</dd>
+            </>
+          )}
+        </dl>
+      )}
       {Object.entries(data.runbook.fasen).map(([fase, stappen]) => (
         <div key={fase}>
           <Sub className="text-base font-semibold">{FASE_LABEL[fase] ?? fase}</Sub>
@@ -209,7 +222,7 @@ function Stappenplan({ data, Sub }: { data: Onderzoek; Sub: "h3" | "h4" }) {
                 {s.action_id ? (
                   <span className="text-sm text-muted-foreground">
                     {" "}
-                    (<code>{s.action_id}</code>, voorstel — uitvoeren volgt in fase P2)
+                    (<code>{s.action_id}</code>, voorstel)
                   </span>
                 ) : null}
               </li>
@@ -231,7 +244,7 @@ function Stappenplan({ data, Sub }: { data: Onderzoek; Sub: "h3" | "h4" }) {
   );
 }
 
-function Voorstel({ v, Sub }: { v: HerstelVoorstel; Sub: "h3" | "h4" }) {
+export function HerstelVoorstelKaart({ v, Sub }: { v: HerstelVoorstel; Sub: "h3" | "h4" }) {
   if (!v.voorstel) {
     return (
       <Melding soort="onbekend" titel="Geen herstelvoorstel" data-testid="herstelvoorstel">
@@ -244,7 +257,7 @@ function Voorstel({ v, Sub }: { v: HerstelVoorstel; Sub: "h3" | "h4" }) {
   }
   return (
     <div className="flex flex-col gap-3 rounded-lg border-2 border-border-strong p-4" data-testid="herstelvoorstel">
-      <Sub className="text-base font-semibold">Voorstel (alleen lezen)</Sub>
+      <Sub className="text-base font-semibold">Herstelvoorstel</Sub>
       <dl className="kv">
         <dt>Actie</dt>
         <dd>
@@ -261,10 +274,13 @@ function Voorstel({ v, Sub }: { v: HerstelVoorstel; Sub: "h3" | "h4" }) {
         <dt>Vervalt na</dt>
         <dd>{Math.round(v.voorstel.expires_in_seconds / 60)} min</dd>
         <dt>Risico</dt>
-        <dd>Bepaalt het beleid (P2). Voorgestelde klasse {v.voorstel.risk_claim} is een claim en telt niet.</dd>
+        <dd>Minimaal {v.voorstel.risk_claim}. De preview toont de klasse voor deze app.</dd>
       </dl>
-      <Melding soort="nogniet" titel={v.voorstel.action_id === "app.restart" ? "Goedkeuring nodig voor herstart" : "Hersteladvies"}>
+      <Melding soort="gate" titel="Goedkeuring nodig">
         <p>{v.advies}</p>
+        {isUuid(v.request_id) && (
+          <Link className="losse-link" href={`/goedkeuringen/${v.request_id}`}>Bekijk de actie-preview</Link>
+        )}
       </Melding>
     </div>
   );
@@ -528,7 +544,7 @@ export function IncidentDetail({ id, embedded }: { id: string; embedded?: boolea
           {ozError ? <ErrorPanel error={ozError} /> : null}
           {onderzoekData ? <Stappenplan data={onderzoekData} Sub={Sub} /> : null}
           {herstel.error ? <ErrorPanel error={herstel.error} /> : null}
-          {herstel.result ? <Voorstel v={herstel.result} Sub={Sub} /> : null}
+          {herstel.result ? <HerstelVoorstelKaart v={herstel.result} Sub={Sub} /> : null}
         </section>
       ) : null}
 

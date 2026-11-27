@@ -78,6 +78,7 @@ export interface Stap {
 }
 
 export interface Onderzoek {
+  herstelreeks?: { pogingen: number; maximum: number; laatste_uitkomst: string | null } | null;
   incident_id: string;
   runbook: { id: string; titel: string; scenario: string; fasen: Record<string, Stap[]>; test_na_herstel: string[] } | null;
   hypothese: Hypothese | null;
@@ -87,6 +88,7 @@ export interface Onderzoek {
 }
 
 export interface HerstelVoorstel {
+  request_id?: string;
   incident_id: string;
   uitvoerbaar: boolean;
   veilige_modus: boolean;

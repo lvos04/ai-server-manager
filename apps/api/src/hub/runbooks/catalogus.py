@@ -117,7 +117,11 @@ RUNBOOKS: tuple[Runbook, ...] = (
             H("Open TrueNAS → Apps → de app → Logs en zoek de laatste fout vóór het stoppen.", "TrueNAS-web-UI"),
         ),
         mitigeren=(
-            V("Herstart de app één keer (alleen buiten de veilige modus).", "app.restart", "R1"),
+            V(
+                "Stel bij een gemeten crash één herstart voor. Keur de preview goed en controleer de uitkomst.",
+                "app.restart",
+                "R1",
+            ),
             H("Is de app bewust gestopt? Erken het incident en demp de regel 'App onbereikbaar' voor deze app."),
         ),
         terugdraaien=(

@@ -5,8 +5,7 @@
 - **Veilige modus:** heropent een incident ``max_herhalingen`` keer binnen ``venster_s`` (de app faalt telkens
   opnieuw, ook na herstarts door TrueNAS of een mens), dan gaat het incident in de veilige modus: één melding met de
   oorzaak-vraag, en 'Herstel voorstellen' geeft **geen** herstart meer (geen eindeloze herstartlus).
-- **Herstel voorstellen** geeft een alleen-lezen ``ActionProposal`` (contract §8). Voor een herstart verwijst het
-  runbook naar het appbeheer, waar de beheerder de actuele preview goedkeurt (ADR-0030 besluit 33).
+- **Herstel voorstellen** maakt een gebonden voorstel in het appbeheer. De beheerder beoordeelt de actuele preview.
 """
 
 from __future__ import annotations
@@ -19,13 +18,20 @@ from sqlalchemy.orm import Session
 
 from hub.config import Settings
 from hub.incidents import engine as incidents
-from hub.models import CatalogApp, Incident
+from hub.models import Incident
+from hub.runbooks import herstel
 from hub.runbooks.catalogus import BY_ID, Runbook, VeiligeModus
 from hub.timeutil import iso
+from hub.vault import Vault
 
 
 def runbook_for(inc: Incident) -> Runbook | None:
     s, bron = inc.soort.lower(), inc.bron.lower()
+    oorzaak = (inc.hypothese or {}).get("sleutel")
+    if oorzaak == "pool:ongezond":
+        return BY_ID["schijf_vol"]
+    if oorzaak == "nas:onbereikbaar" or "wan" in s.replace("-", ".").replace("_", ".").split("."):
+        return BY_ID["toegang_kwijt"]
     if any(k in s for k in ("migration", "migratie")):
         return BY_ID["db_migratie_mislukt"]
     if any(k in s for k in ("pool-vol", "pool-bijna-vol", "pool-ongezond", "quota", "disk", "schijf", "storage")):
@@ -85,21 +91,6 @@ def check_safe_mode(db: Session, settings: Settings, inc: Incident, now: datetim
     return True
 
 
-def _target(db: Session, inc: Incident) -> tuple[dict[str, Any] | None, str | None, str | None]:
-    """(doel, expected_version, reden) voor een voorstel; alleen apps uit de catalogus (TrueNAS-appnaam)."""
-    if inc.onderwerp_type != "app":
-        return None, None, "doel_onbekend"
-    app: CatalogApp | None = None
-    try:
-        app = db.get(CatalogApp, uuid.UUID(inc.onderwerp_id))
-    except ValueError:
-        app = None
-    if app is None:
-        return None, None, "doel_onbekend"
-    expected = app.image_digest or f"versie:{app.version}"
-    return {"host_id": "nas-primary", "app_id": app.runtime_id}, expected, None
-
-
 def onderzoek(db: Session, settings: Settings, inc: Incident, now: datetime) -> dict[str, Any]:
     rb = runbook_for(inc)
     from hub.incidents import readback
@@ -112,8 +103,13 @@ def onderzoek(db: Session, settings: Settings, inc: Incident, now: datetime) -> 
             for st in stappen:
                 if st.get("bron"):
                     st["bron"] = st["bron"].replace("{incident_id}", str(inc.id)).replace("{app_id}", app_id)
+    app = herstel.doelapp(db, inc) if rb and rb.herstart_voorstel else None
+    reeks = herstel.pogingen(db, inc, f"app:{app.runtime_id}") if app else []
     return {
         "incident_id": str(inc.id),
+        "herstelreeks": {"pogingen": len(reeks), "maximum": 2, "laatste_uitkomst": reeks[0] if reeks else None}
+        if app
+        else None,
         "runbook": rb_dict,
         "runbook_toelichting": None
         if rb is not None
@@ -127,7 +123,9 @@ def onderzoek(db: Session, settings: Settings, inc: Incident, now: datetime) -> 
     }
 
 
-def herstel_voorstellen(db: Session, settings: Settings, inc: Incident, actor: str, now: datetime) -> dict[str, Any]:
+def herstel_voorstellen(
+    db: Session, settings: Settings, vault: Vault, inc: Incident, request_id: uuid.UUID, trace_id: str, now: datetime
+) -> dict[str, Any]:
     rb = runbook_for(inc)
     base: dict[str, Any] = {
         "incident_id": str(inc.id),
@@ -138,6 +136,8 @@ def herstel_voorstellen(db: Session, settings: Settings, inc: Incident, actor: s
     }
     if inc.status == "opgelost":
         return {**base, "voorstel": None, "reden": "al_opgelost", "advies": "Het incident is al opgelost."}
+    if inc.status == "gesnoozed":
+        return {**base, "voorstel": None, "reden": "uitgesteld", "advies": "Dit incident is uitgesteld."}
     if inc.veilige_modus:
         return {
             **base,
@@ -154,41 +154,63 @@ def herstel_voorstellen(db: Session, settings: Settings, inc: Incident, actor: s
             "reden": "geen_voorstel",
             "advies": "Voor dit incident is geen automatisch voorstel; volg het runbook of de hypothese.",
         }
-    target, expected, why = _target(db, inc)
-    if target is None:
+    from hub.ai import plan
+    from hub.runbooks.catalogus import ALLOWLIST
+
+    app = herstel.doelapp(db, inc)
+    if not app or not app.aanwezig:
         return {
             **base,
             "voorstel": None,
-            "reden": why,
-            "advies": "Het doel (TrueNAS-app) is niet bekend in de catalogus; geen voorstel.",
+            "reden": "doel_onbekend",
+            "advies": "Er is geen bevestigde app bij dit incident.",
         }
-    from hub.runbooks.catalogus import ALLOWLIST
-
-    proposal = {
-        "idempotency_key": str(uuid.uuid4()),
-        "action_id": rb.herstart_voorstel,
-        "target": target,
-        "parameters": {},
-        "reason": f"Incident {inc.id}: {inc.titel}"[:200],
-        "actor": {"type": "user", "id": actor},
-        "expected_version": expected,
-        "risk_claim": ALLOWLIST[rb.herstart_voorstel],
-        "evidence_ids": [f"incident:{inc.id}"],
-        "expires_in_seconds": 300,
-    }
-    if rb.herstart_voorstel == "app.restart":
+    parameters: dict[str, Any] = {}
+    if rb.herstart_voorstel == "app.rollback":
+        recept = herstel.terugzetrecept(db, app)
+        if recept is None:
+            return {
+                **base,
+                "voorstel": None,
+                "reden": "terugzetrecept_ontbreekt",
+                "advies": "De Hub heeft voor deze app geen uitgevoerde bijwerking met een terugzetrecept.",
+            }
+        parameters = recept
+    elif app.runtime_staat != "CRASHED":
         return {
             **base,
-            "voorstel": proposal,
-            "reden": "goedkeuring_nodig",
-            "advies": "Open de app in de Hub en stel een herstart voor. Een beheerder keurt de actuele preview goed "
-            "voordat de executor de app kan herstarten.",
+            "voorstel": None,
+            "reden": "crash_niet_bevestigd",
+            "advies": "De inventaris bevestigt geen gecrashte app. Controleer de actuele appstatus.",
         }
+    actie = plan.voorstel(
+        db,
+        settings,
+        vault,
+        inc,
+        request_id=request_id,
+        action_id=rb.herstart_voorstel,
+        target=None,
+        parameters=parameters,
+        expected_version=None,
+        trace_id=trace_id,
+    )
     return {
         **base,
-        "voorstel": proposal,
-        "reden": "policy_engine_niet_beschikbaar",
-        "advies": "Dit is alleen een voorstel. De policy-engine, goedkeuring en uitvoering door de executor volgen in "
-        "fase P2; tot dan voer je dit zelf uit in TrueNAS → Apps. risk_claim is informatief: de policy bepaalt de "
-        "klasse.",
+        "request_id": actie["request_id"],
+        "runbook_hash": actie["runbook_hash"],
+        "voorstel": {
+            "idempotency_key": actie["request_id"],
+            "action_id": actie["action_id"],
+            "target": actie["target"],
+            "parameters": parameters,
+            "reason": actie["reason"],
+            "actor": actie["actor"],
+            "expected_version": actie["resource_etag"],
+            "risk_claim": ALLOWLIST[rb.herstart_voorstel],
+            "evidence_ids": actie["evidence_ids"],
+            "expires_in_seconds": 300,
+        },
+        "reden": "goedkeuring_nodig",
+        "advies": "Een beheerder keurt de actuele preview goed voordat de executor de actie kan uitvoeren.",
     }

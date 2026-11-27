@@ -98,3 +98,12 @@ Een operator kan bij `POST /api/v1/ai/flowconcept` een gebeurtenis kiezen met `w
 de lokale handeling `"dan": "toon_eventtype"`. Het antwoord bevat de beschrijving en een uitgeschakelde
 Node-RED-tab. De beheerder kan de tab in Node-RED importeren, het testevent inspecteren en zelf activeren.
 De debugnode toont uitsluitend het eventtype. De Hub accepteert alleen de vaste combinaties uit het API-schema.
+
+### Herstel en updates beoordelen
+
+Bij een bevestigde crash maakt **Herstel voorstellen** een verzoek met de incidentverwijzing en de hash
+van het stappenplan. **Bekijk de actie-preview** opent de goedkeuring. De executor leest de app na de
+herstart opnieuw. De Hub telt gestarte herstarts voor dezelfde app sinds het begin van het incident,
+ook handmatige herstarts via de Hub. Een afwijzing of een herhaalde aanvraag met dezelfde sleutel kost
+geen poging. Een onzekere uitkomst wacht op het executorjournaal. Na twee mislukte pogingen krijgt de
+beheerder een afzonderlijk incident. Na onderzoek kan een operator de veilige modus met een reden opheffen.

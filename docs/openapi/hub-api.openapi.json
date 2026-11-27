@@ -3353,6 +3353,17 @@
             "title": "Risk Class",
             "type": "string"
           },
+          "runbook_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Hash"
+          },
           "status": {
             "title": "Status",
             "type": "string"

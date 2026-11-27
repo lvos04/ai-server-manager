@@ -27,8 +27,8 @@ def render() -> str:
         "",
         "Elke stap is getypeerd: **Hub toont** (alleen lezen), **Zelf doen** (in een bestaande UI, nooit een",
         "terminal) of **Voorstel** (een actie uit de lijst met toegestane acties van de executor, contract §8, met",
-        "minimale risicoklasse; de Hub voert niets zelf uit — uitvoering via policy-engine, goedkeuring en executor",
-        "volgt in P2). Veilige modus: faalt een incident telkens opnieuw, dan stelt de Hub geen herstart meer voor.",
+        "minimale risicoklasse). De Hub maakt een voorstel met de catalogushash. Een beheerder beoordeelt de",
+        "preview. Na twee mislukte herstartpogingen gaat het incident in veilige modus en volgt een escalatie.",
         "",
     ]
     for r in RUNBOOKS:

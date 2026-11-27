@@ -13,12 +13,14 @@ import uuid
 from datetime import timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Header, Path, Query, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, func, or_, select
 
 from hub import __version__, audit
+from hub.actions.service import Bewaard
+from hub.ai import kennis
 from hub.deps import (
     DB,
     Cursor,
@@ -33,7 +35,7 @@ from hub.deps import (
     encode_cursor,
     get_vault,
 )
-from hub.errors import HubError
+from hub.errors import HubError, error_body, trace_id_of
 from hub.incidents import downloadketen, readback
 from hub.incidents.engine import ACTIEF, add_event
 from hub.incidents.sporen import logspoor_zonder_gevoelige_bron
@@ -509,8 +511,8 @@ def support_bundle(
 
 
 @router.get("/{incident_id}/onderzoek", summary="Onderzoek (operator): runbook, hypothese, readback en veilige modus")
-def investigate(incident_id: uuid.UUID, db: DB, settings: SettingsDep, _: Operator) -> dict[str, Any]:
-    inc = _get(db, incident_id)
+def investigate(incident_id: uuid.UUID, db: DB, settings: SettingsDep, principal: Operator) -> dict[str, Any]:
+    inc = kennis.incident(db, incident_id, principal)
     return runbook_engine.onderzoek(db, settings, inc, utcnow())
 
 
@@ -518,12 +520,23 @@ def investigate(incident_id: uuid.UUID, db: DB, settings: SettingsDep, _: Operat
     "/{incident_id}/herstel-voorstellen",
     summary="Herstel voorstellen (operator): alleen een ActionProposal, nooit uitvoering; veilige modus: geen herstart",
 )
-def propose_fix(incident_id: uuid.UUID, db: DB, settings: SettingsDep, principal: Operator, idem: Idem) -> JSONResponse:
+def propose_fix(
+    incident_id: uuid.UUID,
+    request: Request,
+    db: DB,
+    settings: SettingsDep,
+    vault: VaultDep,
+    principal: Operator,
+    idem: Idem,
+) -> JSONResponse:
+    inc = kennis.incident(db, incident_id, principal, vergrendel=True)
     if (replay := idem.replay()) is not None:
         return replay
-    inc = _get(db, incident_id, lock=True)
     now = utcnow()
-    out = runbook_engine.herstel_voorstellen(db, settings, inc, principal.actor, now)
+    try:
+        out = runbook_engine.herstel_voorstellen(db, settings, vault, inc, idem.key, trace_id_of(request), now)
+    except Bewaard as exc:
+        return idem.save(exc.status, error_body(request, exc.code, exc.message, exc.details))
     voorstel = out.get("voorstel")
     add_event(
         db,
@@ -568,6 +581,7 @@ def clear_safe_mode(
         op=now,
         actor=principal.actor,
         force=True,
+        event_type="runbook.vrijgegeven",
         samenvatting=f"Veilige modus opgeheven door {principal.name}: {body.reden}",
     )
     _audit(db, principal, "incident.safe_mode_cleared", inc, {"reden": body.reden})

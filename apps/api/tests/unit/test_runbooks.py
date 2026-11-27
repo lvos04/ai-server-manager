@@ -167,3 +167,17 @@ def test_runbooks_md_gebruikt_de_woorden_van_peil() -> None:
     kop = render().split("\n## ", 1)[0]
     assert "Operator-runbooks" not in kop and "allowlist" not in kop
     assert kop.startswith("# Stappenplannen") and "lijst met toegestane acties" in kop
+
+
+def test_opschudding_buiten_de_app_geeft_geen_herstart() -> None:
+    for soort, oorzaak in (
+        ("app.wan.failed", ""),
+        ("app.db-migratie.failed", ""),
+        ("app.storage.failed", ""),
+        ("alert.app-down", "nas:onbereikbaar"),
+        ("alert.app-down", "pool:ongezond"),
+    ):
+        inc = _inc(soort)
+        inc.hypothese = {"sleutel": oorzaak}
+        rb = runbook_for(inc)
+        assert rb is not None and rb.herstart_voorstel is None

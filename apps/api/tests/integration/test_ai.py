@@ -224,6 +224,10 @@ def test_plan_bindt_bereik_en_logtekst_kan_het_voorstel_niet_verhogen(
     diagnose = admin.post("/api/v1/ai/diagnose", json={"incident_id": iid}, headers=idem())
     assert diagnose.status_code == 200 and "action_id" not in diagnose.json()
     pad = "/api/v1/ai/plan"
+    gemist = admin.post(pad, json={"incident_id": iid}, headers=idem())
+    assert gemist.status_code == 422 and gemist.json()["code"] == "crash_niet_bevestigd"
+    fake_nas._set_state(fake_nas.app("my-house"), "CRASHED")
+    refresh(admin, worker_once)
     for wijziging in (
         {"action_id": "proef.onbekend"},
         {"action_id": "app.uninstall"},
