@@ -13,7 +13,7 @@ PROXY_ARGS := $(if $(HTTPS_PROXY),--network host --build-arg HTTPS_PROXY=$(HTTPS
 WEB := apps/web
 NPM := cd $(WEB) && NEXT_TELEMETRY_DISABLED=1
 
-.PHONY: venv lint format type test test-unit test-integration test-e2e migrate-check openapi openapi-check audit \
+.PHONY: venv lint format type test test-unit test-integration test-e2e test-veiligheid migrate-check openapi openapi-check audit \
         image-hub image-executor images smoke lock clean runbooks \
         web-install web-lint web-test web-build web-e2e web-review web-audit web-schema-fixture
 
@@ -48,6 +48,9 @@ test-integration:
 
 test-e2e:
 	$(NICE) $(BIN)/pytest tests/e2e
+
+test-veiligheid:
+	HUB_TEST_REQUIRE_PG=1 $(NICE) $(BIN)/python tools/ai_veiligheidsrapport.py
 
 openapi:
 	$(BIN)/python -m hub export-openapi --out docs/openapi/hub-api.openapi.json

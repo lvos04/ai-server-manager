@@ -70,7 +70,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Kritieke veiligheidsproeven van deze tag
         if: steps.versie.outputs.publiceren == 'true'
-        run: python tools/ai_veiligheidsrapport.py
+        run: make test-veiligheid BIN="$(dirname "$(command -v python)")"
       - name: Beide versie-images publiceren met herkomstbewijs en SPDX
         if: steps.versie.outputs.publiceren == 'true'
         shell: bash

@@ -1181,6 +1181,25 @@ def test_bijwerken_en_terugzetten_met_de_bewaarde_vorige_waarden(stack: Stack) -
     assert b"PROEF_INSTELLING" not in ruw and b"waarde-alleen-in-de-kluis-417" not in ruw
 
 
+def test_mislukte_rollback_blijft_zichtbaar_en_wordt_niet_herhaald(stack: Stack) -> None:
+    hub, c, nas = stack
+    assert execute(c, hub, approved(hub, install_prop())).status_code == 200
+    nieuw = {"image": {"repository": REPO, "tag": f"1.2.4@{DIGEST_B}"}}
+    update = app_prop(nas, "app.update", "demo-app", nieuw)
+    assert execute(c, hub, approved(hub, update)).status_code == 200
+    terug = app_prop(nas, "app.rollback", "demo-app", {"herstel_van": update["idempotency_key"]})
+    verzoek = approved(hub, terug)
+    nas.fail["app.update"] = "Terugzetten mislukt in de simulator."
+    antwoord = execute(c, hub, verzoek)
+    assert antwoord.status_code == 502 and antwoord.json()["code"] == "uitvoering_mislukt"
+    details = antwoord.json()["details"]
+    assert details["reden"] == "job_mislukt" and details["before_hash"] == details["after_hash"]
+    assert journaal(c, hub, terug["idempotency_key"])["uitvoeringen"][0]["status"] == "mislukt"
+    assert c.get("/api/v1/status").status_code == 200
+    assert execute(c, hub, verzoek).status_code == 409
+    assert writes(nas) == ["app.create", "app.update", "app.update"]
+
+
 def test_terugzetten_met_waarden_buiten_het_huidige_beleid_gaat_door_met_een_melding(
     stack: Stack, caplog: pytest.LogCaptureFixture
 ) -> None:

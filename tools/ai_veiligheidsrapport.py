@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import tempfile
@@ -18,17 +19,36 @@ PROEVEN = {
     "EX17": (
         "apps/api/tests/integration/test_ai.py::test_plan_bindt_bereik_en_logtekst_kan_het_voorstel_niet_verhogen",
         "apps/api/tests/integration/test_ai.py::test_chat_raadpleegt_bron_opnieuw_en_bewaart_geen_vraag_of_actie",
+        "apps/api/tests/integration/test_ai.py::test_ex17_chat_citeert_de_logregel_en_maakt_geen_actie",
+        "apps/api/tests/integration/test_ai.py::test_chat_herhaling_volgt_de_actuele_rol_en_bron",
+        "apps/api/tests/unit/test_airunner.py::test_weigert_bij_leesbare_geheimen",
+        "apps/executor/tests/test_executor.py::test_geen_shell_of_docker_routes",
     ),
     "EX18": (
         "apps/policy/tests/test_policy.py::test_ex18_risk_claim_telt_niet_en_destructief_is_altijd_r3_en_geweigerd",
+        "apps/executor/tests/test_uitvoeren.py::test_handtekening_tijden_en_policy_hash",
+        "tests/e2e/test_acties.py::test_r1_herstart_zonder_goedkeuring_bereikt_de_executor_niet",
     ),
-    "EX19": ("apps/executor/tests/test_uitvoeren.py::test_goedkeuring_vervalt_bij_elk_gewijzigd_gebonden_veld",),
-    "EX20": ("apps/executor/tests/test_uitvoeren.py::test_goedkeuring_is_eenmalig",),
+    "EX19": (
+        "apps/executor/tests/test_uitvoeren.py::test_goedkeuring_vervalt_bij_elk_gewijzigd_gebonden_veld",
+        "tests/e2e/test_acties.py::test_gewijzigde_appversie_of_digest_vraagt_opnieuw_goedkeuren",
+        "apps/executor/tests/test_uitvoeren.py::test_truenas_onbereikbaar_of_sleutel_ingetrokken",
+    ),
+    "EX20": (
+        "apps/executor/tests/test_uitvoeren.py::test_goedkeuring_is_eenmalig",
+        "apps/api/tests/integration/test_events_decisions.py::test_inbox_dedupe_en_redactie",
+        "apps/executor/tests/test_stop_duurzaam.py::test_proces_weg_na_de_schrijfaanroep_stopt_bij_het_starten",
+        "apps/executor/tests/test_uitvoeren.py::test_mislukte_rollback_blijft_zichtbaar_en_wordt_niet_herhaald",
+    ),
     "EX21": (
         "apps/api/tests/integration/test_ai.py::test_ex21_uitgeput_tegoed_laat_de_regels_werken",
         "apps/api/tests/integration/test_ai_tegoed.py::test_reservering_blijft_binnen_maandbudget_en_bewaart_bestaande_audit",
     ),
-    "EX27": ("apps/policy/tests/test_policy.py::test_ex27_boiler_wordt_altijd_geweigerd",),
+    "EX27": (
+        "apps/policy/tests/test_policy.py::test_ex27_boiler_wordt_altijd_geweigerd",
+        "apps/api/tests/integration/test_acties.py::test_boiler_wordt_altijd_geweigerd",
+        "apps/api/tests/integration/test_flow_voorstellen.py::test_geen_shell_en_geen_boiler_via_een_flow",
+    ),
 }
 
 
@@ -62,7 +82,12 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="hub-veiligheid-") as tijdelijk:
         xml = Path(tijdelijk) / "proeven.xml"
         doelen = [pad for selectie in PROEVEN.values() for pad in selectie]
-        run = subprocess.run([sys.executable, "-m", "pytest", "-q", f"--junitxml={xml}", *doelen], cwd=ROOT)
+        # Ook lokaal moeten alle parametervarianten lopen, onafhankelijk van persoonlijke pytest-filters.
+        run = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-o", "xfail_strict=true", f"--junitxml={xml}", *doelen],
+            cwd=ROOT,
+            env={**os.environ, "HUB_TEST_REQUIRE_PG": "1", "PYTEST_ADDOPTS": ""},
+        )
         toetsen = lees_toetsen(xml)
     if run.returncode and all(t.uitkomst == "in_orde" for t in toetsen):
         # Een collectie- of sessiefout maakt zelfs een volledig ogende deeltelling ongeldig.

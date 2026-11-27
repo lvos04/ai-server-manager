@@ -22,8 +22,6 @@ env:
 
 jobs:
   python:
-    outputs:
-      veiligheidsrapport: ${{ steps.veiligheid.outputs.rapport }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -57,11 +55,6 @@ jobs:
         run: make lint BIN="$(dirname "$(command -v python)")"
       - name: mypy (strict)
         run: make type BIN="$(dirname "$(command -v python)")"
-      - name: Kritieke AI-veiligheidsproeven voor de image
-        id: veiligheid
-        run: |
-          python tools/ai_veiligheidsrapport.py
-          printf 'rapport=%s\n' "$(cat deploy/allinone/veiligheidsbewijs/rapport.json)" >> "$GITHUB_OUTPUT"
       - name: pytest (unit, integratie, dienst-E2E met fake TrueNAS)
         run: python -m pytest -q
       - name: Gepinde my_house-bron voor de woningproef
@@ -238,16 +231,49 @@ jobs:
             python -I -m appstore.manifest.cli validate --strict "$GITHUB_WORKSPACE/deploy/manifest/$m.manifest.yaml"
           done
 
+  veiligheid:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      veiligheidsrapport: ${{ steps.veiligheid.outputs.rapport }}
+    services:
+      postgres:
+        image: docker.io/library/postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432/tcp"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Afhankelijkheden (exact vastgezet)
+        run: |
+          python -m pip install -r apps/api/requirements.lock -r apps/api/requirements-dev.lock
+          python -m pip install --no-deps -e apps/policy -e apps/api -e apps/executor
+          python -m pip check
+      - name: Kritieke AI-veiligheidsproeven voor de image
+        id: veiligheid
+        env:
+          HUB_TEST_ADMIN_URL: postgresql://postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres
+        run: |
+          make test-veiligheid BIN="$(dirname "$(command -v python)")"
+          printf 'rapport=%s\n' "$(cat deploy/allinone/veiligheidsbewijs/rapport.json)" >> "$GITHUB_OUTPUT"
+
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: [python, web]
+    needs: [veiligheid, python, web]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Veiligheidsbewijs van dezelfde bouw opnemen
         env:
-          RAPPORT: ${{ needs.python.outputs.veiligheidsrapport }}
+          RAPPORT: ${{ needs.veiligheid.outputs.veiligheidsrapport }}
         run: |
           test -n "$RAPPORT"
           printf '%s\n' "$RAPPORT" > deploy/allinone/veiligheidsbewijs/rapport.json

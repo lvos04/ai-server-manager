@@ -20,8 +20,6 @@ env:
 
 jobs:
   python:
-    outputs:
-      veiligheidsrapport: ${{ steps.veiligheid.outputs.rapport }}
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -81,11 +79,6 @@ jobs:
         run: make lint BIN="$(dirname "$(command -v python)")"
       - name: mypy (strict)
         run: make type BIN="$(dirname "$(command -v python)")"
-      - name: Kritieke AI-veiligheidsproeven voor de image
-        id: veiligheid
-        run: |
-          python tools/ai_veiligheidsrapport.py
-          printf 'rapport=%s\n' "$(cat deploy/allinone/veiligheidsbewijs/rapport.json)" >> "$GITHUB_OUTPUT"
       - name: pytest (unit, integratie, dienst-E2E met fake TrueNAS)
         run: |
           if [[ $(id -u) == 0 ]]; then
@@ -353,15 +346,32 @@ jobs:
             python -I -m appstore.manifest.cli validate --strict "$GITHUB_WORKSPACE/deploy/manifest/$m.manifest.yaml"
           done
 
+  veiligheid:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      veiligheidsrapport: ${{ steps.veiligheid.outputs.rapport }}
+    services: *postgres_service
+    steps:
+      - *bron
+      - *python312
+      - *hub_installatie
+      - *testdatabase
+      - name: Kritieke AI-veiligheidsproeven voor de image
+        id: veiligheid
+        run: |
+          make test-veiligheid BIN="$(dirname "$(command -v python)")"
+          printf 'rapport=%s\n' "$(cat deploy/allinone/veiligheidsbewijs/rapport.json)" >> "$GITHUB_OUTPUT"
+
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: [python, woning, planner, mso, keten, web]
+    needs: [veiligheid, python, woning, planner, mso, keten, web]
     steps:
       - *bron
       - name: Veiligheidsbewijs van dezelfde bouw opnemen
         env:
-          RAPPORT: ${{ needs.python.outputs.veiligheidsrapport }}
+          RAPPORT: ${{ needs.veiligheid.outputs.veiligheidsrapport }}
         run: |
           test -n "$RAPPORT"
           printf '%s\n' "$RAPPORT" > deploy/allinone/veiligheidsbewijs/rapport.json

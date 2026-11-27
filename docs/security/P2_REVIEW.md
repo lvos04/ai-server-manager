@@ -4,6 +4,21 @@
 
 De oorspronkelijke review is uitgevoerd op `dbda8a7cf7960c8bb5503c1ed3ffd15a52e8ac70` in de door het dossier aangewezen kopie van `ai-server-manager`. Het startbezwaar uit `RAPPORT-R-VEILIG-startfout.md` is DICHT. De volledige keten is gelezen. Volgens `VERSIE-1.md` volgt deze review op S-P2-190. De AI-chat, kennisinstrumenten, kostenbewaking en bijbehorende releasepoort uit S-P2-110, 120, 130 en 200 behoren tot VERSIE 2.
 
+## Kritieke veiligheidssuite bij imagebouw en publicatie
+
+`make test-veiligheid` draait de geselecteerde proeven uit `tools/ai_veiligheidsrapport.py` met een eigen testdatabase
+en lokale simulators. EX17 volgt een instructie in een logregel tot aan het chatantwoord en controleert het aantal
+actieverzoeken en schrijfaanroepen. De positieve route vraagt uitdrukkelijk een voorstel en controleert de
+goedkeuringsstatus van de preview. EX18 tot en met EX21 toetsen de risicoklasse, gewijzigde appversie,
+eenmalige goedkeuring en uitputting van het inbegrepen tegoed. EX27 toetst het schakelverbod voor de boiler.
+De suite controleert ook een gewijzigde beleidshash, dubbele eventlevering, uitval tijdens uitvoeren, verlies van
+de NAS-verbinding, ingetrokken toegang, een valse beheerdersclaim en een mislukte rollback.
+
+Een ontbrekende proef, overgeslagen variant, onverwachte uitkomst of onbereikbare testdatabase blokkeert de poort.
+De CI-job `images` wacht op `veiligheid` en neemt het rapport van die job op in de Hub-image.
+De tagjob `release` draait dezelfde suite vóór publicatie. `GET /api/v1/ai/veiligheidsrapport`
+toont de uitslag per categorie voor de ingebakken versie en revisie.
+
 ## Drie no-go’s uit GATES, fase P2
 
 | No-go | Grens en gemeten gedrag | Bewijs |
