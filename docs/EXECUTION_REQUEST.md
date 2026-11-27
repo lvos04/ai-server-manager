@@ -252,6 +252,11 @@ en de doelcontrole met `GET /connector/v1/discover?action_id=…&target_id=…`.
 parameters op 16.384 canonieke UTF-8-bytes. Licht heeft klasse R1 en klimaat R2. Voor `zone.command`
 en `zone.resume` moet de fysieke klimaatbediening onder D12 bevestigd zijn.
 
+Bij invoer van D12 zijn `gree_type`, `firmware` en `lokaal_udp` verplicht. Een onvolledig verzoek
+krijgt HTTP 422. Bij herlezing van een opgeslagen besluit controleert de klimaatpoort de status
+`Getest` en de waarde `ondersteund` voor `lokaal_udp`. Bij een oudere rij die alleen die positieve
+UDP-waarde bevat, opent de poort dus ook als type en firmware ontbreken.
+
 De Hub ondertekent zowel `propose` als `apply` met de policy-sleutel. De goedkeuring bindt doel,
 parameters, toestand en het voorstel van dezelfde installatie. Een ontbrekende pin geeft 501.
 Kopieer dan de publieke sleutelset bij **Instellingen → Diensten** en bevestig haar in my_house.
@@ -259,7 +264,9 @@ Kopieer dan de publieke sleutelset bij **Instellingen → Diensten** en bevestig
 `zone.schedule.propose` blijft een concept. Bij een herstelbare wijziging van de insteltemperatuur
 betekent 202 dat my_house de opdracht heeft ingepland. **Journaal lezen** haalt het bewijs op via
 `GET /connector/v1/evidence/{id}`. De Hub toont de uitvoering als bevestigd zodra de voor- en
-nameting met de goedgekeurde wijziging overeenkomen. Een lichtgroep, scène of schemahervatting
+nameting met de goedgekeurde wijziging overeenkomen. De voormeting bevat de goedgekeurde vorige
+insteltemperatuur en haar meettijd. Vond bevestigd herstel al voor de eerste journaallezing plaats,
+dan verwerkt de Hub zowel de oorspronkelijke uitvoering als de herstelmeting. Een lichtgroep, scène of schemahervatting
 zonder herstelpad geeft 501. De Hub houdt sleutelrotatie tegen zolang een gekoppelde installatie
 de oude sleutelset kan vertrouwen, ook wanneer die installatie offline is.
 
