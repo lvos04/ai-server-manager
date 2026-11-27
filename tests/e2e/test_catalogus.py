@@ -39,7 +39,7 @@ def test_gestopte_mediacontainer_opent_een_incident_tot_bevestigde_herstart(
     catalogus_id = _apps(admin)["mediaguard"]["id"]
 
     def incidenten() -> list[dict[str, Any]]:
-        r = admin.get("/api/v1/incidents", params={"app": catalogus_id})
+        r = admin.get("/api/v1/incidents", params={"app": catalogus_id, "status": "alle"})
         assert r.status_code == 200
         return [i for i in r.json()["items"] if i["soort"] == "monitoring.container_gestopt"]
 

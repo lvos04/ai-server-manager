@@ -45,3 +45,15 @@ naar 0031, na terugzetten naar 0030 en na opnieuw upgraden de complete proefrije
 en twee MediaGuard-taken. Gebruiker, gezien-status, hervatpunt, favoriet, beoordeling, audiokeuze,
 ondertitelkeuze en taakvoortgang kwamen bij alle drie vergelijkingen overeen. Alleen de
 oorspronkelijke koppelrij kreeg bij de tweede upgrade haar eventcursor terug.
+
+### Bestaande inschrijvingen en routerechten
+
+Op `aac8649` doorliep de lokale Hub de inschrijfproeven, de rechtenmatrix en de proef voor de
+afgeschermde cataloguspreview. De gebruikte opdracht was
+`python -m pytest -q --tb=short apps/api/tests/integration/test_enrollment.py apps/api/tests/integration/test_route_authz.py apps/api/tests/integration/test_acties.py::test_geheime_sleutel_direct_onder_de_waarden_van_een_catalogusapp_staat_er_als_sterretjes`.
+De exitcode was 0 met als slotregel `55 passed, 3 warnings in 25.69s`.
+
+Bij een gesimuleerde oude pluginregistratie kregen zowel een ongebruikte als een eerder gebruikte
+inschrijfsleutel een 401. Ook het eerder uitgegeven diensttoken kreeg een 401 op de inkomende
+dienstroute. Het aantal uitgegeven tokens bleef gelijk. De algemene proeven voor inschrijven en
+rotatie gebruikten de afzonderlijke platformdienst. De rechtenmatrix omvat alle vier nieuwe Hub-routes.

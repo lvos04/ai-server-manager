@@ -482,8 +482,9 @@ def test_alert_overgang_wordt_incident_zonder_dubbele_melding(
     assert done["readback"]["toestand"] == "hersteld" and done["readback"]["bron"] == "alert"
 
 
+@pytest.mark.parametrize("appnaam", ["my-house", "prowlarr"])
 def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(
-    admin: Any, app: Any, periodic_run: Any, fake_nas: Any, worker_once: Any
+    admin: Any, app: Any, periodic_run: Any, fake_nas: Any, worker_once: Any, appnaam: str
 ) -> None:
     """'Onderzoek' toont het runbook met ingevulde routes; 'Herstel voorstellen' geeft alleen een ActionProposal
     (uitvoerbaar: false), na herhaald falen geen herstart (veilige modus); opheffen kan alleen met reden + audit."""
@@ -495,14 +496,17 @@ def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(
     from hub.events.envelope import emit
     from hub.models import CatalogApp
 
-    testapp = deepcopy(fake_nas.app("my-house"))
-    testapp["id"] = testapp["name"] = "prowlarr"
+    testapp = fake_nas.app("my-house")
+    if appnaam == "prowlarr":
+        testapp = deepcopy(testapp)
+        testapp["id"] = testapp["name"] = appnaam
+        fake_nas._set_image(testapp, {"repository": "voorbeeld/prowlarr", "tag": "1"})
+        fake_nas.data["app.query"].append(testapp)
     fake_nas._set_state(testapp, "CRASHED")
-    fake_nas.data["app.query"].append(testapp)
     connect(admin, fake_nas)
     refresh(admin, worker_once)
     with app.state.sessionmaker() as db:
-        cat = db.scalars(select(CatalogApp).where(CatalogApp.runtime_id == "prowlarr")).one()
+        cat = db.scalars(select(CatalogApp).where(CatalogApp.runtime_id == appnaam)).one()
         jobs_voor = db.scalar(select(func.count()).select_from(Job))
         cid = str(cat.id)
         rule = str(uuid.uuid4())
@@ -521,7 +525,7 @@ def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(
                     "ernst": "kritiek",
                     "onderwerp_type": "app",
                     "onderwerp_id": cid,
-                    "onderwerp_naam": "prowlarr",
+                    "onderwerp_naam": appnaam,
                 },
                 timestamp=at,
             )
@@ -537,11 +541,18 @@ def test_onderzoek_en_herstel_voorstellen_zonder_uitvoering(
     assert f"/api/v1/apps/{cid}" in bronnen and any(inc["id"] in b for b in bronnen)
     r = admin.post(f"/api/v1/incidents/{inc['id']}/herstel-voorstellen", headers=idem())
     out = r.json()
+    if appnaam == "prowlarr":
+        assert r.status_code == 403 and out["code"] == "actie_geweigerd"
+        assert "appbeheer_bij_eigenaar" in {b["code"] for b in out["details"]["blokkades"]}
+        with app.state.sessionmaker() as db:
+            assert db.scalar(select(func.count()).select_from(Job)) == jobs_voor
+        assert not fake_nas.mutations
+        return
     assert r.status_code == 200 and out["uitvoerbaar"] is False and out["reden"] == "goedkeuring_nodig"
     assert "Een beheerder keurt de actuele preview goed" in out["advies"]
     v = out["voorstel"]
     assert v["action_id"] == "app.restart" and v["parameters"] == {}
-    assert v["target"] == {"host_id": "nas-primary", "app_id": "prowlarr"}
+    assert v["target"] == {"host_id": "nas-primary", "app_id": appnaam}
     assert v["expected_version"] == app_etag(testapp, fake_nas.data["app.image.query"]) and v["risk_claim"] == "R1"
     gekoppeld = admin.get(f"/api/v1/actions/{out['request_id']}").json()
     assert gekoppeld["evidence_ids"] == [
