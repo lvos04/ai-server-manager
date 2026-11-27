@@ -93,6 +93,8 @@ export function Versies({ app, beleid, appOud = false }: { app: CatalogDetail; b
     : !eigenPunten || herstel.stale ? "De herstelpunten zijn onbekend."
     : eigenPunten.length && !eigenPunten.some(p => puntenReden(p, rij?.herkend_als ?? app.app_id, rij?.rpo_rto.rpo_uren, nu) === null)
       ? "Er is geen bruikbaar geverifieerd herstelpunt binnen de RPO." : null;
+  const uitleg = reden || (eigenPunten?.length === 0
+    ? "Voor deze app is nog geen herstelpunt vastgelegd. Goedkeuring vereist een geverifieerd herstelpunt binnen de RPO." : null);
   const doel = updateDoel(app);
   const punten = updates.data ? terugzetPunten(updates.data.items, app.naam) : [];
   const c = app.catalogus ?? {};
@@ -140,12 +142,12 @@ export function Versies({ app, beleid, appOud = false }: { app: CatalogDetail; b
         <BeleidStand beleid={beleid} />
       ) : (
         <div className="flex flex-col gap-3">
-          {controleer && reden && <p id="versies-backupreden">{reden} <Link href="/backups" className="losse-link">Bekijk de back-upgate</Link></p>}
+          {controleer && uitleg && <p id="versies-backupreden">{uitleg} <Link href="/backups" className="losse-link">Bekijk de back-upgate</Link></p>}
           {bijwerken?.blokkades.length === 0 && ("parameters" in doel ? (
             <div className="flex flex-col gap-1">
               <p>Bijwerken opent eerst een voorstel met preview, risicoklasse en de vereiste back-up. Er gebeurt nog niets.</p>
               <div>
-                <Button variant="primair" uit={!!reden} aria-describedby={reden ? "versies-backupreden" : undefined} bezig={voorstel.busy} onClick={() => void voorstel.stel("app.update", doel.parameters)} data-testid="bijwerken">
+                <Button variant="primair" uit={!!reden} aria-describedby={uitleg ? "versies-backupreden" : undefined} bezig={voorstel.busy} onClick={() => void voorstel.stel("app.update", doel.parameters)} data-testid="bijwerken">
                   Bijwerken naar {doel.naar}
                 </Button>
               </div>
@@ -165,7 +167,7 @@ export function Versies({ app, beleid, appOud = false }: { app: CatalogDetail; b
             <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="terugzetpunten">
               {punten.map((p) => (
                 <li key={p.request_id} className="flex flex-wrap items-center gap-2">
-                  <Button uit={!!reden || updates.stale} aria-describedby={reden ? "versies-backupreden" : undefined} bezig={voorstel.busy} onClick={() => void voorstel.stel("app.rollback", { herstel_van: p.request_id })}>
+                  <Button uit={!!reden || updates.stale} aria-describedby={uitleg ? "versies-backupreden" : undefined} bezig={voorstel.busy} onClick={() => void voorstel.stel("app.rollback", { herstel_van: p.request_id })}>
                     Terugzetten naar de stand vóór de bijwerking van {p.uitgevoerd_op ? formatDateTime(p.uitgevoerd_op) : "onbekend tijdstip"}
                   </Button>
                 </li>

@@ -36,6 +36,22 @@ it("alleen een geverifieerd punt binnen de RPO telt, met vereist databasebewijs"
   expect(puntenReden({ ...punt, gemaakt_op: new Date(nu + 1).toISOString() }, "mediaguard", 2, nu)).toBeTruthy();
 });
 
+it("toont een eerder geverifieerd herstelpunt met de huidige reden", () => {
+  const tijd = new Date(Date.now() - 1000).toISOString();
+  bron.data["/api/v1/backups/coverage"] = { afgeleid_op: tijd, apps: [{ app: punt.app, herkend_als: punt.app, rpo_rto: { rpo_uren: 24 } }] };
+  function lees(p: Herstelpunt) {
+    bron.data["/api/v1/backups/herstelpunten"] = { observed_at: tijd, items: [{ ...p, gemaakt_op: tijd }] };
+    return renderToStaticMarkup(<Herstelpunten />);
+  }
+  const nuGeldig = lees(punt);
+  expect(nuGeldig).toContain(">Geverifieerd<");
+  expect(nuGeldig).toContain("Telt mee binnen de RPO.");
+  const afgekeurd = lees({ ...punt, db_export: null });
+  expect(afgekeurd).toContain("Eerder geverifieerd");
+  expect(afgekeurd).not.toContain(">Geverifieerd<");
+  expect(afgekeurd).toContain("Telt niet mee. De vereiste database-export ontbreekt.");
+});
+
 it("de eindtijd van de upload bepaalt de leeftijd, ook bij een nieuwe lezing", () => {
   const taak = { id: 7, status: "ok", beeindigd: new Date(nu - 3_600_000).toISOString() };
   expect(uploadStand(taak, 3600, nu)).toBe("ok");

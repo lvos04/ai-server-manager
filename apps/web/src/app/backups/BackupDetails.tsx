@@ -37,8 +37,10 @@ export function Herstelpunten({ initApp }: { initApp?: string }) {
         const a = dekking.data?.apps.find(a => a.app === p.app);
         const reden = puntenReden(p, a?.herkend_als ?? null, a?.rpo_rto.rpo_uren, nu);
         const oud = punten.stale || dekking.stale;
+        const historisch = p.status === "geverifieerd" && (oud || reden !== null);
         return <>
-          <StatusBadge view={p.status === "ongezond" ? testResult("mislukt") : coverageStatus(!oud && p.status === "geverifieerd" ? "geverifieerd" : "unknown")} />
+          <StatusBadge view={historisch ? { tone: "neutral", label: "Eerder geverifieerd" }
+            : p.status === "ongezond" ? testResult("mislukt") : coverageStatus(p.status === "geverifieerd" ? "geverifieerd" : "unknown")} />
           <p>{oud ? "Telt niet mee. De lezing is verouderd." : reden ? `Telt niet mee. ${reden}` : "Telt mee binnen de RPO."}</p>
           <p>Maximale leeftijd (RPO) · {uren(a?.rpo_rto.rpo_uren)}<br />Beoogde hersteltijd (RTO) · {uren(a?.rpo_rto.rto_uren)}</p>
         </>;

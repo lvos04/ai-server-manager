@@ -282,6 +282,7 @@ const catalogusApp = () => app({ installatiewijze: "catalog_app", catalogus: { u
 it.each([
   "gedekt", "verplichte onbekende MSO", "verlopen inventaris", "ontbrekende inventarisbron", "ontbrekende inventarislijst",
   "MSO aanwezig onder een alias", "onherkende app", "ontbrekende export", "export niet geverifieerd", "exportlezing verouderd",
+  "lege herstelpuntlijst", "afgekeurd herstelpunt",
 ])("overzicht en beide versieknoppen delen de gate bij %s", (situatie) => {
   const doel = catalogusApp();
   const tijd = new Date(Date.now() - 1000).toISOString();
@@ -304,17 +305,23 @@ it.each([
   proef.data[exportPad] = situatie === "ontbrekende export" ? { observed_at: tijd, laatste_geverifieerd: null, items: [] } : { observed_at: tijd, laatste_geverifieerd: eigen, items: [eigen] };
   if (situatie === "exportlezing verouderd") proef.oud.add(exportPad);
   proef.data["/api/v1/actions"] = { bijgewerkt_op: tijd, items: [{ action_id: "app.update", status: "uitgevoerd", target: { app_id: doel.naam }, request_id: doel.id, uitgevoerd_op: tijd }] };
-  proef.data["/api/v1/backups/herstelpunten"] = { observed_at: tijd, items: [{ id: doel.id, app: doel.naam, checkpoint_id: doel.id, gemaakt_op: tijd,
-    snapshot: { actie_id: doel.id, datasets: ["proef/app"] }, status: "geverifieerd", reden: null }] };
+  proef.data["/api/v1/backups/herstelpunten"] = { observed_at: tijd, items: situatie === "lege herstelpuntlijst" ? [] : [{ id: doel.id, app: doel.naam, checkpoint_id: doel.id, gemaakt_op: tijd,
+    snapshot: { actie_id: doel.id, datasets: ["proef/app"] }, status: situatie === "afgekeurd herstelpunt" ? "ongezond" : "geverifieerd", reden: null }] };
 
   const overzicht = renderToStaticMarkup(<BackupsScreen />);
   const gate = overzicht.match(/data-testid="sectie-backupgate"[^]*?<\/section>/)?.[0];
   expect(gate).toBeDefined();
-  expect(gate!.includes(">Toegestaan<")).toBe(situatie === "gedekt");
+  const algemeneGateOpen = ["gedekt", "lege herstelpuntlijst", "afgekeurd herstelpunt"].includes(situatie);
+  expect(gate!.includes(">Toegestaan<")).toBe(algemeneGateOpen);
   const versies = renderToStaticMarkup(<Versies app={doel} beleid={staat(BELEID)} />);
   const knoppen = [...versies.matchAll(/(<button\b[^>]*>)(Bijwerken naar|Terugzetten naar)/g)];
   expect(knoppen.map(m => m[2])).toEqual(["Bijwerken naar", "Terugzetten naar"]);
-  expect(knoppen.map(m => m[1]!.includes('aria-disabled="true"'))).toEqual([situatie !== "gedekt", situatie !== "gedekt"]);
+  const geblokkeerd = !algemeneGateOpen || situatie === "afgekeurd herstelpunt";
+  expect(knoppen.map(m => m[1]!.includes('aria-disabled="true"'))).toEqual([geblokkeerd, geblokkeerd]);
+  if (situatie === "lege herstelpuntlijst" || situatie === "afgekeurd herstelpunt") {
+    expect(versies).toContain(situatie === "lege herstelpuntlijst" ? "Voor deze app is nog geen herstelpunt vastgelegd" : "Er is geen bruikbaar geverifieerd herstelpunt");
+    expect(knoppen.every(m => m[1]!.includes('aria-describedby="versies-backupreden"'))).toBe(true);
+  }
 });
 
 it.each(["proef-foutcode", "forbidden"])("Versies filtert de foutcode %s met bijbehorend kopieerveld", (code) => {
