@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 from conftest import idem, login_as, make_user
 from eventhelpers import active, event, post, service
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 
 from hub import migrations
 from hub.ai import runner, tegoed
@@ -301,3 +301,175 @@ def test_openbare_bron_wordt_intern_en_blijft_toegankelijk(admin, periodic_run):
     (melding,) = active(admin)
     kennis = admin.get(f"/api/v1/ai/kennis/{melding['id']}")
     assert kennis.status_code == 200 and kennis.json()["incident"]["classificatie"] == "internal"
+
+
+@pytest.mark.parametrize("bronstaat", ["met-bron", "zonder-bron", "alleen-openbare-bron"])
+def test_historisch_logspoor_buiten_de_tijdlijn(admin, app, settings, bronstaat):
+    verband = str(uuid.uuid4())
+    opening = event("home-control-hub", "automation.proef.failed", ("app", "proef"), correlation_id=verband)
+    apart = event(
+        "home-control-hub",
+        "automation.proef.diagnosed",
+        ("app", "proef"),
+        classification="sensitive",
+        correlation_id=verband,
+    )
+    with app.state.sessionmaker.begin() as db:
+        accept(db, EventEnvelope.model_validate(opening), service_id=None)
+        engine.ingest(db, settings, utcnow(), engine.Stats())
+        inc = db.scalars(select(Incident)).one()
+        iid = inc.id
+        assert inc.aantal == 1 and apart["trace_id"] not in inc.trace_ids
+        db.add_all(IncidentEvent(incident_id=iid, soort="info", bron_ref=f"proef:{n}", op=utcnow()) for n in range(49))
+
+    # Schrijf de meetregel op het oude schema, waar het spoor geen eigen classificatie had.
+    migrations.downgrade(settings.database_url, "0027")
+    try:
+        with app.state.sessionmaker.begin() as db:
+            _, bron = accept(db, EventEnvelope.model_validate(apart), service_id=None)
+            bron.incident_verwerkt_op = utcnow()
+            if bronstaat != "met-bron":
+                db.delete(bron)
+            if bronstaat == "alleen-openbare-bron":
+                openbaar = event(
+                    "home-control-hub", "automation.proef.diagnosed", ("app", "proef"), classification="public"
+                )
+                openbaar["trace_id"] = apart["trace_id"]
+                accept(db, EventEnvelope.model_validate(openbaar), service_id=None)
+            db.add(
+                LogEntry(
+                    op=utcnow(),
+                    bron="home-control-hub",
+                    niveau="warning",
+                    trace_id=apart["trace_id"],
+                    bericht="Afzonderlijke meetregel",
+                )
+            )
+            db.add(LogEntry(op=utcnow(), bron="home-control-hub", niveau="warning", bericht="Historisch zonder spoor"))
+    finally:
+        migrations.upgrade(settings.database_url)
+
+    assert admin.get(f"/api/v1/ai/kennis/{iid}").json()["incident"]["classificatie"] == "sensitive"
+    _controleer_logregels(admin, app, iid, apart["trace_id"], extra_zichtbaar=("Historisch zonder spoor",))
+
+
+@pytest.mark.parametrize("stroom", ["inbox", "outbox"])
+def test_logspoor_behoudt_classificatie_na_verwijderen_bron(admin, app, settings, stroom):
+    spoor = uuid.uuid4()
+    opening = event("home-control-hub", "automation.proef.failed", ("app", "proef"))
+    with app.state.sessionmaker.begin() as db:
+        accept(db, EventEnvelope.model_validate(opening), service_id=None)
+        engine.ingest(db, settings, utcnow(), engine.Stats())
+        iid = db.scalars(select(Incident.id)).one()
+        db.add(
+            LogEntry(
+                op=utcnow(),
+                bron="home-control-hub",
+                niveau="warning",
+                trace_id=str(spoor),
+                bericht="Afzonderlijke meetregel",
+            )
+        )
+    with app.state.sessionmaker.begin() as db:
+        if stroom == "inbox":
+            bericht = event(
+                "home-control-hub", "automation.proef.diagnosed", ("app", "proef"), classification="sensitive"
+            )
+            bericht["trace_id"] = str(spoor)
+            _, bron = accept(db, EventEnvelope.model_validate(bericht), service_id=None)
+        else:
+            bron = emit(
+                db, "automation.proef.diagnosed", "app", "proef", {}, classification="sensitive", trace_id=spoor
+            )
+        db.flush()
+        db.delete(bron)
+    _controleer_logregels(admin, app, iid, str(spoor))
+
+
+@pytest.mark.parametrize("vol", [False, True], ids=["later-verhoogd", "al-gevoelig-en-vol"])
+def test_logspoor_van_een_gevoelig_incident_overleeft_de_tijdlijn(admin, app, settings, vol):
+    verband = str(uuid.uuid4())
+    settings.incident_max_events = 50
+    with app.state.sessionmaker.begin() as db:
+
+        def verwerk(soort, klasse):
+            bericht = event(
+                "home-control-hub",
+                f"automation.proef.{soort}",
+                ("app", "proef"),
+                classification=klasse,
+                correlation_id=verband,
+            )
+            _, bron = accept(db, EventEnvelope.model_validate(bericht), service_id=None)
+            engine.ingest(db, settings, utcnow(), engine.Stats())
+            return str(bron.trace_id)
+
+        verwerk("failed", "sensitive" if vol else "public")
+        inc = db.scalars(select(Incident)).one()
+        iid = inc.id
+        if vol:
+            db.add_all(
+                IncidentEvent(incident_id=iid, soort="info", bron_ref=f"proef:{n}", op=utcnow()) for n in range(49)
+            )
+        spoor = verwerk("diagnosed", "public")
+        if not vol:
+            verwerk("diagnosed", "sensitive")
+        assert inc.effectieve_classificatie == "sensitive" and spoor not in inc.trace_ids
+        assert (db.scalar(select(IncidentEvent.id).where(IncidentEvent.trace_id == spoor)) is None) == vol
+        db.execute(delete(IncidentEvent).where(IncidentEvent.trace_id == spoor))
+        db.add(
+            LogEntry(op=utcnow(), bron=inc.bron, niveau="warning", trace_id=spoor, bericht="Afzonderlijke meetregel")
+        )
+    _controleer_logregels(admin, app, iid, spoor)
+
+
+def _controleer_logregels(admin, app, iid, spoor, *, extra_zichtbaar=()):
+    dienst = service(admin)
+    regels = [
+        {"op": utcnow().isoformat(), "niveau": "warning", "bericht": bericht, "trace_id": trace}
+        for bericht, trace in [("Latere meetregel", spoor), ("Vrije meetregel", str(uuid.uuid4()))]
+    ]
+    assert admin.post("/api/v1/logs", json={"regels": regels}, headers=dienst).status_code == 202
+    verwacht = {"Afzonderlijke meetregel", "Latere meetregel"}
+    beheer = admin.get("/api/v1/logs", params={"trace_id": spoor})
+    assert beheer.status_code == 200 and {r["bericht"] for r in beheer.json()["items"]} == verwacht
+    make_user(admin, "loglezer", "operator")
+    with login_as(app, "loglezer") as lezer:
+        logs = lezer.get("/api/v1/logs")
+        bundel = lezer.get(f"/api/v1/incidents/{iid}/supportbundel")
+        assert logs.status_code == bundel.status_code == 200
+        for rijen in (logs.json()["items"], bundel.json()["logregels"]):
+            berichten = {r["bericht"] for r in rijen}
+            assert {"Vrije meetregel", *extra_zichtbaar} <= berichten and berichten.isdisjoint(verwacht)
+        exact = lezer.get("/api/v1/logs", params={"trace_id": spoor})
+        assert exact.status_code == 200 and exact.json()["items"] == []
+
+
+def test_logspoor_blijft_bewaard_bij_retentie_en_terugmigratie(app, settings):
+    from datetime import timedelta
+
+    from hub.logsink import prune
+    from hub.models import AfgeschermdLogspoor
+
+    spoor = uuid.uuid4()
+    with app.state.sessionmaker.begin() as db:
+        bron = emit(db, "automation.proef.diagnosed", "app", "proef", {}, classification="sensitive", trace_id=spoor)
+        db.flush()
+        db.delete(bron)
+
+    # Een lopende schrijver kan al een eerste logregel hebben die retentie nog niet ziet.
+    with app.state.sessionmaker.begin() as schrijver:
+        schrijver.add(LogEntry(op=utcnow(), bron="proef", niveau="warning", trace_id=str(spoor), bericht="Meetregel"))
+        schrijver.flush()
+        with app.state.sessionmaker.begin() as db:
+            prune(db, 3600, 100)
+            assert db.get(AfgeschermdLogspoor, str(spoor)).gevoelige_bron
+    with app.state.sessionmaker.begin() as db:
+        prune(db, 3600, 100)
+        assert db.get(AfgeschermdLogspoor, str(spoor)).gevoelige_bron
+    migrations.downgrade(settings.database_url, "0032")
+    migrations.upgrade(settings.database_url)
+    with app.state.sessionmaker.begin() as db:
+        assert db.get(AfgeschermdLogspoor, str(spoor)).gevoelige_bron
+        verwijderd = prune(db, 3600, 100, now=utcnow() + timedelta(days=1))
+        assert verwijderd["verouderd"] == 1 and db.get(AfgeschermdLogspoor, str(spoor)) is None

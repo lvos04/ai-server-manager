@@ -26,6 +26,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from hub.incidents.sporen import ruim_verweesde_sporen_op
 from hub.logfilter import DbDetailFilter
 from hub.models import EnrollmentGrant, LogEntry, ServiceToken, VaultSecret, WebSession
 from hub.redact import SecretMatcher, redact_log_text, redact_log_value
@@ -157,6 +158,7 @@ def prune(db: Session, retention_seconds: int, max_rows: int, now: datetime | No
         if cutoff is not None:
             res = db.execute(delete(LogEntry).where(LogEntry.id <= cutoff))
             removed_extra = int(getattr(res, "rowcount", 0) or 0)
+    ruim_verweesde_sporen_op(db)
     return {"verouderd": removed_old, "boven_maximum": removed_extra}
 
 

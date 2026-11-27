@@ -829,6 +829,14 @@ class IncidentEvent(Base):
 
 
 # ------------------------------------------------------------------ log-index (B09-004): alleen geschoond en begrensd
+class AfgeschermdLogspoor(Base):
+    """Een spoor met gevoelige of onzekere herkomst. Bevat geen logtekst of gebeurtenisinhoud."""
+
+    __tablename__ = "afgeschermd_logspoor"
+    trace_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    gevoelige_bron: Mapped[bool] = mapped_column(Boolean)
+
+
 class LogEntry(Base):
     __tablename__ = "log_entry"
     __table_args__ = (Index("ix_log_entry_bron_op", "bron", "op"),)

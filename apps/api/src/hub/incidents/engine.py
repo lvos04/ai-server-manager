@@ -36,6 +36,7 @@ from hub import APP_ID
 from hub.config import Settings
 from hub.incidents import hypothesis, readback
 from hub.incidents.rules import ERNST_RANK, EventIn, Signaal, classify
+from hub.incidents.sporen import bewaar_incidentsporen
 from hub.models import (
     InboxEvent,
     Incident,
@@ -157,6 +158,8 @@ def add_event(
     # Een volle tijdlijn kan het detail overslaan terwijl het incident wel het spoor of de telling overneemt.
     huidig = inc.effectieve_classificatie
     inc.classificatie = strengste_classificatie(huidig, classificatie)
+    if inc.classificatie == "sensitive":
+        bewaar_incidentsporen(db, inc, trace_id, verhoogd=huidig != "sensitive")
     if inc.classificatie != huidig and soort in ("info", "gecorreleerd"):
         inc.bijgewerkt_op, inc.version = utcnow(), inc.version + 1
     cap = settings.incident_max_events if settings is not None else 500

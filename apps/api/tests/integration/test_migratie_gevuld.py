@@ -44,8 +44,7 @@ pytestmark = pytest.mark.integration
 RIJEN = 3
 
 
-@pytest.fixture
-def lege_db() -> Iterator[str]:
+def _eigen_lege_database() -> Iterator[str]:
     """Een eigen, lege database (``asm_test_mig_<id>``); na afloop weg."""
     name = f"asm_test_mig_{uuid.uuid4().hex[:8]}"
     try:
@@ -63,6 +62,16 @@ def lege_db() -> Iterator[str]:
             conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
+@pytest.fixture
+def lege_db() -> Iterator[str]:
+    yield from _eigen_lege_database()
+
+
+@pytest.fixture
+def herstel_db() -> Iterator[str]:
+    yield from _eigen_lege_database()
+
+
 BEWAARD = ("catalog_plan_bewaard", "app_geheim_bewaard", "kluis_afgifte_bewaard", "herstelpunt_bewaard")
 
 
@@ -78,6 +87,10 @@ def _vorige_en_head() -> tuple[str, str]:
 def _waarde(col: sa.Column[Any], i: int, tabel: str) -> Any:
     """Een geldige, per rij unieke testwaarde voor de kolom (alleen testgegevens)."""
     t = col.type
+    if col.name == "trace_id" and tabel in {"event_inbox", "event_outbox", "afgeschermd_logspoor", "log_entry"}:
+        # De brontriggers en de vulling verwijzen naar dezelfde drie sporen.
+        spoor = uuid.uuid5(uuid.NAMESPACE_URL, f"logspoor.{i}")
+        return spoor if isinstance(t, sa.Uuid | pg.UUID) else str(spoor)
     if isinstance(t, sa.Uuid | pg.UUID):
         return uuid.uuid5(uuid.NAMESPACE_URL, f"{tabel}.{col.name}.{i}")
     if isinstance(t, sa.Boolean):
@@ -173,7 +186,8 @@ def test_migratie_naar_head_op_een_gevulde_database_verliest_niets(lege_db: str)
         engine.dispose()
 
 
-def test_jelly_cursor_en_kijkgegevens_blijven_bij_een_terugstap_beschikbaar(lege_db: str) -> None:
+@pytest.mark.parametrize("doel", ["0031", "head"])
+def test_jelly_cursor_en_kijkgegevens_blijven_bij_een_terugstap_beschikbaar(lege_db: str, doel: str) -> None:
     """Meet de volledige proefrij per kijker en de MediaGuard-voortgang vóór en na beide migratierichtingen."""
     migrations.upgrade(lege_db, "0030")
     engine = sa.create_engine(lege_db)
@@ -203,13 +217,13 @@ def test_jelly_cursor_en_kijkgegevens_blijven_bij_een_terugstap_beschikbaar(lege
 
         voor = meting()
         assert [len(rijen) for rijen in voor] == [2, 2]
-        migrations.upgrade(lege_db, "0031")
+        migrations.upgrade(lege_db, doel)
         assert meting() == voor
         with engine.begin() as conn:
             conn.execute(sa.text("UPDATE adapter_link SET jelly_event_cursor = '17' WHERE id = :id"), {"id": ids[0]})
         migrations.downgrade(lege_db, "0030")
         assert meting() == voor
-        migrations.upgrade(lege_db, "0031")
+        migrations.upgrade(lege_db, doel)
         assert meting() == voor
         with engine.connect() as conn:
             assert conn.scalars(sa.text("SELECT jelly_event_cursor FROM adapter_link ORDER BY id")).all() == [
@@ -433,13 +447,18 @@ def test_de_vergelijking_ziet_een_verdwenen_rij(lege_db: str) -> None:
 
 
 @pytest.mark.parametrize("bewaren", [1, 7])
-def test_terugval_na_klokcorrectie(lege_db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bewaren: int) -> None:
+def test_terugval_na_klokcorrectie(
+    lege_db: str, herstel_db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bewaren: int
+) -> None:
     vorige, _ = _vorige_en_head()
     settings = Settings(database_url=lege_db, data_dir=tmp_path, self_backup_keep=bewaren)
     engine = sa.create_engine(lege_db)
+    doel = sa.create_engine(herstel_db)
     try:
         migrations.upgrade(lege_db, vorige)
-        _vul(engine)
+        kolommen = _vul(engine)
+        # Het resultaat en de retentie van de export worden na pg_dump in self_backup vastgelegd.
+        del kolommen["self_backup"]
         with monkeypatch.context() as klok, sa.orm.Session(engine) as db:
             toekomst = dt.datetime.now(dt.UTC) + dt.timedelta(minutes=2)
             klok.setattr(selfbackup, "utcnow", lambda: toekomst)
@@ -450,6 +469,7 @@ def test_terugval_na_klokcorrectie(lege_db: str, tmp_path: Path, monkeypatch: py
                 "UPDATE app_user SET username='laatste-wijziging' "
                 "WHERE id=(SELECT id FROM app_user ORDER BY id LIMIT 1)"
             )
+        voor = _meet(engine, kolommen)
         env = {
             **os.environ,
             "HUB_DATABASE_URL": lege_db,
@@ -471,12 +491,7 @@ def test_terugval_na_klokcorrectie(lege_db: str, tmp_path: Path, monkeypatch: py
         assert len(list(settings.backups_dir.glob("*.dump"))) == bewaren + 1
         assert hashlib.sha256(dump.read_bytes()).hexdigest() == backup.sha256
         assert Path(str(dump) + ".sha256").read_text().split() == [backup.sha256, dump.name]
-        # Herstel op een leeg schema zodat de gebruikerswijziging alleen uit deze export kan komen.
-        migrations.downgrade(lege_db, "base")
-        with engine.begin() as conn:
-            # De bewarende terugweg van 0022, 0024 en 0025 laat gevulde tabellen staan; voor een leeg schema hier weg.
-            for tabel in BEWAARD:
-                conn.exec_driver_sql(f"DROP TABLE IF EXISTS {tabel}")
+        assert sa.inspect(doel).get_table_names(schema="public") == []
         subprocess.run(
             [
                 settings.pg_restore_bin,
@@ -486,19 +501,21 @@ def test_terugval_na_klokcorrectie(lege_db: str, tmp_path: Path, monkeypatch: py
                 "--single-transaction",
                 "--no-owner",
                 "-d",
-                settings.libpq_url,
+                herstel_db.replace("postgresql+psycopg://", "postgresql://", 1),
                 dump,
             ],
             check=True,
             capture_output=True,
         )
-        with engine.connect() as conn:
+        assert _meet(doel, kolommen) == voor
+        with doel.connect() as conn:
             assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == vorige
             assert (
                 conn.exec_driver_sql("SELECT count(*) FROM app_user WHERE username='laatste-wijziging'").scalar_one()
                 == 1
             )
     finally:
+        doel.dispose()
         engine.dispose()
 
 
