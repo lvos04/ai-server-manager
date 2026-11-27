@@ -1,6 +1,7 @@
 "use client";
 
 import { ClipboardList, Copy, ListChecks, Lock, ShieldCheck, Wrench } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Loading } from "@/components/Loading";
@@ -494,6 +495,7 @@ export function IncidentDetail({ id, embedded }: { id: string; embedded?: boolea
       {can("onderzoek") || can("herstel_voorstellen") ? (
         <section className="card" aria-labelledby={`onderzoek-${id}`}>
           <Kop id={`onderzoek-${id}`}>Onderzoek en herstel</Kop>
+          {can("onderzoek") && <Link href={`/ai/chat?incident=${encodeURIComponent(id)}`} className="losse-link">Bekijk in AI-chat</Link>}
           <div className="flex flex-wrap gap-2">
             {can("onderzoek") ? (
               <Button

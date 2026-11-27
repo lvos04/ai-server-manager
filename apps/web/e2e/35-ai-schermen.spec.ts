@@ -1,0 +1,61 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { ready } from "./helpers";
+
+test("AI-overzicht leest de standaard en chat houdt de vaste regels beschikbaar bij uitgeput tegoed", async ({ page }) => {
+  await page.goto("/ai");
+  await ready(page);
+  await expect(page.getByText("AI staat uit.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dienst offline of crasht", { exact: true })).toBeVisible();
+  const nu = new Date();
+  await page.route("**/api/v1/ai/providers", r => r.fulfill({ json: {
+    bron: "D09", observed_at: nu.toISOString(), tegoed: { status: "tegoed_op", maand: nu.toISOString().slice(0, 7),
+      inbegrepen: 20, gereserveerd: 20, beschikbaar: 0, max_per_taak: 2 },
+  } }));
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  await expect(page.getByText("Tegoed op. Externe hulp staat uit.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dienst offline of crasht", { exact: true })).toBeVisible();
+  await expect(page.getByRole("meter")).toHaveCount(0);
+});
+
+test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ page }) => {
+  const incident = randomUUID(), voorstel = randomUUID();
+  const tijd = new Date().toISOString();
+  const boek = "service_offline";
+  const hash = "a".repeat(64);
+  await page.route(`**/api/v1/ai/kennis/${incident}`, r => r.fulfill({ json: {
+    incident: { ref: `/api/v1/incidents/${incident}`, status: "open", regel: "geen_regel", zekerheid: null, observed_at: tijd },
+    inventaris: { status: "ok", verouderd: false, observed_at: tijd }, logs_toegestaan: true,
+    logs: [{ ref: "log:2", niveau: "warning", observed_at: tijd, bericht: "ongestructureerde_proefinhoud" }],
+    runbook: { ref: `/api/v1/runbooks/${boek}`, runbook_hash: hash },
+  } }));
+  await page.route(`**/api/v1/runbooks/${boek}`, r => r.fulfill({ json: { id: boek, runbook_hash: hash, herstel_voorstel: "app.restart" } }));
+  const mutaties: string[] = [];
+  page.on("request", r => {
+    const pad = new URL(r.url()).pathname;
+    if (r.method() !== "GET" && /^\/api\/v1\/(actions|ai)\b/.test(pad)) mutaties.push(pad);
+  });
+  await page.route("**/api/v1/ai/plan", r => {
+    expect(r.request().postDataJSON()).toEqual({ incident_id: incident });
+    return r.fulfill({ status: 201, json: { request_id: voorstel } });
+  });
+  await page.goto(`/ai/chat?incident=${incident}`);
+  await ready(page);
+  await expect(page.getByText(/Ik weet het niet\. Controleer/)).toBeVisible();
+  await expect(page.locator("blockquote")).toContainText("Waarschuwing");
+  await expect(page.locator("main")).not.toContainText("ongestructureerde_proefinhoud");
+  expect(mutaties).toEqual([]);
+  await page.getByRole("button", { name: "Repareer" }).click();
+  await expect(page).toHaveURL(new RegExp(`/goedkeuringen/${voorstel}$`));
+  expect(mutaties).toEqual(["/api/v1/ai/plan"]);
+});
+
+test("ontbrekende bewijs- en feedbackbronnen bieden geen vrijgave of wisactie", async ({ page }) => {
+  for (const pad of ["veiligheid", "aanbevelingen", "automatiseringsvoorstellen"]) {
+    await page.goto(`/ai/${pad}`);
+    await ready(page);
+    await expect(page.getByText("Nog niet beschikbaar", { exact: true })).toBeVisible();
+    await expect(page.locator("main button")).toHaveCount(0);
+    await expect(page.locator('main [data-status="healthy"]')).toHaveCount(0);
+  }
+});

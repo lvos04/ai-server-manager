@@ -76,8 +76,8 @@ describe("Peil-componenten", () => {
   });
 
   it("nog niet beschikbaar: fase genoemd, geen gegevens", () => {
-    const html = renderToStaticMarkup(<NotYetAvailable screen={PLANNED.ai!} />);
-    expect(html).toContain("Nog niet beschikbaar — volgt in fase P2");
+    const html = renderToStaticMarkup(<NotYetAvailable screen={PLANNED.netwerk!} />);
+    expect(html).toContain("Nog niet beschikbaar — volgt in fase P5");
     expect(html).toContain("lucide-hourglass");
     expect(html).not.toContain("<table");
   });

@@ -97,12 +97,6 @@ export interface PlannedScreen {
 
 /** Schermen die pas in latere fasen komen: eerlijk tonen, nooit nepdata (06_FASERING_EN_GATES). */
 export const PLANNED: Record<string, PlannedScreen> = {
-  ai: {
-    titel: "AI",
-    fase: "P2",
-    wat: "AI-chat die logs uitlegt en plannen maakt; ‘repareer’ leidt altijd naar een actievoorstel met preview, nooit naar een terminal. AI staat standaard uit.",
-    bron: "Risicobeleid R0–R3, policy-engine en de gekoppelde executor (B02).",
-  },
   netwerk: {
     titel: "Netwerk",
     fase: "P5",

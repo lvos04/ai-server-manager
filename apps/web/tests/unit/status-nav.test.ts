@@ -56,7 +56,7 @@ describe("navigatie exact volgens 08_UI", () => {
 
   it("latere fasen volgens 06_FASERING (Problemen en Huis zijn beschikbaar)", () => {
     expect(PLANNED.problemen).toBeUndefined();
-    expect(PLANNED.ai?.fase).toBe("P2");
+    expect(PLANNED.ai).toBeUndefined();
     expect(PLANNED.automatisering).toBeUndefined();
     expect(PLANNED.huis).toBeUndefined();
     expect(PLANNED.netwerk?.fase).toBe("P5");
