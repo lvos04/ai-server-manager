@@ -17,6 +17,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ADMIN_STATE, KIND, VIEWER, control, p1State, setNas } from "../e2e/helpers";
+import { kostenMeting } from "../tests/unit/fixtures/kosten";
 
 const UIT = path.join(__dirname, "uit");
 const INIT = path.join(__dirname, "in-pagina.js");
@@ -100,7 +101,32 @@ const SCHERMEN: Scherm[] = [
   { naam: "netwerk", rol: "beheerder", pad: "/netwerk" },
   { naam: "automatisering", rol: "beheerder", pad: "/automatisering" },
   ...["detail", "testmodus", "eventtypen", "historie", "versies"].map(deel => ({ naam: `automatisering-${deel}`, rol: "beheerder" as const, pad: `/automatisering/${deel}` })),
-  { naam: "kosten", rol: "beheerder", pad: "/kosten" },
+  { naam: "kosten", rol: "beheerder", pad: "/kosten", klaar: "#budgetgrens" },
+  ...(["bezig", "fout", "verouderd", "gevuld"] as const).map((toestand) => ({
+    naam: "kosten-" + toestand, rol: "beheerder" as const, pad: "/kosten",
+    voor: async (page: Page) => {
+      await page.route("**/api/v1/kosten?*", async (route) => {
+        if (toestand === "bezig") return;
+        if (toestand === "fout") return route.fulfill({ status: 503, json: { code: "unavailable", message: "De energiebron is niet bereikbaar." } });
+        const data = kostenMeting();
+        data.meterrol = "airco_outdoor";
+        if (toestand === "verouderd") {
+          for (const cijfer of [data.totaal.verbruik, data.totaal.stroomkosten])
+            Object.assign(cijfer, { measurement_quality: "unknown", waarde: null, aanname: null, reden: "meting_verouderd" });
+        }
+        return route.fulfill({ json: data });
+      });
+      await page.getByLabel("Datum", { exact: true }).fill("2026-10-25");
+      await page.getByLabel("Meter", { exact: true }).selectOption("airco_outdoor");
+      if (toestand === "bezig") await expect(page.getByText("Kosten ophalen…", { exact: true })).toBeAttached();
+      else if (toestand === "fout") await expect(page.getByRole("alert")).toBeVisible();
+      else {
+        await expect(page.getByRole("heading", { name: "Buitenunit (gedeeld)" })).toBeVisible();
+        await page.getByText("Toon als tabel", { exact: true }).click();
+        if (toestand === "verouderd") await expect(page.getByText("Verouderde gegevens")).toBeVisible();
+      }
+    },
+  })),
   { naam: "niet-gevonden", rol: "beheerder", pad: "/bestaat-niet" },
   {
     naam: "gebruikersmenu-open",

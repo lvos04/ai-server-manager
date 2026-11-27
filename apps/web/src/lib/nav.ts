@@ -103,12 +103,6 @@ export const PLANNED: Record<string, PlannedScreen> = {
     wat: "Apparaten in het netwerk, DNS-filtering met een geteste terugvalroute en privacy-instellingen.",
     bron: "AdGuard Home en NetAlertX (B10).",
   },
-  kosten: {
-    titel: "Kosten",
-    fase: "P5",
-    wat: "Energie en kosten per dag/week/maand, alleen waar echt gemeten of verantwoord afgeleid, met meetdekking.",
-    bron: "Energie- en resourcemanager (B14) met de stroommeter uit my_house.",
-  },
 };
 
 /**

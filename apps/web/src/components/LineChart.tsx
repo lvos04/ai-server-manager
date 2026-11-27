@@ -21,6 +21,7 @@ export interface Reeks {
   label: string;
   /** Alleen Peil-grafiektokens: var(--chart-1) … var(--chart-5). */
   kleur: string;
+  geschat?: boolean;
 }
 
 export interface Punt {
@@ -78,6 +79,8 @@ export function LineChart({
   onbekend,
   bron,
   bijgewerkt,
+  tijdlabel,
+  punttekst,
   testId,
 }: {
   titel: string;
@@ -92,6 +95,10 @@ export function LineChart({
   /** Bron en tijd voor het onderschrift (Peil: elk getal heeft bron en tijd). */
   bron?: string | null;
   bijgewerkt?: string | null;
+  /** Tijdlabel in de tijdzone en op de schaal van de bron. */
+  tijdlabel?: (tijd: number) => string;
+  /** Volledige uitlezing met meetkwaliteit en dekking, gedeeld door tooltip, toetsenbord en tabel. */
+  punttekst?: (punt: Punt) => string;
   testId?: string;
 }) {
   const reduced = useReducedMotion();
@@ -116,8 +123,9 @@ export function LineChart({
     })
     .filter((e): e is { r: Reeks; t: number; v: number } => e !== null);
   const kp = k !== null ? (punten[k] ?? null) : null;
-  const tijdVan = (t: number) => formatTime(new Date(t).toISOString());
-  const uitlezing = kp ? `${tijdVan(kp.t)}: ${reeksen.map((r) => (reeksen.length > 1 ? `${r.label} ${fmt(kp[r.key])}` : fmt(kp[r.key]))).join(", ")}` : "";
+  const tijdVan = tijdlabel ?? ((t: number) => formatTime(new Date(t).toISOString()));
+  const volleTijd = tijdlabel ?? ((t: number) => formatDateTime(new Date(t).toISOString()));
+  const uitlezing = kp ? `${tijdVan(kp.t)}: ${punttekst ? punttekst(kp) : reeksen.map((r) => (reeksen.length > 1 ? `${r.label} ${fmt(kp[r.key])}` : fmt(kp[r.key]))).join(", ")}` : "";
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const n = punten.length;
     if (!n) return;
@@ -138,11 +146,11 @@ export function LineChart({
   return (
     <figure className="m-0 flex flex-col gap-2" data-testid={testId}>
       <figcaption className="font-semibold">{titel}</figcaption>
-      {reeksen.length > 1 ? (
+      {reeksen.length > 1 && (!punttekst || punten.length > 0) ? (
         <ul className="m-0 flex list-none flex-wrap gap-4 p-0 text-sm" aria-label="Legenda">
           {reeksen.map((r) => (
             <li key={r.key} className="flex items-center gap-2">
-              <span className="inline-block h-0.5 w-4 rounded-full" style={{ background: r.kleur }} aria-hidden="true" />
+              <span className="inline-block w-4 border-t-2" style={{ borderColor: r.kleur, borderTopStyle: r.geschat ? "dashed" : "solid" }} aria-hidden="true" />
               {r.label}
             </li>
           ))}
@@ -183,21 +191,25 @@ export function LineChart({
                   width={48}
                 />
                 <Tooltip
+                  wrapperStyle={punttekst ? { maxWidth: "90%", pointerEvents: "none" } : undefined}
                   isAnimationActive={false}
                   cursor={{ stroke: "var(--foreground)", strokeWidth: 1 }}
-                  content={({ active, payload, label }) =>
-                    active && payload?.length ? (
+                  content={({ active, payload, label }) => {
+                    if (!active) return null;
+                    const punt = punttekst && punten.find((p) => p.t === Number(label));
+                    if (!punt && !payload?.length) return null;
+                    return (
                       <div className="min-w-40 rounded-md border border-border-strong bg-popover p-2 text-sm shadow-md">
-                        {payload.map((p) => (
+                        {punt && punttekst ? <p>{punttekst(punt)}</p> : payload?.map((p) => (
                           <p key={String(p.dataKey)} className="font-semibold">
                             {reeksen.length > 1 ? `${reeksen.find((r) => r.key === p.dataKey)?.label}: ` : ""}
                             {fmt(p.value as number | null)}
                           </p>
                         ))}
-                        <p className="text-muted-foreground">{formatDateTime(new Date(Number(label)).toISOString())}</p>
+                        <p className="text-muted-foreground">{volleTijd(Number(label))}</p>
                       </div>
-                    ) : null
-                  }
+                    );
+                  }}
                 />
                 {gat.map((g) => (
                   <ReferenceArea
@@ -211,7 +223,7 @@ export function LineChart({
                 ))}
                 {verouderdSinds && last ? <ReferenceArea x1={verouderdSinds} x2={Math.max(last, now)} fill={`url(#${uid}-verouderd)`} fillOpacity={1} ifOverflow="extendDomain" /> : null}
                 {reeksen.map((r) => (
-                  <Line key={r.key} type="linear" dataKey={r.key} stroke={r.kleur} strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={!reduced} />
+                  <Line key={r.key} type="linear" dataKey={r.key} stroke={r.kleur} strokeWidth={2} strokeDasharray={r.geschat ? "4 4" : undefined} dot={punttekst ? { r: 3, fill: r.kleur } : false} connectNulls={false} isAnimationActive={!reduced} />
                 ))}
                 {eindpunten.map((e) => (
                   <ReferenceDot
@@ -245,14 +257,14 @@ export function LineChart({
           </div>
           {kp ? (
             // Zichtbare uitlezing bij toetsenbordbediening (zelfde inhoud als de tooltip van de aanwijzer).
-            <div className="pointer-events-none absolute top-0 right-2 z-sticky min-w-40 rounded-md border border-border-strong bg-popover p-2 text-sm shadow-md" aria-hidden="true">
-              {reeksen.map((r) => (
+            <div className="pointer-events-none absolute top-0 right-2 z-sticky max-w-full min-w-40 rounded-md border border-border-strong bg-popover p-2 text-sm shadow-md" aria-hidden="true">
+              {punttekst ? <p>{punttekst(kp)}</p> : reeksen.map((r) => (
                 <p key={r.key} className="font-semibold">
                   {reeksen.length > 1 ? `${r.label}: ` : ""}
                   {fmt(kp[r.key])}
                 </p>
               ))}
-              <p className="text-muted-foreground">{formatDateTime(new Date(kp.t).toISOString())}</p>
+              <p className="text-muted-foreground">{volleTijd(kp.t)}</p>
             </div>
           ) : null}
           <p className="sr-only" aria-live="polite">
@@ -287,7 +299,7 @@ export function LineChart({
               <thead>
                 <tr>
                   <th scope="col">Tijd</th>
-                  {reeksen.map((r) => (
+                  {punttekst ? <th scope="col">Waarde en meetdekking</th> : reeksen.map((r) => (
                     <th key={r.key} scope="col">
                       {r.label}
                     </th>
@@ -297,8 +309,8 @@ export function LineChart({
               <tbody>
                 {punten.map((p) => (
                   <tr key={p.t}>
-                    <td>{formatDateTime(new Date(p.t).toISOString())}</td>
-                    {reeksen.map((r) => (
+                    <td>{volleTijd(p.t)}</td>
+                    {punttekst ? <td>{punttekst(p)}</td> : reeksen.map((r) => (
                       <td key={r.key}>{fmt(p[r.key])}</td>
                     ))}
                   </tr>

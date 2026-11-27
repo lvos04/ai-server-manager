@@ -60,7 +60,7 @@ describe("navigatie exact volgens 08_UI", () => {
     expect(PLANNED.automatisering).toBeUndefined();
     expect(PLANNED.huis).toBeUndefined();
     expect(PLANNED.netwerk?.fase).toBe("P5");
-    expect(PLANNED.kosten?.fase).toBe("P5");
+    expect(PLANNED.kosten).toBeUndefined();
   });
 
   it("terugsprong na inloggen alleen naar interne paden (geen open redirect)", () => {

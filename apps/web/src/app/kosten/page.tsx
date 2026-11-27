@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import { NotYetAvailable } from "@/components/NotYetAvailable";
-import { PLANNED } from "@/lib/nav";
+import { KostenScreen } from "./KostenScreen";
 
-const screen = PLANNED["kosten"]!;
-
-export const metadata: Metadata = { title: screen.titel };
+export const metadata: Metadata = { title: "Kosten" };
 
 export default function Page() {
-  return <NotYetAvailable screen={screen} />;
+  return <KostenScreen />;
 }

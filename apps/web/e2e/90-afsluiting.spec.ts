@@ -100,6 +100,9 @@ test("rolrechten: beheerder maakt een kijker; de kijker kan niets invullen, mete
   await ready(v);
   await expect(v.getByTestId("key-opslaan")).toHaveCount(0);
   await expect(v.getByTestId("verbinding-testen")).toHaveCount(0);
+  await v.goto("/kosten");
+  await expect(v.getByText("Een beheerder kan het budget wijzigen.")).toBeVisible();
+  await expect(v.getByRole("button", { name: "Budget opslaan" })).toHaveCount(0);
   await v.goto("/server");
   await ready(v);
   await expect(v.getByTestId("inventaris-vernieuwen")).toHaveCount(0);

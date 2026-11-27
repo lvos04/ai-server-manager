@@ -826,3 +826,29 @@ De browserproef legt de toestanden vast op smal (360) en breed (1440) scherm:
 [Fout smal](review/media-fout-smal.png) · [Fout breed](review/media-fout-breed.png) ·
 [Verouderd smal](review/media-verouderd-smal.png) · [Verouderd breed](review/media-verouderd-breed.png) ·
 [Gevuld smal](review/media-gevuld-smal.png) · [Gevuld breed](review/media-gevuld-breed.png)
+
+## Kosten · S-P3-160
+
+Via **Kosten** kiest de gebruiker een dag, week of maand, een kalenderdatum en een meter.
+De netaansluiting heeft afzonderlijke reeksen voor afname en teruglevering. De airco heeft één
+post **Buitenunit (gedeeld)**. Op 360 en 390 px staan de filters en bedragen onder elkaar.
+Op 768 en 1440 px delen filters en totalen de beschikbare rij. De grafiek houdt de hele breedte.
+
+| Toestand | Wat verschijnt |
+| --- | --- |
+| Bezig | Het Peil-laadpatroon tijdens het eerste verzoek en na een andere selectie. |
+| Leeg | Onbekend met de reden van de bron, bijvoorbeeld een ontbrekende meter. Een ontbrekend bedrag krijgt geen geldwaarde. |
+| Fout | Een foutpaneel met Opnieuw proberen. Bij verlies van leesrecht vervallen eerder zichtbare gegevens. |
+| Verouderd | Verouderd met de laatste meettijd. Bij verbindingsuitval blijft de laatste weergave van dezelfde selectie herkenbaar als verouderd. |
+| Gevuld | Verbruik en variabele stroomkosten met eenheid, kwaliteitswoord, bron, meettijd en het aantal gemeten en geschatte uren van het tijdvak. Schattingen vermelden hun aanname. |
+
+De bestaande Peil-lijngrafiek C-32 toont uurpunten voor een dag en dagpunten voor een week of maand.
+Een stip en een onderbroken lijn markeren schattingen. Ontbrekende waarden blijven gaten.
+Pijltjes, Home en End lezen de geselecteerde waarde met meetdekking. **Toon als tabel**
+biedt dezelfde gegevens met de woningdatum en bij uurpunten de tijdzone. Dienstkosten en het
+toegewezen cloudbudget hebben elk hun eigen herkomst en tellen niet mee in het stroombudget.
+
+**Budgetwaarschuwing** toont de stand van de lopende periode voor netafname, ook bij een andere
+grafiekselectie. De beheerder kan het bedrag, de valuta en de periode instellen of de waarschuwing
+uitzetten. Een kijker kan de instelling lezen. Bij een gelijktijdige wijziging vraagt het formulier
+de actuele instelling opnieuw op voordat de beheerder verder kan.
