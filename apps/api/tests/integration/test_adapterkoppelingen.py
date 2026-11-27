@@ -23,6 +23,7 @@ from hub.catalog.discovery import discover, is_inventory_fresh
 from hub.config import Settings
 from hub.deps import get_db
 from hub.incidents.rules import ADAPTER_HEALTH_FAILED, ADAPTER_HEALTH_RECOVERED
+from hub.inventory import store
 from hub.inventory.collector import CollectResult, KindResult, _collect_kind
 from hub.inventory.store import prune_runs, save_run
 from hub.models import (
@@ -205,6 +206,42 @@ def test_poolleesrecht_zonder_vastgelegde_installatie_wordt_geweigerd(admin: Any
     assert antwoord.status_code in (401, 403) and "items" not in antwoord.json()
     assert admin.get(pools, headers=_poolrecht(admin, poolkoppeling)).status_code == 200
     assert admin.get(pools, headers=oud).status_code == 401
+
+
+def test_inventarisonderbreking_oude_opslag_vergt_een_meting_en_herbevestiging(admin, app, settings, werklastbron):
+    pad, spoor = werklastbron
+    koppeling = pad.removesuffix("/mediaguard")
+    dienst = dienstheaders(admin, "home-control-hub")
+    pools = "/api/v1/inventory/pools"
+    with app.state.sessionmaker.begin() as db:
+        inventaris = is_inventory_fresh(db, settings)
+        doel = db.scalars(select(CatalogApp)).one()
+        link = db.scalars(select(AdapterLink)).one()
+        # Formaat van de opgeslagen identiteit, adapterbevestiging en pooltoekenning vóór de verwerkingsvolgorde.
+        grens = inventaris["identiteit_sinds"]
+        moment = db.scalars(select(InventorySnapshot).where(InventorySnapshot.kind == "catalogus_identiteit")).one()
+        moment.data = grens
+        oud = sha256_hex(
+            json.dumps(
+                [str(doel.id), current_target(db).url, grens[doel.runtime_id], doel.bron.get("identiteit_sinds")]
+            )
+        )
+        link.bevestigde_installatie = oud
+        token = new_token(f"{mediaguard.POOL_TOKEN_PREFIX}_{oud}")
+        link.pool_token_hash = sha256_hex(token)
+    pool = {"Authorization": f"Bearer {token}"}
+    assert admin.get(pad, headers=dienst).status_code == 403
+    assert admin.get(pools, headers=pool).status_code == 403
+    assert admin.put(koppeling + "/poolleesrecht", json={"ingeschakeld": True}, headers=idem()).status_code == 409
+
+    with app.state.sessionmaker.begin() as db:
+        bewaar_inventaris(db, inventaris["data"])
+    assert admin.get(pad, headers=dienst).status_code == 403 and not spoor
+    assert admin.get(pools, headers=pool).status_code == 403
+    herbevestig_mediaguard(admin, app, koppeling)
+    assert admin.get(pad, headers=dienst).json()["status"] == "gemeten"
+    assert admin.get(pools, headers=pool).status_code == 401
+    assert admin.get(pools, headers=_poolrecht(admin, koppeling)).status_code == 200
 
 
 def test_poolleesrecht_vergelijkt_ook_de_catalogusgrens_bij_een_klokcorrectie(
@@ -2073,6 +2110,70 @@ def bewaar_inventaris(db: Session, data: list[dict[str, Any]], *, gestart: datet
     save_run(db, CollectResult("ok", None, current_target(db).url, kinds=[meting]), trigger="test", started_at=gestart)
 
 
+@pytest.fixture
+def onderbreek_inventaris(app, settings, doel, monkeypatch):
+    with app.state.sessionmaker() as db:
+        aanwezig = is_inventory_fresh(db, settings)["data"]
+    assert aanwezig
+    begin = utcnow()
+
+    def meet(seconden, data):
+        tijd = begin + timedelta(seconds=seconden)
+        monkeypatch.setattr(store, "utcnow", lambda: tijd)
+        with app.state.sessionmaker.begin() as db:
+            bewaar_inventaris(db, data, gestart=tijd)
+
+    def onderbreek(teruggezet):
+        meet(10, aanwezig)
+        meet(20, aanwezig)
+        weg = 5 if teruggezet else 25
+        meet(weg, [])
+        yield "afwezig"
+        meet(weg + 1, aanwezig)
+        yield "terug"
+        meet(35, aanwezig)
+        with app.state.sessionmaker.begin() as db:
+            assert prune_runs(db, keep=1) > 0
+        yield "na retentie"
+
+    return onderbreek
+
+
+@pytest.mark.parametrize("teruggezet", [False, True], ids=["oplopend", "klok-terug"])
+def test_inventarisonderbreking_verbreekt_beide_leesrechten(
+    admin, app, werklastbron, onderbreek_inventaris, monkeypatch, teruggezet
+):
+    pad, spoor = werklastbron
+    koppeling = pad.removesuffix("/mediaguard")
+    dienst = dienstheaders(admin, "home-control-hub")
+    pools = "/api/v1/inventory/pools"
+    pool = _poolrecht(admin, koppeling)
+    lezer = Mock(wraps=adapterkoppelingen.mediaguard_lezen.lees_encodeerstatus)
+    monkeypatch.setattr(adapterkoppelingen.mediaguard_lezen, "lees_encodeerstatus", lezer)
+    assert admin.get(pad, headers=dienst).json()["status"] == "gemeten"
+    assert admin.get(pools, headers=pool).status_code == 200
+
+    # Ook de tweede onderbreking op exact dezelfde kloktijden moet de nieuwe bevestiging verbreken.
+    for _ in range(2 if teruggezet else 1):
+        lezer.reset_mock()
+        spoor.clear()
+        for fase in onderbreek_inventaris(teruggezet):
+            werklast = admin.get(pad, headers=dienst)
+            poolantwoord = admin.get(pools, headers=pool)
+            assert (werklast.status_code, poolantwoord.status_code) == (403, 403), fase
+            assert "banen" not in werklast.json() and "items" not in poolantwoord.json()
+            if fase == "afwezig":
+                poging = admin.put(koppeling + "/poolleesrecht", json={"ingeschakeld": True}, headers=idem())
+                assert poging.status_code == 409
+        lezer.assert_not_called()
+        assert not spoor
+        herbevestig_mediaguard(admin, app, koppeling)
+        assert admin.get(pad, headers=dienst).json()["status"] == "gemeten"
+        assert admin.get(pools, headers=pool).status_code == 401
+        pool = _poolrecht(admin, koppeling)
+        assert admin.get(pools, headers=pool).status_code == 200
+
+
 @pytest.mark.parametrize("doel", ["home-control-hub"], indirect=True)
 @pytest.mark.parametrize("positie", [1, 21])
 @pytest.mark.parametrize("status", ["healthy", "down"])
@@ -2797,15 +2898,16 @@ def test_werklast_installatiebinding_vergt_bronbewijs_bij_bevestigen(admin, app,
         assert db.scalar(select(VaultSecret.id).where(VaultSecret.ref.startswith("vault://adapters/"))) is None
 
 
-def test_werklast_installatiebinding_hoort_bij_de_gecontroleerde_inventaris(admin, app, doel, monkeypatch):
+def test_werklast_installatiebinding_hoort_bij_de_gecontroleerde_inventaris(admin, app, settings, doel, monkeypatch):
     bepaal_peers = basis.resolve_binding
 
     def inventaris_verandert(base):
         # Een inventarisronde kan afronden terwijl de beheerroute de gepubliceerde bestemming controleert.
         with app.state.sessionmaker.begin() as db:
-            moment = db.scalars(select(InventorySnapshot).where(InventorySnapshot.kind == "catalogus_identiteit")).one()
-            assert APP_ID in moment.data
-            moment.data = {**moment.data, APP_ID: iso(utcnow() - timedelta(minutes=1))}
+            inventaris = is_inventory_fresh(db, settings)
+            assert APP_ID in inventaris["identiteit_sinds"]
+            bewaar_inventaris(db, [])
+            bewaar_inventaris(db, inventaris["data"])
         return bepaal_peers(base)
 
     monkeypatch.setattr(basis, "resolve_binding", inventaris_verandert)

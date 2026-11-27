@@ -17,8 +17,10 @@ MediaGuard-metingen ontbreken zolang de onderzochte bronnen bijwerkingen hebben.
   nieuwe credentialinvoer vereist. De Hub verwijdert dan de vorige contactmeting. Een ingelogde
   gebruiker kan de lijst en het detail lezen.
 - Bij MediaGuard en MSO legt een doelbevestiging de installatie uit de inventaris en de catalogus
-  vast. Na vervanging van de installatie of bij een koppeling van vóór migratie 0030 bevestigt de
-  beheerder het doel opnieuw met `{"doel_bevestigd": true}` op de PATCH-route. Voer bij MediaGuard
+  vast. Bij vervanging of na een waargenomen onderbreking moet de inventaris de installatie eerst
+  opnieuw zien. Ook koppelingen uit een versie die de verwerkingsvolgorde van de inventaris nog
+  niet vastlegde, vereisen één nieuwe appmeting en doelbevestiging. De beheerder bevestigt het
+  doel met `{"doel_bevestigd": true}` op de PATCH-route. Voer bij MediaGuard
   ook de kijkerssleutel in. Stel bij MSO na de bevestiging de actiesleutel voor deze installatie in.
   Tot die bevestiging geeft de MediaGuard-werklastroute 403 en weigert de Hub de MSO-actiesleutel.
   Had MediaGuard poolleesrecht, ken dat na de PATCH opnieuw toe en neem het nieuwe pooltoken over.

@@ -102,9 +102,11 @@ def binding_is_current(
     return port is not None and registered_peers(target, port, row.peer_addresses)
 
 
-def identity_fingerprint(target: CatalogApp, nas: NasTarget, boundaries: dict[str, str | None]) -> str | None:
+def identity_fingerprint(target: CatalogApp, nas: NasTarget, inventory: dict[str, Any]) -> str | None:
     """De inventaris ziet ook onderbrekingen tussen twee discoveryrondes. De catalogus volgt ook de dienstbinding."""
-    if target.runtime_id not in boundaries:
+    boundaries = inventory["identiteit_sinds"]
+    generation = inventory.get("installatie_generaties", {}).get(target.runtime_id)
+    if not isinstance(generation, str) or not generation or target.runtime_id not in boundaries:
         return None
     # Een aanwezige sleutel met null betekent dat de eerste installatie doorlopend is waargenomen.
     epochs = (boundaries[target.runtime_id], target.bron.get("identiteit_sinds"))
@@ -114,7 +116,7 @@ def identity_fingerprint(target: CatalogApp, nas: NasTarget, boundaries: dict[st
         return None
     if any(t.tzinfo is None for t in times):
         return None
-    return sha256_hex(json.dumps([str(target.id), nas.url, *epochs]))
+    return sha256_hex(json.dumps([str(target.id), nas.url, generation, *epochs]))
 
 
 def installation_fingerprint(db: Session, settings: Settings, row: AdapterLink, nas: NasTarget | None) -> str | None:
@@ -126,7 +128,7 @@ def installation_fingerprint(db: Session, settings: Settings, row: AdapterLink, 
     target = db.get(CatalogApp, row.catalog_app_id, populate_existing=True)
     if target is None or not binding_is_current(row, target, nas, published_ports(inventory)):
         return None
-    return identity_fingerprint(target, nas, inventory["identiteit_sinds"])
+    return identity_fingerprint(target, nas, inventory)
 
 
 def confirmed_binding(db: Session, settings: Settings, row: AdapterLink, nas: NasTarget | None) -> bool:

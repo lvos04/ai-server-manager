@@ -11,10 +11,10 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import BigInteger, case, cast, func, select, text
 from sqlalchemy.orm import Session
 
-from hub.catalog.identity import continuity
+from hub.catalog.identity import Installation, continuity
 from hub.inventory.collector import CollectResult
 from hub.models import CatalogApp, InventoryRun, InventorySnapshot
 from hub.timeutil import binnen_venster, iso, utcnow
@@ -26,15 +26,22 @@ _IDENTITY_KIND = "catalogus_identiteit"
 _IDENTITY_LOCK = text("SELECT pg_advisory_xact_lock(hashtext('hub.catalogus_identiteit'))")
 
 
-def _last_identity(db: Session, *, exclude_runs: list[UUID] | None = None) -> InventorySnapshot | None:
-    query = select(InventorySnapshot).where(InventorySnapshot.kind == _IDENTITY_KIND)
+def _last_identity(db: Session, *, exclude_runs: list[UUID] | None = None) -> tuple[InventorySnapshot | None, int]:
+    # Alleen ongeordende rijen uit oudere versies gebruiken hun opgeslagen tijd als beginstand.
+    # Zo kan een nagekomen oude rij een onbewezen bestemming afschermen. Iedere nieuwe schrijver telt één verder.
+    number = InventorySnapshot.data["volgnummer"]
+    ordered = case((func.jsonb_typeof(number) == "number", cast(number.astext, BigInteger)))
+    legacy = cast(func.extract("epoch", InventorySnapshot.observed_at) * 1_000_000, BigInteger)
+    position = func.coalesce(ordered, legacy)
+    query = select(InventorySnapshot, position).where(InventorySnapshot.kind == _IDENTITY_KIND)
     if exclude_runs:
         query = query.where(InventorySnapshot.run_id.not_in(exclude_runs))
-    return db.scalar(
-        query.order_by(InventorySnapshot.observed_at.desc(), InventorySnapshot.id.desc())
+    row = db.execute(
+        query.order_by(position.desc(), ordered.asc().nulls_first(), InventorySnapshot.id.desc())
         .limit(1)
         .execution_options(populate_existing=True)
-    )
+    ).first()
+    return (row[0], row[1]) if row else (None, 0)
 
 
 def _apps_for_identity(db: Session, identity: InventorySnapshot, target: str) -> InventorySnapshot | None:
@@ -49,9 +56,24 @@ def _apps_for_identity(db: Session, identity: InventorySnapshot, target: str) ->
     )
 
 
+def _installations(identity: InventorySnapshot | None) -> dict[str, Installation]:
+    if identity is None or not isinstance(identity.data, dict):
+        return {}
+    data = identity.data
+    entries = data.get("installaties")
+    if type(data.get("volgnummer")) is int and isinstance(entries, dict):
+        return entries
+    # Oude meettijden blijven bruikbaar voor monitoring. Zonder verwerkingsvolgorde bewijzen ze geen installatie.
+    return {
+        rid: {"sinds": stamp, "generatie": None}
+        for rid, stamp in data.items()
+        if stamp is None or isinstance(stamp, str)
+    }
+
+
 def _boundaries_for(
     db: Session, identity: InventorySnapshot | None, apps: InventorySnapshot | None, target: str
-) -> dict[str, str | None]:
+) -> dict[str, Installation]:
     if identity is None or apps is None:
         return {}
     if identity.run_id != apps.run_id:
@@ -59,7 +81,7 @@ def _boundaries_for(
         earlier = _apps_for_identity(db, identity, target)
         if earlier is None or not isinstance(apps.data, list) or earlier.data != apps.data:
             return {}
-    return dict(identity.data)
+    return _installations(identity)
 
 
 def _save_identity(db: Session, run: InventoryRun, data: Any) -> None:
@@ -68,23 +90,27 @@ def _save_identity(db: Session, run: InventoryRun, data: Any) -> None:
     selected = _latest(db, "apps", run.target_url, only_ok=True)
     assert selected is not None  # De zojuist opgeslagen app-meting is geslaagd.
     recorded = utcnow()
-    previous = _last_identity(db)
+    previous, number = _last_identity(db)
     earlier = _apps_for_identity(db, previous, run.target_url) if previous is not None else None
     known = set(db.scalars(select(CatalogApp.runtime_id)))
-    boundaries = continuity(earlier.data if earlier else None, previous.data if previous else {}, data, known, recorded)
+    installations = continuity(
+        earlier.data if earlier else None, _installations(previous), data, known, recorded, str(run.id)
+    )
+    identity = None
     if selected.run_id != run.id:
-        # Verwerk ook een laat antwoord, maar bewaar de grens bij de inventaris die de catalogus leest.
-        # Een onderbreking trekt zo ook na het opruimen van de oudere poging de oude bevestiging in.
-        boundaries = continuity(data, boundaries, selected.data, known, recorded)
+        # De catalogus toont de laatste gestarte meting. Een doel dat alleen daarin staat, kan nu niet worden bevestigd.
+        installations = continuity(data, installations, selected.data, known, recorded, None)
         identity = db.scalar(
             select(InventorySnapshot).where(
                 InventorySnapshot.run_id == selected.run_id, InventorySnapshot.kind == _IDENTITY_KIND
             )
         )
-        if identity is not None:
-            identity.observed_at = recorded
-            identity.data = boundaries
-            return
+    # De transactievergrendeling ordent alle schrijvers, ook wanneer ze dezelfde inventarisrij bijwerken.
+    state = {"volgnummer": number + 1, "installaties": installations}
+    if identity is not None:
+        identity.observed_at = recorded
+        identity.data = state
+        return
     db.add(
         InventorySnapshot(
             run_id=selected.run_id,
@@ -92,7 +118,7 @@ def _save_identity(db: Session, run: InventoryRun, data: Any) -> None:
             status="ok",
             method="app.query",
             message="",
-            data=boundaries,
+            data=state,
             observed_at=recorded,
         )
     )
@@ -173,6 +199,7 @@ def kind_state(
     }
     if include_identity:
         base["identiteit_sinds"] = {}
+        base["installatie_generaties"] = {}
     if target is None:
         return base
     attempt = _latest(db, kind, target, only_ok=False)
@@ -186,7 +213,10 @@ def kind_state(
         base["data"] = last_ok.data
         base["bron"] = {"methode": last_ok.method, "nas": target}
         if include_identity:
-            base["identiteit_sinds"] = _boundaries_for(db, _last_identity(db), last_ok, target)
+            identity, _ = _last_identity(db)
+            installations = _boundaries_for(db, identity, last_ok, target)
+            base["identiteit_sinds"] = {rid: item["sinds"] for rid, item in installations.items()}
+            base["installatie_generaties"] = {rid: item["generatie"] for rid, item in installations.items()}
     if attempt.status != "ok":
         base.update(
             reason_code=attempt.reason_code,
@@ -224,17 +254,18 @@ def latest_run(db: Session, target: str | None = None) -> InventoryRun | None:
 
 
 def prune_runs(db: Session, keep: int = 50) -> int:
+    db.execute(_IDENTITY_LOCK)
     ids = list(db.scalars(select(InventoryRun.id).order_by(InventoryRun.started_at.desc()).offset(keep)))
     if not ids:
         return 0
-    db.execute(_IDENTITY_LOCK)
-    last = _last_identity(db)
+    last, number = _last_identity(db)
     if last is not None and last.run_id in ids:
         # Bij een laat antwoord (ook van een ander doel) mag retentie geen oudere bevestiging herstellen.
-        kept = _last_identity(db, exclude_runs=ids)
+        kept, _ = _last_identity(db, exclude_runs=ids)
         if kept is not None:
             target = db.get_one(InventoryRun, kept.run_id).target_url
-            kept.data = _boundaries_for(db, last, _apps_for_identity(db, kept, target), target)
+            installations = _boundaries_for(db, last, _apps_for_identity(db, kept, target), target)
+            kept.data = {"volgnummer": number, "installaties": installations}
             kept.observed_at = last.observed_at
     for run_id in ids:
         run = db.get(InventoryRun, run_id)

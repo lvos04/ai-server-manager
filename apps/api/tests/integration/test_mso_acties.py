@@ -10,6 +10,7 @@ import pytest
 from actiehelpers import ALLE_BESLUITEN, haal, hashes, keur_goed, stel_voor, voer_uit
 from apps.api.tests.integration.test_adapterkoppelingen import PEER, ROUTE, URL, wissel_catalogusinstallatie
 from apps.api.tests.integration.test_adapterkoppelingen import doel as doel
+from apps.api.tests.integration.test_adapterkoppelingen import onderbreek_inventaris as onderbreek_inventaris
 from asm_policy import execreq
 from asm_policy.canonical import canonical_sha256
 from backupfixtures import groene_appmetingen
@@ -395,3 +396,29 @@ def test_mso_installatiebinding_bij_insteken_en_gebruiken_actiesleutel(admin, ap
     assert ingesteld.status_code == 200 and not bron.verzoeken
     assert admin.get(pad + "/mso-wijzigingen").status_code == 200
     assert bron.verzoeken == ["GET /api/v1/changes"]
+
+
+@pytest.mark.parametrize("teruggezet", [False, True], ids=["oplopend", "klok-terug"])
+def test_inventarisonderbreking_verbreekt_mso_doelbinding(admin, bron, onderbreek_inventaris, teruggezet):
+    pad = f"{ROUTE}/{bron.koppeling}"
+    wijzigingen = pad + "/mso-wijzigingen"
+    assert admin.get(wijzigingen).status_code == 200
+    bron.verzoeken.clear()
+    etag = admin.get(pad).headers["etag"]
+    for fase in onderbreek_inventaris(teruggezet):
+        antwoord = admin.get(wijzigingen)
+        assert (antwoord.status_code, antwoord.json().get("code")) == (409, "mso_doelbinding_vervallen"), fase
+        sleutel = admin.put(
+            pad + "/mso-actiesleutel", headers={**idem(), "X-Adapter-Credential": bron.key, "If-Match": etag}
+        )
+        assert sleutel.status_code == 409 and sleutel.json()["details"]["reason"] == "doelbinding"
+    assert not bron.verzoeken
+    hersteld = admin.patch(pad, json={"doel_bevestigd": True}, headers=idem())
+    assert hersteld.status_code == 200
+    assert admin.get(wijzigingen).json()["code"] == "mso_sleutel_ontbreekt"
+    sleutel = admin.put(
+        pad + "/mso-actiesleutel",
+        headers={**idem(), "X-Adapter-Credential": bron.key, "If-Match": hersteld.headers["etag"]},
+    )
+    assert sleutel.status_code == 200
+    assert admin.get(wijzigingen).status_code == 200 and bron.verzoeken == ["GET /api/v1/changes"]

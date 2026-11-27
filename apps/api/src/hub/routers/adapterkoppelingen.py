@@ -249,7 +249,7 @@ def _destination(
             raise _binding_conflict()
         installatie = None
         if bind_installatie:
-            installatie = identity_fingerprint(target, nas, inventory["identiteit_sinds"])
+            installatie = identity_fingerprint(target, nas, inventory)
             if installatie is None:
                 raise _binding_conflict()
         peers = basis.resolve_binding(base)

@@ -1,7 +1,12 @@
 """Continuïteit van instanties in twee opeenvolgende app-inventarissen."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, TypedDict
+
+
+class Installation(TypedDict):
+    sinds: str | None
+    generatie: str | None
 
 
 def by_runtime_id(data: Any) -> dict[str, list[dict[str, Any]]]:
@@ -24,25 +29,32 @@ def same_destination(ports: Any, portals: Any, app: dict[str, Any]) -> bool:
 
 
 def continuity(
-    previous: Any, boundaries: dict[str, str | None], data: Any, known: set[str], observed: datetime
-) -> dict[str, str | None]:
-    """Per unieke instantie de grens waarna een nieuwe bevestiging nodig is."""
+    previous: Any,
+    installations: dict[str, Installation],
+    data: Any,
+    known: set[str],
+    observed: datetime,
+    generation: str | None,
+) -> dict[str, Installation]:
+    """Behoud de meettijd voor gezondheidsbewijs en de generatie voor de adapterbevestiging."""
     before = by_runtime_id(previous)
-    result: dict[str, str | None] = {}
+    result: dict[str, Installation] = {}
     for rid, matches in by_runtime_id(data).items():
         if len(matches) != 1:
             continue
         current = matches[0]
         earlier = before.get(rid, [])
         if (
-            rid in boundaries
+            rid in installations
             and len(earlier) == 1
             and earlier[0].get("herkend_als") == current.get("herkend_als")
             and same_destination(earlier[0].get("poorten"), earlier[0].get("portals"), current)
         ):
-            result[rid] = boundaries[rid]
-        elif rid in known or earlier:
-            result[rid] = observed.isoformat()
+            earlier_installation = installations[rid]
+            result[rid] = {
+                "sinds": earlier_installation["sinds"],
+                "generatie": earlier_installation["generatie"] or generation,
+            }
         else:
-            result[rid] = None
+            result[rid] = {"sinds": observed.isoformat() if rid in known or earlier else None, "generatie": generation}
     return result
