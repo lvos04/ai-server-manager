@@ -259,8 +259,8 @@ def _leesaanbod(
 
 def lees_encodeerstatus(
     db: Session, settings: Settings, vault: Vault | None, row: AdapterLink, cid: UUID
-) -> Encodeerstatus:
-    """Alleen de twee AV1-banen. Een onvolledige of verlopen meting kan geen vrije baan melden."""
+) -> Encodeerstatus | None:
+    """Alleen de twee AV1-banen. None geeft aan dat tijdens het lezen de doelbinding is vervallen."""
     bron = Bron(db, settings, "mediaguard", row, None)
     kind, limit = TYPES["av1"]
     try:
@@ -268,7 +268,9 @@ def lees_encodeerstatus(
         if kind not in typen:
             return Encodeerstatus(status="onbekend")
         body = lees("/connector/v1/items", query={"type": kind, "limit": str(limit)})
-    except (Bronfout, outbound.OutboundError):
+    except (Bronfout, outbound.OutboundError) as exc:
+        if bron.leesfout(exc).reden == "doelbinding vervallen":
+            return None
         return Encodeerstatus(status="onbekend")
 
     now, termijn = utcnow(), grens(termijnen, kind)

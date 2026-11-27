@@ -2733,6 +2733,132 @@ def test_werklast_leest_uitsluitend_de_av1_banen(admin, app, mgbron):
         assert not spoor
 
 
+def wissel_catalogusinstallatie(app, minuten):
+    with app.state.sessionmaker.begin() as db:
+        koppeling = db.scalars(select(AdapterLink)).one()
+        doel = db.get_one(CatalogApp, koppeling.catalog_app_id)
+        grens = koppeling.ingevoerd_op + timedelta(minutes=minuten)
+        doel.bron = {**doel.bron, "identiteit_sinds": grens.isoformat()}
+
+
+def herbevestig_mediaguard(admin, app, koppelpad):
+    with app.state.sessionmaker() as db:
+        koppeling = db.get_one(AdapterLink, uuid.UUID(koppelpad.rsplit("/", 1)[1]))
+        testsleutel = app.state.vault().get(db, koppeling.geheim_ref)
+    assert testsleutel
+    antwoord = admin.patch(koppelpad, json={"doel_bevestigd": True}, headers=invoer(testsleutel))
+    assert antwoord.status_code == 200
+
+
+@pytest.fixture
+def werklastbron(mgbron):
+    pad, antwoorden, spoor, tijd, _ = mgbron
+    for baan in antwoorden["av1_lanes"]["items"]:
+        baan["observed_at"] = tijd
+    return pad, spoor
+
+
+@pytest.mark.parametrize("minuten", [-1, 1], ids=["klok-terug", "klok-vooruit"])
+def test_werklast_installatiebinding_vergt_herbevestiging(admin, app, werklastbron, minuten):
+    pad, spoor = werklastbron
+    koppelpad = pad.removesuffix("/mediaguard")
+    dienst = dienstheaders(admin, "home-control-hub")
+    assert admin.get(pad, headers=dienst).json()["status"] == "gemeten"
+    spoor.clear()
+    wissel_catalogusinstallatie(app, minuten)
+    geweigerd = admin.get(pad, headers=dienst)
+    assert geweigerd.status_code == 403 and "banen" not in geweigerd.json()
+    # Alleen een andere sleutel invoeren is geen bevestiging van een gewijzigde installatie.
+    assert admin.patch(koppelpad, json={}, headers=invoer(secrets.token_urlsafe())).status_code == 409
+    assert not spoor
+    herbevestig_mediaguard(admin, app, koppelpad)
+    herstel = admin.get(pad, headers=dienst)
+    assert herstel.status_code == 200 and herstel.json()["status"] == "gemeten" and spoor
+
+
+def test_werklast_installatiebinding_ontbreekt_bij_oude_koppeling(admin, app, werklastbron):
+    pad, spoor = werklastbron
+    with app.state.sessionmaker.begin() as db:
+        db.scalars(select(AdapterLink)).one().bevestigde_installatie = None
+    dienst = dienstheaders(admin, "home-control-hub")
+    assert admin.get(pad, headers=dienst).status_code == 403 and not spoor
+    herbevestig_mediaguard(admin, app, pad.removesuffix("/mediaguard"))
+    assert admin.get(pad, headers=dienst).json()["status"] == "gemeten"
+
+
+def test_werklast_installatiebinding_vergt_bronbewijs_bij_bevestigen(admin, app, doel):
+    with app.state.sessionmaker.begin() as db:
+        identiteit = db.scalars(select(InventorySnapshot).where(InventorySnapshot.kind == "catalogus_identiteit")).one()
+        db.delete(identiteit)
+    antwoord = admin.post(ROUTE, json=doel, headers=invoer(secrets.token_urlsafe()))
+    assert antwoord.status_code == 409 and antwoord.json()["details"]["reason"] == "doelbinding"
+    with app.state.sessionmaker() as db:
+        assert db.scalar(select(AdapterLink.id)) is None
+        assert db.scalar(select(VaultSecret.id).where(VaultSecret.ref.startswith("vault://adapters/"))) is None
+
+
+def test_werklast_installatiebinding_hoort_bij_de_gecontroleerde_inventaris(admin, app, doel, monkeypatch):
+    bepaal_peers = basis.resolve_binding
+
+    def inventaris_verandert(base):
+        # Een inventarisronde kan afronden terwijl de beheerroute de gepubliceerde bestemming controleert.
+        with app.state.sessionmaker.begin() as db:
+            moment = db.scalars(select(InventorySnapshot).where(InventorySnapshot.kind == "catalogus_identiteit")).one()
+            assert APP_ID in moment.data
+            moment.data = {**moment.data, APP_ID: iso(utcnow() - timedelta(minutes=1))}
+        return bepaal_peers(base)
+
+    monkeypatch.setattr(basis, "resolve_binding", inventaris_verandert)
+    gemaakt = admin.post(ROUTE, json=doel, headers=invoer(secrets.token_urlsafe()))
+    assert gemaakt.status_code == 201
+    pad = f"{ROUTE}/{gemaakt.json()['id']}/mediaguard"
+    lezer = Mock(side_effect=AssertionError("De later gemelde installatie heeft geen bevestiging."))
+    monkeypatch.setattr(adapterkoppelingen.mediaguard_lezen, "lees_encodeerstatus", lezer)
+    assert admin.get(pad, headers=dienstheaders(admin, "home-control-hub")).status_code == 403
+    lezer.assert_not_called()
+
+
+@pytest.mark.parametrize("moment", ["voor-kluis", "na-kluis", "na-rolcontrole"])
+def test_werklast_installatiebinding_bij_ieder_sleutelgebruik(admin, app, werklastbron, monkeypatch, moment):
+    from hub.adapters import mediaguard_lezen
+    from hub.incidents import downloadketen
+
+    pad, spoor = werklastbron
+    dienst = dienstheaders(admin, "home-control-hub")
+    lees_status = mediaguard_lezen.lees_encodeerstatus
+    lees_sleutel = downloadketen._sleutel
+    transport = outbound.request
+    kluislezingen = []
+
+    def na_toelating(*args):
+        if moment == "voor-kluis":
+            wissel_catalogusinstallatie(app, -1)
+        return lees_status(*args)
+
+    def kluis(*args):
+        kluislezingen.append(True)
+        waarde = lees_sleutel(*args)
+        if moment == "na-kluis":
+            wissel_catalogusinstallatie(app, -1)
+        return waarde
+
+    def na_verzoek(base, method, path, **opties):
+        antwoord = transport(base, method, path, **opties)
+        if moment == "na-rolcontrole" and path == "/api/v1/auth/me":
+            wissel_catalogusinstallatie(app, -1)
+        return antwoord
+
+    monkeypatch.setattr(mediaguard_lezen, "lees_encodeerstatus", na_toelating)
+    monkeypatch.setattr(downloadketen, "_sleutel", kluis)
+    monkeypatch.setattr(outbound, "request", na_verzoek)
+    antwoord = admin.get(pad, headers=dienst)
+    assert antwoord.status_code == 403 and "banen" not in antwoord.json()
+    assert len(kluislezingen) == (0 if moment == "voor-kluis" else 1)
+    assert [p for p, _, _ in spoor] == (["/api/v1/auth/me"] if moment == "na-rolcontrole" else [])
+    with app.state.sessionmaker() as db:
+        assert db.scalar(select(AuditEvent.id).where(AuditEvent.action == "mediaguard.encoding.read")) is None
+
+
 def test_mediaguard_overzicht_als_kijker(admin, app, mgbron, caplog):
     pad, _, spoor, tijd, prive = mgbron
     make_user(admin, "mgkijker", "viewer")
@@ -3139,7 +3265,7 @@ def test_backupdekking_bron_na_onderbreking(admin, app, settings, mgbron, period
 
     from hub.backup import bronmetingen
 
-    _, antwoorden, verkeer, _, _ = mgbron
+    pad, antwoorden, verkeer, _, _ = mgbron
     with app.state.sessionmaker.begin() as db:
         origineel = is_inventory_fresh(db, settings)["data"]
         bewaar_inventaris(db, [])
@@ -3151,6 +3277,9 @@ def test_backupdekking_bron_na_onderbreking(admin, app, settings, mgbron, period
     verkeer.clear()
     assert not groene_backupbron() and not verkeer
     assert admin.get("/api/v1/backups/coverage").json()["app_backups"]["mediaguard"]["status"] == "unknown"
+    periodic_run(bronmetingen.TAAK)
+    assert not groene_backupbron() and not verkeer
+    herbevestig_mediaguard(admin, app, pad.removesuffix("/mediaguard"))
     periodic_run(bronmetingen.TAAK)
     assert not groene_backupbron()
     antwoorden["backups"] = herstelpagina(utcnow())

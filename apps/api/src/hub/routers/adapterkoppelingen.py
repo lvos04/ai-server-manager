@@ -22,6 +22,7 @@ from hub.adapters import basis, mediaguard, mediaguard_lezen, mso, my_house
 from hub.adapters.binding import (
     binding_is_current,
     confirmed_binding,
+    identity_fingerprint,
     installation_fingerprint,
     published_ports,
     registered_peers,
@@ -227,19 +228,34 @@ def _published_ports(db: DB, settings: Settings, nas: NasTarget | None) -> dict[
 
 
 def _destination(
-    target: CatalogApp, url: str, credential: str | None, nas: NasTarget | None, owners: dict[int, list[dict[str, Any]]]
-) -> tuple[str, list[str]]:
+    db: DB, settings: Settings, target: CatalogApp, url: str, credential: str | None, nas: NasTarget | None
+) -> tuple[str, list[str], str | None]:
     try:
         base = basis.validate_base_url(url)
         if credential is not None and credential.casefold() in base.casefold():
             raise OutboundError("adres_ongeldig")
-        port = registered_port(base, target, nas, owners)
+        if nas is None:
+            raise _binding_conflict()
+        bind_installatie = target.app_id in (mediaguard.APP_ID, mso.APP_ID)
+        inventory = kind_state(
+            db,
+            "apps",
+            target=nas.url,
+            ttl_seconds=settings.inventory_max_age_seconds,
+            include_identity=bind_installatie,
+        )
+        port = registered_port(base, target, nas, published_ports(inventory))
         if port is None:
             raise _binding_conflict()
+        installatie = None
+        if bind_installatie:
+            installatie = identity_fingerprint(target, nas, inventory["identiteit_sinds"])
+            if installatie is None:
+                raise _binding_conflict()
         peers = basis.resolve_binding(base)
         if not registered_peers(target, port, peers):
             raise _binding_conflict()
-        return base, peers
+        return base, peers, installatie
     except OutboundError as exc:
         raise HubError(422, "validation_error", "Ongeldig basisadres.", {"reason": exc.reason}) from None
 
@@ -583,9 +599,11 @@ def read_mediaguard(
     response.headers["Cache-Control"] = "no-store"
     if principal.kind == "service":
         werklast.toets_parameters(request)
-        if not confirmed_binding(db, settings, row, current_target(db)):
+        meting = None
+        if confirmed_binding(db, settings, row, current_target(db)):
+            meting = mediaguard_lezen.lees_encodeerstatus(db, settings, vault, row, uuid.UUID(trace_id_of(request)))
+        if meting is None:
             raise HubError(403, "forbidden", "De MediaGuard-koppeling kan niet worden bevestigd.")
-        meting = mediaguard_lezen.lees_encodeerstatus(db, settings, vault, row, uuid.UUID(trace_id_of(request)))
         werklast.registreer(db, request, principal, "mediaguard.encoding.read", link_id=str(link_id))
         return meting
     return mediaguard_lezen.lees_overzicht(db, settings, vault, row, uuid.uuid4())
@@ -627,7 +645,7 @@ def create_link(
     if (replay := _replay_link(idem)) is not None:
         return replay
     nas = current_target(db)
-    base, peers = _destination(target, body.basis_url, secret, nas, _published_ports(db, settings, nas))
+    base, peers, installatie = _destination(db, settings, target, body.basis_url, secret, nas)
     _unique_target(db, body.catalog_app_id)
     link_id = uuid.uuid4()
     ref = make_ref("adapters", f"{body.app_id}.{link_id}")
@@ -637,6 +655,7 @@ def create_link(
         catalog_app_id=body.catalog_app_id,
         basis_url=base,
         peer_addresses=peers,
+        bevestigde_installatie=installatie,
         geheim_ref=ref,
         laatste4="",
         ingevoerd_op=utcnow(),
@@ -787,9 +806,8 @@ def update_link(
     secret = None if row.app_id == mso.APP_ID else _credential(credential)
     target = _target(db, row.app_id, catalog_app_id)
     nas = current_target(db)
-    owners = _published_ports(db, settings, nas)
     if body.doel_bevestigd:
-        base, peers = _destination(target, base, secret, nas, owners)
+        base, peers, installatie = _destination(db, settings, target, base, secret, nas)
         _unique_target(db, catalog_app_id, except_id=row.id)
         if row.app_id == mso.APP_ID and (catalog_app_id, base, peers) != (
             row.catalog_app_id,
@@ -798,9 +816,13 @@ def update_link(
         ):
             row.laatste_fout = None
         row.catalog_app_id, row.basis_url, row.peer_addresses = catalog_app_id, base, peers
+        row.bevestigde_installatie = installatie
     elif secret is not None and secret.casefold() in row.basis_url.casefold():
         raise HubError(422, "validation_error", "De waarde van het adaptercredential is ongeldig.")
-    elif not binding_is_current(row, target, nas, owners):
+    elif row.app_id == mediaguard.APP_ID:
+        if not confirmed_binding(db, settings, row, nas):
+            raise _binding_conflict()
+    elif not binding_is_current(row, target, nas, _published_ports(db, settings, nas)):
         raise _binding_conflict()
     if row.app_id == my_house.APP_ID and secret is not None:
         if not body.doel_bevestigd and body.server_id not in (None, row.my_house_server_id):

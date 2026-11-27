@@ -16,10 +16,9 @@ from sqlalchemy.orm import Session
 
 from hub import outbound
 from hub.adapters import basis, mediaguard, mso
-from hub.adapters.binding import binding_is_current, published_ports
+from hub.adapters.binding import confirmed_binding
 from hub.config import Settings
-from hub.inventory.store import kind_state
-from hub.models import AdapterLink, CatalogApp
+from hub.models import AdapterLink
 from hub.timeutil import UtcDateTime, utcnow
 from hub.truenas.connection import current_target
 from hub.vault import Vault, VaultError, make_ref
@@ -168,12 +167,8 @@ class Bron:
         if self.reden or row is None:
             raise Bronfout(self.reden or "geen koppeling")
         nas = current_target(self.db)
-        inventory = kind_state(
-            self.db, "apps", target=nas.url if nas else None, ttl_seconds=self.settings.inventory_max_age_seconds
-        )
-        target = self.db.get(CatalogApp, row.catalog_app_id, populate_existing=True)
         version = self.db.scalar(select(AdapterLink.version).where(AdapterLink.id == row.id))
-        if version != row.version or not binding_is_current(row, target, nas, published_ports(inventory)):
+        if version != row.version or not confirmed_binding(self.db, self.settings, row, nas):
             self.reden, self.basis_url = "doelbinding vervallen", None
             raise Bronfout(self.reden)
         self.basis_url = basis.validate_base_url(row.basis_url)

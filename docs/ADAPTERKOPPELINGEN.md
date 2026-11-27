@@ -16,6 +16,12 @@ MediaGuard-metingen ontbreken zolang de onderzochte bronnen bijwerkingen hebben.
   instantie of adresbinding vereist doelbevestiging. Voor een koppeling met een credential is ook
   nieuwe credentialinvoer vereist. De Hub verwijdert dan de vorige contactmeting. Een ingelogde
   gebruiker kan de lijst en het detail lezen.
+- Bij MediaGuard en MSO legt een doelbevestiging de installatie uit de inventaris en de catalogus
+  vast. Na vervanging van de installatie of bij een koppeling van vóór migratie 0030 bevestigt de
+  beheerder het doel opnieuw met `{"doel_bevestigd": true}` op de PATCH-route. Voer bij MediaGuard
+  ook de kijkerssleutel in. Stel bij MSO na de bevestiging de actiesleutel voor deze installatie in.
+  Tot die bevestiging geeft de MediaGuard-werklastroute 403 en weigert de Hub de MSO-actiesleutel.
+  Had MediaGuard poolleesrecht, ken dat na de PATCH opnieuw toe en neem het nieuwe pooltoken over.
 - De beheerder voert de contactproef uit via `POST /api/v1/adapterkoppelingen/{link_id}/test`. De Hub
   gebruikt de vastgelegde leesroutes voor de gekozen app. Het verbonden adres moet binnen de
   bevestigde adresbinding vallen en het TLS-certificaat moet bij de ingestelde hostnaam passen.

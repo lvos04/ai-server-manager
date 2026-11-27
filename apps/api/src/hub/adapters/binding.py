@@ -102,19 +102,8 @@ def binding_is_current(
     return port is not None and registered_peers(target, port, row.peer_addresses)
 
 
-def installation_fingerprint(
-    db: Session, settings: Settings, row: AdapterLink, nas: NasTarget | None, *, confirmed_at: datetime | None = None
-) -> str | None:
+def identity_fingerprint(target: CatalogApp, nas: NasTarget, boundaries: dict[str, str | None]) -> str | None:
     """De inventaris ziet ook onderbrekingen tussen twee discoveryrondes. De catalogus volgt ook de dienstbinding."""
-    if nas is None:
-        return None
-    inventory = kind_state(
-        db, "apps", target=nas.url, ttl_seconds=settings.inventory_max_age_seconds, include_identity=True
-    )
-    target = db.get(CatalogApp, row.catalog_app_id)
-    if target is None or not binding_is_current(row, target, nas, published_ports(inventory)):
-        return None
-    boundaries = inventory["identiteit_sinds"]
     if target.runtime_id not in boundaries:
         return None
     # Een aanwezige sleutel met null betekent dat de eerste installatie doorlopend is waargenomen.
@@ -123,10 +112,23 @@ def installation_fingerprint(
         times = [datetime.fromisoformat(epoch) for epoch in epochs if epoch is not None]
     except (TypeError, ValueError):
         return None
-    if any(t.tzinfo is None or (confirmed_at is not None and confirmed_at <= t) for t in times):
+    if any(t.tzinfo is None for t in times):
         return None
     return sha256_hex(json.dumps([str(target.id), nas.url, *epochs]))
 
 
+def installation_fingerprint(db: Session, settings: Settings, row: AdapterLink, nas: NasTarget | None) -> str | None:
+    if nas is None:
+        return None
+    inventory = kind_state(
+        db, "apps", target=nas.url, ttl_seconds=settings.inventory_max_age_seconds, include_identity=True
+    )
+    target = db.get(CatalogApp, row.catalog_app_id, populate_existing=True)
+    if target is None or not binding_is_current(row, target, nas, published_ports(inventory)):
+        return None
+    return identity_fingerprint(target, nas, inventory["identiteit_sinds"])
+
+
 def confirmed_binding(db: Session, settings: Settings, row: AdapterLink, nas: NasTarget | None) -> bool:
-    return installation_fingerprint(db, settings, row, nas, confirmed_at=row.ingevoerd_op) is not None
+    bevestigd = row.bevestigde_installatie
+    return bevestigd is not None and bevestigd == installation_fingerprint(db, settings, row, nas)

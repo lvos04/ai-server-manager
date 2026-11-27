@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 from actiehelpers import ALLE_BESLUITEN, haal, hashes, keur_goed, stel_voor, voer_uit
-from apps.api.tests.integration.test_adapterkoppelingen import PEER, ROUTE, URL
+from apps.api.tests.integration.test_adapterkoppelingen import PEER, ROUTE, URL, wissel_catalogusinstallatie
 from apps.api.tests.integration.test_adapterkoppelingen import doel as doel
 from asm_policy import execreq
 from asm_policy.canonical import canonical_sha256
@@ -343,3 +343,26 @@ def test_herbevestiging_wist_gebonden_actiesleutel(admin, app, bron):
     assert admin.patch(pad, headers=idem(), json={"doel_bevestigd": True}).status_code == 200
     assert admin.get(pad + "/mso-wijzigingen").json()["code"] == "mso_sleutel_ontbreekt"
     assert not bron.verzoeken
+
+
+def test_mso_installatiebinding_bij_insteken_en_gebruiken_actiesleutel(admin, app, bron):
+    pad = f"{ROUTE}/{bron.koppeling}"
+    wissel_catalogusinstallatie(app, -1)
+    etag = admin.get(pad).headers["etag"]
+    poging = admin.put(
+        pad + "/mso-actiesleutel", headers={**idem(), "X-Adapter-Credential": bron.key, "If-Match": etag}
+    )
+    assert poging.status_code == 409 and poging.json()["details"]["reason"] == "doelbinding"
+    geweigerd = admin.get(pad + "/mso-wijzigingen")
+    assert geweigerd.status_code == 409 and geweigerd.json()["code"] == "mso_doelbinding_vervallen"
+    assert not bron.verzoeken
+    hersteld = admin.patch(pad, json={"doel_bevestigd": True}, headers=idem())
+    assert hersteld.status_code == 200
+    assert admin.get(pad + "/mso-wijzigingen").json()["code"] == "mso_sleutel_ontbreekt"
+    ingesteld = admin.put(
+        pad + "/mso-actiesleutel",
+        headers={**idem(), "X-Adapter-Credential": bron.key, "If-Match": hersteld.headers["etag"]},
+    )
+    assert ingesteld.status_code == 200 and not bron.verzoeken
+    assert admin.get(pad + "/mso-wijzigingen").status_code == 200
+    assert bron.verzoeken == ["GET /api/v1/changes"]
