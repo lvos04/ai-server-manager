@@ -2821,6 +2821,28 @@
         "title": "MonitorBevestigingIn",
         "type": "object"
       },
+      "MonitorIntrekkingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bevestiging_id": {
+            "description": "De gelezen handmatige bevestiging",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Bevestiging Id",
+            "type": "string"
+          },
+          "plan_sha256": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Plan Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_sha256",
+          "bevestiging_id"
+        ],
+        "title": "MonitorIntrekkingIn",
+        "type": "object"
+      },
       "MsoTestReceipt": {
         "properties": {
           "id": {
@@ -13567,6 +13589,66 @@
           }
         },
         "summary": "Eén planregel als 'handmatig bevestigd' vastleggen (admin; audit, gebonden aan de inhoud van de regel)",
+        "tags": [
+          "monitoring"
+        ]
+      }
+    },
+    "/api/v1/monitoring/monitorplan/{app_id}/bevestiging/intrekken": {
+      "post": {
+        "operationId": "revoke_monitor_api_v1_monitoring_monitorplan__app_id__bevestiging_intrekken_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorIntrekkingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "De gelezen monitorbevestiging intrekken",
         "tags": [
           "monitoring"
         ]

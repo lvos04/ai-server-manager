@@ -30,6 +30,7 @@ from hub.registry import nas_address
 from hub.timeutil import iso, parse_brondatum, utcnow
 
 BEVESTIGING_ACTIE = "monitoring.monitorplan.bevestigd"
+INTREKKING_ACTIE = "monitoring.monitorplan.ingetrokken"
 STAND_BEVESTIGD = "handmatig bevestigd"
 PAD = re.compile(r"/(?!/)[A-Za-z0-9._~/-]{0,254}")
 HTTP_ADRES = re.compile(r"http://(?:\[[\w:.%-]+\]|[\w.-]+):([0-9]{1,5})(/.*)")
@@ -225,15 +226,20 @@ def laatste_bevestiging(db: Session, app_id: uuid.UUID) -> dict[str, Any] | None
     """Alleen de laatste bevestiging telt: een oudere regel met dezelfde inhoud maakt een nieuwere niet ongedaan."""
     row = db.scalars(
         select(AuditEvent)
-        .where(AuditEvent.action == BEVESTIGING_ACTIE, AuditEvent.target_id == str(app_id))
+        .where(AuditEvent.action.in_((BEVESTIGING_ACTIE, INTREKKING_ACTIE)), AuditEvent.target_id == str(app_id))
         .order_by(AuditEvent.id.desc())
         .limit(1)
     ).first()
-    if row is None:
+    if row is None or row.action == INTREKKING_ACTIE:
         return None
     details = row.details or {}
     sha = details.get("plan_sha256")
-    return {"op": iso(row.at), "door": row.actor_id, "plan_sha256": sha if geldige_hash(sha) else None}
+    return {
+        "id": str(row.id),
+        "op": iso(row.at),
+        "door": row.actor_id,
+        "plan_sha256": sha if geldige_hash(sha) else None,
+    }
 
 
 def bevestigingsbewijs(app_id: str, sha: Any) -> dict[str, Any]:
@@ -290,7 +296,10 @@ def bevestigingsantwoord(antwoord: Any, app_id: uuid.UUID, sha: str) -> dict[str
         "bewaking": "bewaakt",
         "plan_sha256": sha,
         "manifest_sha256": data["manifest_sha256"],
-        "bevestiging": {k: bevestiging.get(k) for k in ("op", "door", "plan_sha256")},
+        "bevestiging": {
+            **{k: bevestiging.get(k) for k in ("op", "door", "plan_sha256")},
+            **({"id": bevestiging["id"]} if re.fullmatch(r"[1-9][0-9]{0,18}", str(bevestiging.get("id", ""))) else {}),
+        },
     }
 
 

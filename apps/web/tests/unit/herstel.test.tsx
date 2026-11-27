@@ -211,6 +211,19 @@ it("geen onbekende of verlopen appmeting opent de gate; een ontbrekende MSO-lees
   expect(backupGate(gate as never, dekking as never, false, nu)).toBe("unknown");
 });
 
+it("alleen een beheerder kan de specifiek gelezen monitorbevestiging intrekken", () => {
+  const tijd = new Date(Date.now() - 1000).toISOString();
+  const sha = "sha256:" + "a".repeat(64);
+  const regel = { observed_at: tijd, bron_verouderd: false, app: { id, naam: "proef" }, stand: "handmatig bevestigd",
+    bewaakt: true, plan_sha256: sha, bevestiging: { id: "38", plan_sha256: sha }, bevestiging_verouderd: false };
+  const pad = "/api/v1/monitoring/monitorplan";
+  bron.data[pad] = { items: [regel], observed_at: tijd };
+  expect(renderToStaticMarkup(<Monitorplan admin />)).toContain(">Bevestiging intrekken<");
+  expect(renderToStaticMarkup(<Monitorplan admin={false} />)).not.toContain(">Bevestiging intrekken<");
+  bron.data[pad] = { items: [{ ...regel, bevestiging: { plan_sha256: sha } }], observed_at: tijd };
+  expect(renderToStaticMarkup(<Monitorplan admin />)).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Bevestiging intrekken/);
+});
+
 it("het monitorplan geeft alleen een bestaand meettijdstip weer in het datetime-attribuut", async () => {
   const { Monitorplan } = await import("@/app/instellingen/monitoring/Monitorplan");
   const pad = "/api/v1/monitoring/monitorplan";

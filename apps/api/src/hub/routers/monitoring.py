@@ -536,6 +536,12 @@ class MonitorBevestigingIn(BaseModel):
         return v
 
 
+class MonitorIntrekkingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plan_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    bevestiging_id: str = Field(pattern=r"^[1-9][0-9]{0,18}$", description="De gelezen handmatige bevestiging")
+
+
 @router.get(
     "/monitorplan",
     summary="Monitorplan per app (controle, adres, drempel) en de stand; de Hub maakt zelf geen Kuma-monitors aan",
@@ -560,7 +566,7 @@ def confirm_monitor(
     idem.response_filter = lambda antwoord: monitorplan.bevestigingsantwoord(antwoord, app_id, body.plan_sha256)
     if (replay := idem.replay()) is not None:
         return replay
-    row = db.get(CatalogApp, app_id)
+    row = db.get(CatalogApp, app_id, with_for_update=True)
     if row is None or not row.aanwezig:
         raise HubError(404, "not_found", "App niet gevonden.")
     regel = monitorplan.regel(db, row, settings)
@@ -587,3 +593,26 @@ def confirm_monitor(
     )
     db.flush()
     return idem.save(201, monitorplan.regel(db, row, settings))
+
+
+@router.post("/monitorplan/{app_id}/bevestiging/intrekken", summary="De gelezen monitorbevestiging intrekken")
+def revoke_monitor(app_id: uuid.UUID, body: MonitorIntrekkingIn, db: DB, principal: Admin, idem: Idem) -> JSONResponse:
+    from hub.monitoring import monitorplan
+
+    if (replay := idem.replay()) is not None:
+        return replay
+    if db.get(CatalogApp, app_id, with_for_update=True) is None:
+        raise HubError(404, "not_found", "App niet gevonden.")
+    bevestigd = monitorplan.laatste_bevestiging(db, app_id)
+    if not bevestigd or bevestigd["id"] != body.bevestiging_id or bevestigd["plan_sha256"] != body.plan_sha256:
+        raise HubError(409, "plan_gewijzigd", "Deze bevestiging is gewijzigd of al ingetrokken. Lees het plan opnieuw.")
+    audit.record(
+        db,
+        actor_type="user",
+        actor_id=principal.name,
+        action=monitorplan.INTREKKING_ACTIE,
+        target_type="catalog_app",
+        target_id=str(app_id),
+        details=body.model_dump(),
+    )
+    return idem.save(200, {"ingetrokken": True})

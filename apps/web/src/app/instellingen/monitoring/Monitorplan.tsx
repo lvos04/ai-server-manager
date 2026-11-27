@@ -16,7 +16,7 @@ import { useBronlijst, useBronstand } from "@/lib/use-meting";
 interface Regel {
   observed_at: string | null; bron_verouderd: boolean;
   app: { id: string; naam: string }; stand: string; reden: string | null; bewaakt: boolean;
-  plan_sha256: string | null; bevestiging: { plan_sha256: string } | null; bevestiging_verouderd: boolean;
+  plan_sha256: string | null; bevestiging: { id?: string; plan_sha256: string } | null; bevestiging_verouderd: boolean;
   controle: { soort: string; adres: string; verwachte_status: number; timeout_s: number; interval_s: number } | null;
 }
 
@@ -54,9 +54,19 @@ function Planregel({ r, bron, admin }: { r: Regel; bron: Planbron; admin: boolea
   const c = juisteControle(r.controle) ? r.controle : null;
   const stand = monitorStand(r, oud || gewijzigd);
   const mag = !oud && !gewijzigd && r.stand === "voorgesteld" && !!c && HASH.test(r.plan_sha256 ?? "") && UUID.test(r.app.id);
+  const magIntrekken = !oud && !gewijzigd && UUID.test(r.app.id) && /^[1-9][0-9]{0,18}$/.test(r.bevestiging?.id ?? "")
+    && HASH.test(r.bevestiging?.plan_sha256 ?? "");
   const bevestig = async () => {
     if (!mag || !admin || a.busy) return;
     const antwoord = await a.run(`/api/v1/monitoring/monitorplan/${r.app.id}/bevestiging`, { body: { bevestigd: true, plan_sha256: r.plan_sha256 } });
+    if (!antwoord) setGewijzigd(true);
+    await opnieuw();
+  };
+  const intrekken = async () => {
+    if (!magIntrekken || !admin || a.busy || !r.bevestiging) return;
+    const antwoord = await a.run(`/api/v1/monitoring/monitorplan/${r.app.id}/bevestiging/intrekken`, {
+      body: { plan_sha256: r.bevestiging.plan_sha256, bevestiging_id: r.bevestiging.id },
+    });
     if (!antwoord) setGewijzigd(true);
     await opnieuw();
   };
@@ -69,6 +79,7 @@ function Planregel({ r, bron, admin }: { r: Regel; bron: Planbron; admin: boolea
       <dt>Time-out</dt><dd>{c.timeout_s} s</dd><dt>Interval</dt><dd>{c.interval_s} s</dd></dl>}
     {stand.tone !== "neutral" && <p id={`reden-${r.app.id}`}>{uitleg}</p>}
     {admin && stand.tone !== "neutral" && <Button uit={!mag} bezig={a.busy} onClick={() => void bevestig()} aria-describedby={`reden-${r.app.id}`}>Handmatig bevestigen</Button>}
+    {admin && r.bevestiging && <Button uit={!magIntrekken} bezig={a.busy} onClick={() => void intrekken()}>Bevestiging intrekken</Button>}
     {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Bevestiging onbekend" onRetry={() => { void opnieuw().then(() => setGewijzigd(false)); }} />}
   </li>;
 }

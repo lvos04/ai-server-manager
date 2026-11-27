@@ -162,6 +162,43 @@ def test_plan_bevestigen_en_inhoudsbinding(admin: Any, app: Any) -> None:
     assert _plan(admin)["gotify"]["stand"] == "handmatig bevestigd"
 
 
+def test_alleen_de_actuele_monitorbevestiging_kan_worden_ingetrokken(app, admin) -> None:
+    from hub.models import AuditEvent
+
+    app_id = _app(app, "gotify", {"status": "gekoppeld", "monitor": _bronblok(app)})
+    _d03(admin)
+    pad = f"{PLAN}/{app_id}/bevestiging"
+    sha = _plan(admin)["gotify"]["plan_sha256"]
+
+    def bevestig():
+        r = admin.post(pad, headers=idem(), json={"bevestigd": True, "plan_sha256": sha})
+        assert r.status_code == 201
+        return {"plan_sha256": sha, "bevestiging_id": r.json()["bevestiging"]["id"]}
+
+    oud, actueel = bevestig(), bevestig()
+    intrekken = pad + "/intrekken"
+    make_user(admin, "operator-intrekken", "operator")
+    with login_as(app, "operator-intrekken") as operator:
+        assert operator.post(intrekken, headers=idem(), json=actueel).status_code == 403
+    assert admin.post(intrekken, headers=idem(), json=oud).status_code == 409
+    assert _plan(admin)["gotify"]["bewaakt"]
+    sleutel = idem()
+    for _ in range(2):
+        r = admin.post(intrekken, headers=sleutel, json=actueel)
+        assert r.status_code == 200 and r.json()["ingetrokken"] is True
+    regel = _plan(admin)["gotify"]
+    assert not regel["bewaakt"] and regel["bevestiging"] is None and regel["stand"] == "voorgesteld"
+    with app.state.sessionmaker() as db:
+        audit = db.scalars(select(AuditEvent).where(AuditEvent.target_id == str(app_id)).order_by(AuditEvent.id)).all()
+        assert [r.action for r in audit if r.action.startswith("monitoring.monitorplan.")] == [
+            "monitoring.monitorplan.bevestigd",
+            "monitoring.monitorplan.bevestigd",
+            "monitoring.monitorplan.ingetrokken",
+        ]
+    nieuw = bevestig()
+    assert nieuw != actueel and _plan(admin)["gotify"]["bewaakt"]
+
+
 def test_planlijst_houdt_de_tijd_van_de_oudste_bron_bij_herlezing(app: Any, admin: Any) -> None:
     tijd = iso(utcnow() - timedelta(hours=1))
     bron = {"status": "gekoppeld", "monitor": _bronblok(app), "observed_at": tijd}

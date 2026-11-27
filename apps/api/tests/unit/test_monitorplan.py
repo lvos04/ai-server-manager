@@ -34,6 +34,23 @@ def test_geldig_monitorblok_uit_manifest() -> None:
     assert normaliseer(blok) == blok
 
 
+def test_ingetrokken_monitorbevestiging_is_niet_meer_actief() -> None:
+    import uuid
+    from unittest.mock import Mock
+
+    from hub.monitoring.monitorplan import laatste_bevestiging
+    from hub.timeutil import utcnow
+
+    db = Mock()
+    app = uuid.uuid4()
+    rij = SimpleNamespace(id=38, at=utcnow(), actor_id="proef", details={"plan_sha256": SHA})
+    db.scalars.return_value.first.return_value = rij
+    rij.action = "monitoring.monitorplan.bevestigd"
+    assert laatste_bevestiging(db, app)["id"] == "38"
+    rij.action = "monitoring.monitorplan.ingetrokken"
+    assert laatste_bevestiging(db, app) is None
+
+
 def test_manifest_zonder_monitor_geeft_ontbreekt() -> None:
     assert uit_manifest(_manifest(monitor=None), SHA)["status"] == "ontbreekt"
     assert uit_manifest({}, SHA)["status"] == "ontbreekt"
