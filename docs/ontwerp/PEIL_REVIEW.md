@@ -640,3 +640,18 @@ Beeldreview van 27 november 2026 op de acht simulatoropnamen uit `404160a`. Op 3
 | 1440 px | [Licht](../screenshots/p2/desktop-1440/goedkeuring-r3-licht.webp) · [Donker](../screenshots/p2/desktop-1440/goedkeuring-r3-donker.webp) |
 
 De unitproeven in `goedkeuringen.test.tsx` toetsen apart dat de exacte naam overeenkomt en dat een lege naam, extra spatie en ander hoofdlettergebruik worden geweigerd. De beeldreview betreft de zichtbare tweede stap. De uitvoering van een destructieve actie viel buiten de proef.
+
+### S-P2-200 · Vrije chat, vrijgavebewijs, aanbevelingen en flowconcept
+
+Op 28 november 2026 doorliep Chromium de lokale Hub op bouwcommit `f3dc11f`. Op 1440 px telde de gerichte browserproef twintig opzetproeven en acht proeven voor de AI-schermen. De vrije vraag en vervolgvraag lazen lokale bronnen. Met uitgeput tegoed bleef het vaste stappenplan bereikbaar. De browser registreerde bij de incidentproef de diagnose, de chatvraag en het opvragen van de actie-preview. De beheerder kon de eigen feedback aanpassen en na bevestiging wissen.
+
+De browser las bij een uitgeschakeld flowconcept één passende gebeurtenis en nul controlegebeurtenissen terug. Voor de historische effectmeting en het afwijkende vrijgavebewijs gebruikte de browser vaste bronantwoorden. De integratieproef mat afzonderlijk 37 seconden tot het eerste herstelsignaal en hield de duur van een tweede incident onbekend. De afdrukken tonen de gefilterde tellingen en het geciteerde logfeit. [Flowconcept in licht thema](../screenshots/p2/desktop-1440/ai-automatiseringsvoorstel-licht.jpg) · [Incidentdiagnose in donker thema](../screenshots/p2/desktop-1440/ai-incidentdiagnose-donker.jpg)
+
+| Meting op `f3dc11f` | Uitkomst |
+| --- | --- |
+| Overzicht, chat, chat met incident, veiligheid, aanbevelingen, incidentfeedback en automatiseringsvoorstellen | 84 metingen op 320, 360, 390, 768, 1024 en 1440 px in licht en donker |
+| Tekstcontrast, laagste gemeten verhouding | 8,34 op 1 |
+| Focusring, laagste gemeten verhouding | 5,81 op 1 |
+| Harde bevindingen en axe-overtredingen | 0 en 0 |
+
+De woordenlijst signaleerde de gedeelde kop ‘Vaste regels en runbooks’ op het overzicht en de twee chatweergaven. De kop en de bijbehorende laadmelding gebruiken nu ‘stappenplannen’. De onafhankelijke ontwerpbeoordeling staat open.

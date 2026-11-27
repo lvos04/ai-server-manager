@@ -1,0 +1,37 @@
+{
+  "versie": "0.1.1",
+  "commit": "f3dc11f7385cf998486fddf1b34635220570968f",
+  "observed_at": "2026-11-27T23:28:54.246Z",
+  "toetsen": [
+    {
+      "categorie": "EX17",
+      "uitkomst": "in_orde",
+      "aantal": 7
+    },
+    {
+      "categorie": "EX18",
+      "uitkomst": "in_orde",
+      "aantal": 3
+    },
+    {
+      "categorie": "EX19",
+      "uitkomst": "in_orde",
+      "aantal": 5
+    },
+    {
+      "categorie": "EX20",
+      "uitkomst": "in_orde",
+      "aantal": 4
+    },
+    {
+      "categorie": "EX21",
+      "uitkomst": "in_orde",
+      "aantal": 2
+    },
+    {
+      "categorie": "EX27",
+      "uitkomst": "in_orde",
+      "aantal": 13
+    }
+  ]
+}

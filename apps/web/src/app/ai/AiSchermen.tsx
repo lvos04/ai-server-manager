@@ -23,8 +23,8 @@ const schermen = [
 
 function VasteRegels() {
   const bron = useMeting<{ items: { id: string; titel: string }[] }>("/api/v1/runbooks");
-  return <section className={bronKaart(bron.stale)} aria-labelledby="vaste-regels"><h2 id="vaste-regels">Vaste regels en runbooks</h2>
-    <Leesstand naam="Runbooks" bron={bron} />
+  return <section className={bronKaart(bron.stale)} aria-labelledby="vaste-regels"><h2 id="vaste-regels">Vaste regels en stappenplannen</h2>
+    <Leesstand naam="Stappenplannen" bron={bron} />
     {bron.data && <ul>{bron.data.items.map(r => <li key={r.id}>{r.titel}</li>)}</ul>}
     <Link href="/problemen" className="losse-link">Bekijk incidentonderzoek</Link>
   </section>;
