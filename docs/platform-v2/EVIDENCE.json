@@ -1031,13 +1031,13 @@
   },
   {
     "id": "B02-010",
-    "status": "Niet gestart",
-    "validatie": "Niet getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "VOORTGANG.md, S-P2-120 ([2]). Commit 433dbfd en tests/e2e/test_flow_acties.py dekken actievoorstellen uit bestaande flows van home-control-hub.",
-    "blokkade": "",
-    "opmerking": "VERSIE 2: Het genereren en toetsen van een conceptflow door AI is uitgesteld.",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "apps/api/tests/unit/test_ai_flowconcept.py en apps/api/tests/integration/test_ai_flowconcept.py. Het antwoord bevat tekst en een uitgeschakelde Node-RED-tab. Verboden handelingen, extra nodes en activering worden geweigerd.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): D09 en een echte aanbieder staan open.",
+    "opmerking": "De lokale proef gebruikt een testevent en toont het eventtype. Importeren en activeren liggen bij de beheerder in Node-RED.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "B02-012",

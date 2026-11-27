@@ -199,7 +199,16 @@ def maak_plan(
 
 
 @router.post("/flowconcept", summary="Ontwerp een uitgeschakelde flow met een lokale testgebeurtenis")
-def ontwerp_flow(body: flowconcept.FlowConcept, _: Operator, idem: Idem) -> JSONResponse:
+def ontwerp_flow(body: flowconcept.FlowConcept, db: DB, principal: Operator, idem: Idem) -> JSONResponse:
     if (replay := idem.replay()) is not None:
         return replay
+    audit.record(
+        db,
+        actor_type="user",
+        actor_id=principal.name,
+        action="ai.flow.drafted",
+        target_type="flowconcept",
+        target_id=str(idem.key),
+        details={"gebeurtenis": body.wanneer},
+    )
     return idem.save(200, flowconcept.voorstel(body, idem.key))
