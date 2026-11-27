@@ -14,7 +14,7 @@ afdrukken komen uit een simulator of componentproef met testgegevens.
 | S-P3-080 · Media en de downloadketen | Voor bouwcommit `653865b` bevat de keten alleen `RAPPORT-A-BOUW.md`. De bouwer toetste de vijf toestanden. Een onafhankelijke ontwerpreview van die commit ontbreekt. | [Vijf toestanden op smal en breed scherm](../screenshots/p3/toestanden), waaronder [lege keten op mobiel](review/media-leeg-smal.png) en [bronfout op desktop](review/media-fout-breed.png) |
 | S-P3-082 · MediaGuard-metingen en noodstop op Media | `RAPPORT-R-VEILIG.md` en de hercontroles tot en met `RAPPORT-R-VEILIG-3.md` toetsten onder meer de bronrechten, het aantal incidenten en het verlopen van een meting. Een afzonderlijk oordeel over het volledige ontwerp ontbreekt. | [Gemeten cijfers](review/media-gevuld-breed.png) en [verouderde meting](review/media-verouderd-smal.png). Deze opnamen zijn bij de uitbreiding van Media bijgewerkt. |
 | S-P3-090 · Huis, alleen kijken | `RAPPORT-R-VEILIG.md` is de gecombineerde onafhankelijke review. Die toetste Peil-onderdelen, fout- en verbindingstoestanden, toetsenbord, axe en vier breedtes. `RAPPORT-R-VEILIG-2.md` tot en met `RAPPORT-R-VEILIG-4.md` volgen het herstel van de bronweergave. | [Gevulde woning op mobiel](../screenshots/p3/mobiel-360/huis-gevuld-donker.webp) en [op desktop](../screenshots/p3/desktop-1440/huis-gevuld-donker.webp) |
-| S-P3-100 · Back-updekking van bestaande apps en het Emby-exportarchief | `RAPPORT-R-HARDE-EIS.md` en `RAPPORT-R-HARDE-EIS-r2.md` toetsten dekking en gegevensbehoud. De opdracht voor die gecombineerde review bevatte geen R-ONTWERP. | [Vier back-upmeldingen uit de simulator](review/s-p3-100-backupmeldingen.png) |
+| S-P3-100 · Back-updekking van bestaande apps en het Emby-exportarchief | R-ONTWERP van 27 november hieronder. De eerdere harde-eisreviews toetsten de dekking en het gegevensbehoud. | [Vier back-upmeldingen uit de simulator](review/s-p3-100-backupmeldingen.png) |
 | S-P3-170 · Beeldverzameling van P3 | `RAPPORT-R-TECH.md` omvat R-ONTWERP. De reviewer herleidde 51 WebP-bestanden tot simulatoropnamen. De opdracht begrensde de review tot `a1a6736`, `40fd143` en `74594f7`. | [Mobiel 360](../screenshots/p3/mobiel-360), [mobiel 390](../screenshots/p3/mobiel-390), [tablet 768](../screenshots/p3/tablet-768), [desktop 1440](../screenshots/p3/desktop-1440) en [kaarttoestanden](../screenshots/p3/toestanden) |
 
 S-P3-160 (Kosten) is uitgesteld tot versie 2. S-P3-170 toont de bestaande plaatshouder. S-P3-075 leverde de
@@ -53,6 +53,14 @@ gemeten temperatuur van het laatst bekende doel en toont de boiler als meting. B
 MediaGuard-bron toont Media de laatste meettijd bij het onbekende cijfer. Op de paginavullende mobiele
 opname valt de vaste ondernavigatie over een kaartkop. **VERSIE 2-voorstel** Maak ook die kop leesbaar bij de
 volgende opname van dit scherm. [Koppeling](review/diensten-gekoppeld.png) · [Huis](../screenshots/p3/mobiel-360/huis-gevuld-donker.webp) · [Media](review/media-verouderd-smal.png)
+
+### R-ONTWERP S-P3-100 · Back-upmeldingen op bouwcommit 0f0dad1
+
+De historische component groepeert de vier meldingen in een benoemde lijst. Elke regel noemt de bron, geeft de reden en toont de toestand ook als tekst. De componentproef toont bij een ontbrekende forkback-up ‘Niet gedekt’, bij een ontbrekend kijkarchief ‘Onbekend’ en bij een bevestigde huiskopie ‘Gedekt’. Na het verlopen van de brontermijn of een ophaalfout verdwijnt ‘Gedekt’. Dezelfde drie proeven met `tests/unit/backups.test.tsx` faalden op `83c1931` en liepen groen op `0f0dad1`.
+
+Op de tabletuitsnede staan de vier tekstlabels ‘Onbekend’ rechts naast hun eigen reden, met een vraagteken en een gestippelde rand. Op de 390-pixelopnamen staat het label onder de bijbehorende reden. Ook in het donkere thema zijn alle vier de redenen leesbaar. Bij het kijkarchief staat dat de export nog moet worden gemaakt. De toevoeging ‘P4-0’ vergt voorkennis. [Tablet](review/s-p3-100-backupmeldingen.png) · [Mobiel licht](../screenshots/p2/mobiel-390/backups-licht.webp) · [Mobiel donker](../screenshots/p2/mobiel-390/backups-donker.webp)
+
+De componentproef gebruikte de bron van de bouwcommit. De bestaande simulatorbeelden zijn van latere revisies. De beeldcontrole betreft de meldingen en hun leesvolgorde. Live toetsenbordbediening en gemeten contrast vallen buiten deze hercontrole.
 
 ## Andere P3-stappen met een ontwerpreview
 
