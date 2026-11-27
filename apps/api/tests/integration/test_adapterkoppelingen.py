@@ -3199,9 +3199,8 @@ def groene_backupbron(app, settings, mgbron, periodic_run):
     _, antwoorden, _, _, _ = mgbron
     opname = archiefopname(utcnow())
     settings.emby_inventaris_sha256 = inventaris_referentie(settings.data_dir)
-    exportbewijs(
-        settings.data_dir, opname, schrijf_archiefpaar(settings.data_dir, opname), gelezen_sporen={"proef": ["film"]}
-    )
+    settings.emby_export_sha256 = schrijf_archiefpaar(settings.data_dir, opname)
+    exportbewijs(settings.data_dir, opname, settings.emby_export_sha256, gelezen_sporen={"proef": ["film"]})
     antwoorden["backups"] = herstelpagina(utcnow())
     with app.state.sessionmaker.begin() as db:
         d16 = db.get(Decision, "D16")
@@ -3335,6 +3334,12 @@ def test_backupdekking_inventaris_en_oude_meetrij(admin, app, settings, mgbron, 
     assert not groene_backupbron()
     settings.emby_inventaris_sha256 = pin
     assert groene_backupbron()
+    export_pin = settings.emby_export_sha256
+    for referentie in (None, "0" * 64):
+        settings.emby_export_sha256 = referentie
+        assert not groene_backupbron()
+    settings.emby_export_sha256 = export_pin
+    assert groene_backupbron()
 
     with app.state.sessionmaker.begin() as db:
         bron = db.get(HubSetting, bronmetingen.SLEUTEL)
@@ -3371,6 +3376,7 @@ def test_backupdekking_vervangend_archief(admin, app, settings, periodic_run, gr
         opname["gebruikers"][0]["spoorkeuzes"] = {}
     digest = schrijf_archiefpaar(settings.data_dir, opname)
     exportbewijs(settings.data_dir, opname, digest, gelezen_sporen=gelezen)
+    settings.emby_export_sha256 = digest
     assert periodic_run(bronmetingen.TAAK)[bronmetingen.TAAK]["status"] == "ok"
     dekking = admin.get("/api/v1/backups/coverage").json()
     poort = admin.get("/api/v1/gates/backup_gate").json()

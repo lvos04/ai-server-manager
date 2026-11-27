@@ -219,7 +219,9 @@ def _bevestigd(mapje: Path, pin: str | None, archief: _Inhoud, digest: str, inho
     return hashlib.sha256(leeslog).hexdigest() == bewijs.leeslog_sha256 and _gelezen(leeslog, archief, gemaakt)
 
 
-def lees_archief(bron: Path, backup: Path, now: datetime, bronreferentie: str | None = None) -> Meting:
+def lees_archief(
+    bron: Path, backup: Path, now: datetime, bronreferentie: str | None = None, export_sha256: str | None = None
+) -> Meting:
     """Controleert het archief, het afzonderlijk aangeleverde bronbewijs en de back-upkopie."""
     try:
         data, identiteit = _lees(bron, BESTAND, MAX_BYTES)
@@ -236,7 +238,9 @@ def lees_archief(bron: Path, backup: Path, now: datetime, bronreferentie: str | 
         return Meting(status="unknown", reden="ongeldig", observed_at=now, aanwezig=True)
     del data
     try:
-        bevestigd = _bevestigd(bron.parent / "overnamebron", bronreferentie, archief, digest, inhoud, gemaakt)
+        bevestigd = digest == export_sha256 and _bevestigd(
+            bron.parent / "overnamebron", bronreferentie, archief, digest, inhoud, gemaakt
+        )
     except (OSError, ValueError, TypeError, RecursionError):
         bevestigd = False
     if not bevestigd:

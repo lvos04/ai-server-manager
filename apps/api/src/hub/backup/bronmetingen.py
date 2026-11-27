@@ -178,7 +178,12 @@ def lees(db: Session, settings: Settings) -> AppBronnen:
         if (
             app == EMBY
             and meting.status != "unknown"
-            and (not settings.emby_inventaris_sha256 or record.get("bronreferentie") != settings.emby_inventaris_sha256)
+            and (
+                not settings.emby_inventaris_sha256
+                or record.get("bronreferentie") != settings.emby_inventaris_sha256
+                or not settings.emby_export_sha256
+                or record.get("export_sha256") != settings.emby_export_sha256
+            )
         ):
             bronnen.metingen[app] = Meting(status="unknown", reden="leesbewijs", observed_at=meting.observed_at)
             continue
@@ -236,10 +241,17 @@ def verzamel(db: Session, settings: Settings, vault: Vault, meetronde: str | Non
         identiteit: dict[str, Any] = {}
         if app == EMBY:
             nieuw = lees_archief(
-                settings.data_dir / "overname", settings.backups_dir, utcnow(), settings.emby_inventaris_sha256
+                settings.data_dir / "overname",
+                settings.backups_dir,
+                utcnow(),
+                settings.emby_inventaris_sha256,
+                settings.emby_export_sha256,
             )
             if nieuw.status != "unknown":
-                identiteit = {"bronreferentie": settings.emby_inventaris_sha256}
+                identiteit = {
+                    "bronreferentie": settings.emby_inventaris_sha256,
+                    "export_sha256": settings.emby_export_sha256,
+                }
         elif app in koppelingen:
             link, target = koppelingen[app]
             identiteit = {"link": str(link.id), "versie": link.version}

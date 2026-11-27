@@ -350,7 +350,12 @@ van `jelly-leon` op commit `5536a068ef0499180a0d8357eaeb2577c846a857`. De Hub ne
 De lokale bronreferentie `HUB_EMBY_INVENTARIS_SHA256` bevat de vooraf bevestigde bestands-SHA-256 van
 `inventaris.json` uit het overnamecommando `inventaris`. De worker leest dat bestand uit `overnamebron/`
 en vergelijkt de server-ID en alle gebruikersnamen uit die inventaris met het archief. Bij een nieuwe gebruiker of een
-andere server vraagt de overname een nieuwe bronbevestiging. Een gewijzigde referentie trekt de eerdere meting in.
+andere server vraagt de overname een nieuwe bronbevestiging.
+
+Stel bij elke nieuwe export ook `HUB_EMBY_EXPORT_SHA256` in op de waarde van `sha256` die het voltooide
+exportcommando bij de bron heeft getoond. De Hub vergelijkt die waarde met de bytes van het archief.
+Als een van beide referenties ontbreekt of wijzigt, vervalt ook de eerder opgeslagen positieve meting.
+Oudere installaties tonen **Onbekend** totdat de export is bevestigd en de worker opnieuw heeft gemeten.
 
 P4-0 levert in deze afzonderlijke, voor de Hub alleen-lezen map ook `exportbewijs.json` en
 `emby-export.log.jsonl` uit dezelfde voltooide bronrun. Het bewijs bevat de standaard JSON-uitvoer van

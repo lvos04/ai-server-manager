@@ -394,6 +394,21 @@ def test_p2_groen_zonder_appmetingen_sluit_gate_en_actie() -> None:
     assert [b["code"] for b in uit_gates(load_policy(), result, ["data_mutatie"])] == ["backup_gate_rood"]
 
 
+def test_archief_zonder_bevestigde_export_bewijst_geen_dekking(tmp_path: Any) -> None:
+    from backupfixtures import archiefopname, exportbewijs, inventaris_referentie, schrijf_archiefpaar
+
+    from hub.backup.emby_archief import lees_archief
+
+    inventaris = inventaris_referentie(tmp_path)
+    opname = archiefopname(NOW)
+    digest = schrijf_archiefpaar(tmp_path, opname)
+    exportbewijs(tmp_path, opname, digest, gelezen_sporen={"proef": ["film"]})
+    bestanden = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    meting = lees_archief(tmp_path / "overname", tmp_path / "backups", NOW, inventaris)
+    assert (meting.status, meting.reden) == ("unknown", "leesbewijs")
+    assert bestanden == {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+
 def test_exportarchief_bewijst_leeftijd_en_zelfstandige_kopie(tmp_path: Any) -> None:
     import hashlib
     import json
@@ -408,9 +423,10 @@ def test_exportarchief_bewijst_leeftijd_en_zelfstandige_kopie(tmp_path: Any) -> 
     bron.mkdir()
     kopie.mkdir()
     pin = inventaris_referentie(tmp_path)
+    export_pin = None
 
     def rij() -> dict[str, Any]:
-        meting = lees_archief(bron, kopie, NOW, pin)
+        meting = lees_archief(bron, kopie, NOW, pin, export_pin)
         return AppBronnen(metingen={"emby_exportarchief": meting}, rpo_uren={"emby": 24}).item(
             "emby_exportarchief", NOW
         )
@@ -430,14 +446,16 @@ def test_exportarchief_bewijst_leeftijd_en_zelfstandige_kopie(tmp_path: Any) -> 
             {**opname, "gemaakt": iso(NOW - timedelta(hours=2)), "inhoud_sha256": hashlib.sha256(inhoud).hexdigest()}
         ).encode()
         (mapje / bestand.name).write_bytes(data)
-        exportbewijs(tmp_path, json.loads(data), hashlib.sha256(data).hexdigest(), gelezen_sporen={"proef": ["film"]})
-        (mapje / "emby-export.json.sha256").write_text(f"{hashlib.sha256(data).hexdigest()}  {bestand.name}\n")
+        digest = hashlib.sha256(data).hexdigest()
+        exportbewijs(tmp_path, json.loads(data), digest, gelezen_sporen={"proef": ["film"]})
+        (mapje / "emby-export.json.sha256").write_text(f"{digest}  {bestand.name}\n")
+        return digest
 
     for ongeldig in ({**archief, "bron": {"product": "Emby Server"}}, {**archief, "items": {"film": {"id": "film"}}}):
         for mapje in (bron, kopie):
-            schrijf(ongeldig, mapje)
+            export_pin = schrijf(ongeldig, mapje)
         assert rij()["status"] == "unknown"
-    schrijf(archief, bron)
+    export_pin = schrijf(archief, bron)
     assert rij()["status"] == "degraded" and rij()["aanwezig"] is True
     shutil.copyfile(bestand, kopie / bestand.name)
     shutil.copyfile(bron / "emby-export.json.sha256", kopie / "emby-export.json.sha256")
@@ -445,7 +463,7 @@ def test_exportarchief_bewijst_leeftijd_en_zelfstandige_kopie(tmp_path: Any) -> 
     assert (goed["status"], goed["leeftijd_uren"], goed["plaats"]) == ("gedekt", 2, "backups/emby-export.json")
     assert "testpersoon" not in str(goed)
     grenzen = AppBronnen(
-        metingen={"emby_exportarchief": lees_archief(bron, kopie, NOW, pin)},
+        metingen={"emby_exportarchief": lees_archief(bron, kopie, NOW, pin, export_pin)},
         rpo_uren={"emby": 24, "emby_exportarchief": 1},
     )
     assert grenzen.item("emby_exportarchief", NOW)["status"] == "degraded"
@@ -532,6 +550,7 @@ def test_herstelrapport_weigert_andere_controlesom() -> None:
         "andere_bron",
         "gebruiker_ontbreekt",
         "andere_export",
+        "andere_exportreferentie",
         "geen_bronreferentie",
         "andere_gebruiker_leest_spoor",
         "verwisseld_leeslog",
@@ -570,7 +589,11 @@ def test_exportarchief_vereist_bevestigde_bron_en_volledige_lezing(tmp_path, gev
         log = tmp_path / "overnamebron" / "emby-export.log.jsonl"
         log.write_bytes(log.read_bytes().replace(b'"status": 200', b'"status": 201'))
     meting = lees_archief(
-        tmp_path / "overname", tmp_path / "backups", NOW, None if geval == "geen_bronreferentie" else pin
+        tmp_path / "overname",
+        tmp_path / "backups",
+        NOW,
+        None if geval == "geen_bronreferentie" else pin,
+        "0" * 64 if geval == "andere_exportreferentie" else digest,
     )
     assert meting.status == "unknown" and meting.aanwezig is True
 

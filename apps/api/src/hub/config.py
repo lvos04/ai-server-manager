@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("/appdata")
     emby_inventaris_sha256: str | None = None  # Lokaal bevestigde inventaris uit de overname.
+    emby_export_sha256: str | None = None  # Bestands-SHA-256 uit de bevestigde uitvoer van het exportcommando.
     database_url: str = f"postgresql+psycopg://hub@/hub?host={DEFAULT_SOCKET_DIR}"
 
     host: str = "0.0.0.0"  # noqa: S104 — de container publiceert precies één poort
