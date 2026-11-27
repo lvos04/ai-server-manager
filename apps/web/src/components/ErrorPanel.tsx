@@ -15,7 +15,7 @@ import { Button } from "./ui/button";
 export function ErrorPanel({
   error,
   onRetry,
-  title = "Er ging iets mis",
+  title,
   alert = true,
   className,
   kind,
@@ -69,7 +69,7 @@ export function ErrorPanel({
     >
       <Icon aria-hidden="true" className={cn("size-5 shrink-0 sm:mt-0.5", offline ? "text-unknown" : "text-down")} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="font-bold">{offline ? "Geen verbinding met de Hub" : title}</p>
+        <p className="font-bold">{title ?? (offline ? "Geen verbinding met de Hub" : "Er ging iets mis")}</p>
         <p>{message}</p>
         {code === "hub_keyset_missing" ? (
           <Link className="inline-flex min-h-touch items-center font-semibold underline" href="/instellingen/diensten#vingerafdruk-titel">

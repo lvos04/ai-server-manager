@@ -446,7 +446,7 @@ function Guard({ children }: { children: ReactNode }) {
   let content: ReactNode;
   if (state.status === "auth") content = isKindPath(pathname) && pathname !== "/" ? <NietVoorRol /> : children;
   else if (state.status === "error")
-    content = <ErrorPanel error={state.error} onRetry={() => void refresh()} title="De Hub is niet bereikbaar" />;
+    content = <ErrorPanel error={state.error} onRetry={() => void refresh()} title="Geen verbinding met de Hub" />;
   else content = <Loading text={state.status === "loading" ? "Aanmelding controleren…" : "Doorsturen…"} />;
 
   return (

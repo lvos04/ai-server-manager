@@ -150,6 +150,15 @@ describe("vaste fouttekst na een handeling (R-VEILIG-1, RV-8)", () => {
     expect(html).toContain(vasteFout(e));
   });
 
+  it("toont de vaste titel van een onbevestigde handeling bij netwerkuitval", () => {
+    const fout = new HubApiError(0, "network_error", "vrije bronmelding");
+    const html = renderToStaticMarkup(<ErrorPanel error={fout} title="Wijziging nog niet bevestigd" />);
+    expect(html).toContain("Wijziging nog niet bevestigd");
+    expect(html).toContain(vasteFout(fout));
+    expect(html).not.toContain("vrije bronmelding");
+    expect(renderToStaticMarkup(<ErrorPanel error={fout} />)).toContain("Geen verbinding met de Hub");
+  });
+
   it("verwijst bij een ontbrekende Hub-pin naar de publieke sleutelset", () => {
     const fout = new HubApiError(501, "capability_unavailable", "", { reason: "hub_keyset_missing" });
     const html = renderToStaticMarkup(<ErrorPanel error={fout} vast={vasteFout} />);
