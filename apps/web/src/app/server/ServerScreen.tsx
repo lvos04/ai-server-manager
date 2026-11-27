@@ -242,7 +242,7 @@ export function ServerScreen() {
         <KindSection id="datasets" title="Datasets" state={datasets.data} error={datasets.error} loading={datasets.loading}>
           {datasets.data?.items?.length ? (
             <>
-              <TableWrap label="Datasets">
+              <TableWrap label="Datasets" houdFocusZichtbaar>
                 <table>
                   <caption className="sr-only">Datasets</caption>
                   <thead>

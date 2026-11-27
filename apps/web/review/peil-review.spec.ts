@@ -226,7 +226,7 @@ async function zetThema(page: Page, s: Scherm, thema: "licht" | "donker"): Promi
   await page.waitForTimeout(300);
 }
 
-async function focusDoorloop(page: Page): Promise<Record<string, unknown>> {
+async function focusDoorloop(page: Page, toetsDatasets: boolean): Promise<Record<string, unknown>> {
   const stappen: Record<string, unknown>[] = [];
   for (let i = 0; i < 220; i++) {
     await page.keyboard.press("Tab");
@@ -238,6 +238,13 @@ async function focusDoorloop(page: Page): Promise<Record<string, unknown>> {
     if (!f) break;
     stappen.push(f);
     if (stappen.length > 3 && f.desc === stappen[0]!.desc) break;
+  }
+  if (toetsDatasets) {
+    const datasets = stappen.find(stap => stap.regio === "Datasets");
+    expect(datasets, "Tab bereikt Datasets op het offline serverscherm").toBeDefined();
+    expect(datasets, "De hele datasettabel en haar focusring blijven zichtbaar").toMatchObject({
+      inViewport: 5, zichtbaarPt: 5, geknipt: false,
+    });
   }
   const s = stappen as { desc: string; ow: number; ost: string; ringR: number; bs: string; inViewport: number; zichtbaarPt: number; geknipt: boolean; rTop: number; rBottom: number; w: number; h: number }[];
   return {
@@ -352,7 +359,7 @@ async function meetScherm(ctx: BrowserContext, s: Scherm, breedte: number, uit: 
           await f.goto(pad);
           await wachtKlaar(f, s);
           await zetThema(f, s, thema);
-          run.focus = await focusDoorloop(f);
+          run.focus = await focusDoorloop(f, s.naam === "server" && toestand === "--nas-offline" && breedte === 390);
         } finally {
           await f.close();
         }

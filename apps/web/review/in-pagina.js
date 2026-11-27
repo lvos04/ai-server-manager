@@ -294,6 +294,7 @@
     }
     return {
       desc: d,
+      regio: el.getAttribute("role") === "region" ? el.getAttribute("aria-label") : null,
       ow,
       ost,
       offset: parseFloat(cs.outlineOffset),
