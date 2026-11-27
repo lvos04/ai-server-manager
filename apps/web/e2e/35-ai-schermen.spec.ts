@@ -35,6 +35,11 @@ test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ 
     const pad = new URL(r.url()).pathname;
     if (r.method() !== "GET" && /^\/api\/v1\/(actions|ai)\b/.test(pad)) mutaties.push(pad);
   });
+  await page.route("**/api/v1/ai/diagnose", r => {
+    expect(r.request().postDataJSON()).toEqual({ incident_id: incident });
+    return r.fulfill({ json: { incident_id: incident, bron: `/api/v1/ai/kennis/${incident}`, status: "vaste_regel",
+      regel: "proces_gecrasht", zekerheid_regel: 0.8, observed_at: tijd, advies: "vrije_proefinhoud" } });
+  });
   await page.route("**/api/v1/ai/plan", r => {
     expect(r.request().postDataJSON()).toEqual({ incident_id: incident });
     return r.fulfill({ status: 201, json: { request_id: voorstel } });
@@ -45,9 +50,13 @@ test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ 
   await expect(page.locator("blockquote")).toContainText("Waarschuwing");
   await expect(page.locator("main")).not.toContainText("ongestructureerde_proefinhoud");
   expect(mutaties).toEqual([]);
+  await page.getByRole("button", { name: "Vraag een diagnose" }).click();
+  await expect(page.getByText(/De bron meldt een gecrasht proces/)).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("vrije_proefinhoud");
+  expect(mutaties).toEqual(["/api/v1/ai/diagnose"]);
   await page.getByRole("button", { name: "Repareer" }).click();
   await expect(page).toHaveURL(new RegExp(`/goedkeuringen/${voorstel}$`));
-  expect(mutaties).toEqual(["/api/v1/ai/plan"]);
+  expect(mutaties).toEqual(["/api/v1/ai/diagnose", "/api/v1/ai/plan"]);
 });
 
 test("ontbrekende bewijs- en feedbackbronnen bieden geen vrijgave of wisactie", async ({ page }) => {

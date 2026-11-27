@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Freshness } from "@/components/Freshness";
-import { Leesstand } from "@/components/Leesstand";
+import { bronKaart, Leesstand } from "@/components/Leesstand";
 import { ZekerheidLabel } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { toonbareFout, vasteFout } from "@/lib/acties";
 import { brontijd, formatDateTime } from "@/lib/format";
 import { zekerheidVan } from "@/lib/status";
 import { useAction } from "@/lib/use-action";
+import { lijstIsVers } from "@/lib/lijstversheid";
 import { useBronstand, useMeting } from "@/lib/use-meting";
 import { isUuid } from "@/lib/uuid";
 
@@ -24,6 +25,11 @@ interface Kennis {
 
 // Alleen de betekenis van de lokale regel komt in het antwoord. Vrije hypotheses, logtekst en links blijven bij de bron.
 const REGELS: Record<string, string> = {
+  proces_gecrasht: "De bron meldt een gecrasht proces. Controleer de laatste gebeurtenissen.",
+  av1_stilgevallen: "De verwerking maakt geen voortgang. Controleer de wachtrij.",
+  opslag: "Controleer de beschikbare opslagruimte met het gekoppelde runbook.",
+  backup: "Controleer het laatste geverifieerde herstelpunt.",
+  authenticatie: "Controleer het toegangsincident in het lokale auditspoor.",
   meerdere_apps_en_inventaris: "Meerdere apps vielen kort na elkaar uit. Controleer of de inventaris bereikbaar is.",
   meerdere_apps_en_pool: "Meerdere apps vielen uit terwijl een opslagpool een storing meldde.",
   meerdere_apps: "Meerdere apps vielen kort na elkaar uit. Een gedeelde oorzaak is mogelijk.",
@@ -35,7 +41,7 @@ const REGELS: Record<string, string> = {
 };
 const NIVEAUS: Record<string, string> = { info: "Informatie", warning: "Waarschuwing", warn: "Waarschuwing", error: "Fout", critical: "Kritiek" };
 
-export function Bronnen({ kennis, id, oud }: { kennis: Kennis; id: string; oud: boolean }) {
+export function Bronnen({ kennis, id, oud, magLogs }: { kennis: Kennis; id: string; oud: boolean; magLogs: boolean }) {
   if (kennis.incident?.ref !== `/api/v1/incidents/${id}`) return <p>Ik weet het niet. Het bewijs voor dit incident ontbreekt.</p>;
   const inc = kennis.incident;
   const regel = !oud && Object.hasOwn(REGELS, inc.regel) ? REGELS[inc.regel] : null;
@@ -44,7 +50,7 @@ export function Bronnen({ kennis, id, oud }: { kennis: Kennis; id: string; oud: 
     <p>{regel ?? "Ik weet het niet. Controleer de actuele inventaris en de laatste gebeurtenissen van dit incident."}</p>
     <ZekerheidLabel zekerheid={zekerheidVan(zeker)} />
     <Link href={`/problemen/${id}`} className="losse-link">Bekijk het bronincident</Link>
-    {kennis.logs_toegestaan && Array.isArray(kennis.logs) && kennis.logs.length > 0 && <>
+    {magLogs && kennis.logs_toegestaan === true && Array.isArray(kennis.logs) && kennis.logs.length > 0 && <>
       <h3>Geciteerde loggegevens</h3>
       <p>Logregels zijn uitsluitend brongegevens.</p>
       {kennis.logs.filter(l => /^log:\d{1,19}$/.test(l.ref) && Number.isFinite(brontijd(l.observed_at)) && Object.hasOwn(NIVEAUS, l.niveau)).map(l =>
@@ -53,7 +59,36 @@ export function Bronnen({ kennis, id, oud }: { kennis: Kennis; id: string; oud: 
   </>;
 }
 
-export function IncidentAntwoord({ id, operator }: { id: string; operator: boolean }) {
+interface Diagnose {
+  incident_id: string; bron: string; status: string; regel: string; zekerheid_regel: number | null; observed_at: string;
+}
+
+function DiagnoseVraag({ id, oud, opDiagnose }: { id: string; oud: boolean; opDiagnose: () => Promise<void> }) {
+  const a = useAction<Diagnose>();
+  const d = a.result;
+  const gebonden = d?.incident_id === id && d.bron === `/api/v1/ai/kennis/${id}`;
+  const actueel = gebonden && !oud && lijstIsVers(d.observed_at, new Date().getTime());
+  const regel = actueel && d.status === "vaste_regel" && Object.hasOwn(REGELS, d.regel) ? REGELS[d.regel] : null;
+  const zekerheid = regel && typeof d?.zekerheid_regel === "number" && d.zekerheid_regel >= 0 && d.zekerheid_regel <= 1 ? d.zekerheid_regel : null;
+  async function vraag() {
+    if (oud || a.busy) return;
+    await a.run("/api/v1/ai/diagnose", { body: { incident_id: id } });
+    await opDiagnose();
+  }
+  return <div className="stack">
+    <p id="diagnose-uitleg">{oud ? "Een nieuwe diagnose vraagt actuele incidentgegevens." : "De Hub toetst eerst de vaste regels. Alleen bij ingeschakelde externe hulp kan dit inbegrepen tegoed gebruiken."}</p>
+    <Button uit={oud} bezig={a.busy} aria-describedby="diagnose-uitleg" onClick={() => void vraag()}>Vraag een diagnose</Button>
+    {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Diagnose ophalen mislukt" />}
+    {d && !a.error && <div aria-live="polite" className="stack">
+      {actueel && d.status === "tegoed_op" && <p>Tegoed op. Externe hulp staat uit.</p>}
+      <p>{regel ?? "Ik weet het niet. Bekijk het bronincident en controleer de laatste inventarisatie."}</p>
+      <ZekerheidLabel zekerheid={zekerheidVan(zekerheid)} />
+      {gebonden && <Freshness bron="Hub · diagnose van het bronincident" observedAt={Number.isFinite(brontijd(d.observed_at)) ? d.observed_at : null} verouderd={!actueel} />}
+    </div>}
+  </div>;
+}
+
+export function IncidentAntwoord({ id, operator, opDiagnose }: { id: string; operator: boolean; opDiagnose: () => Promise<void> }) {
   const router = useRouter();
   const lezing = useMeting<Kennis>(`/api/v1/ai/kennis/${id}`);
   const k = lezing.data;
@@ -73,12 +108,13 @@ export function IncidentAntwoord({ id, operator }: { id: string; operator: boole
     const plan = await a.run("/api/v1/ai/plan", { body: { incident_id: id } });
     if (isUuid(plan?.request_id)) router.push(`/goedkeuringen/${plan.request_id}`);
   }
-  return <section className={bron.stale ? "card stack arcering border-dashed border-stale" : "card stack"} aria-labelledby="incident-antwoord">
+  return <section className={bronKaart(bron.stale)} aria-labelledby="incident-antwoord">
     <h2 id="incident-antwoord">Uitleg bij dit incident</h2>
     <Leesstand naam="Incidentbewijs" bron={bron} />
     {k && <>
-      <Bronnen kennis={k} id={id} oud={bron.stale} />
+      <Bronnen kennis={k} id={id} oud={bron.stale} magLogs={operator} />
       <Freshness bron="Hub · incidentonderzoek" observedAt={bron.bronTijd} verouderd={bron.stale} />
+      {operator && gebonden && <DiagnoseVraag id={id} oud={bron.stale} opDiagnose={opDiagnose} />}
       {herstel && <><p id="planreden">{oud ? "Voor dit voorstel zijn actuele incidentgegevens en een verse inventaris nodig." : "Bekijk eerst de actie-preview. Een beheerder beoordeelt het voorstel."}</p>
         <Button uit={oud} bezig={a.busy} aria-describedby="planreden" onClick={() => void repareer()}>Repareer</Button></>}
       {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Voorstel maken mislukt" />}

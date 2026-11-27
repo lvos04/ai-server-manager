@@ -68,6 +68,15 @@ test("een echte testkijker leest hersteltests zonder startknop en de robot weige
       data: { klonen: [randomUUID()] }, headers: { "X-CSRF-Token": token, "Idempotency-Key": randomUUID() },
     });
     expect(geweigerd.status()).toBe(403);
+    await kijker.goto("/instellingen/monitoring");
+    await ready(kijker);
+    await expect(kijker.getByRole("button", { name: "Handmatig bevestigen" })).toHaveCount(0);
+    await expect(kijker.locator("#monitorplan")).toHaveCount(0);
+    const pad = `/api/v1/monitoring/monitorplan/${randomUUID()}/bevestiging`;
+    expect((await kijker.request.post(pad, {
+      data: { bevestigd: true, plan_sha256: "sha256:" + "b".repeat(64) },
+      headers: { "X-CSRF-Token": token, "Idempotency-Key": randomUUID() },
+    })).status()).toBe(403);
   } finally {
     await ctx.close();
   }

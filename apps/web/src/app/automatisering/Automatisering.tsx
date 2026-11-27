@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Freshness } from "@/components/Freshness";
-import { Leesstand } from "@/components/Leesstand";
+import { bronKaart, Leesstand } from "@/components/Leesstand";
 import { Melding } from "@/components/Melding";
 import { PageHeader } from "@/components/PageHeader";
 import { ResponsiveList } from "@/components/ResponsiveList";
@@ -16,7 +16,7 @@ import { FLOWHERSTEL, herstelbewijs, menselijkHerstel } from "@/lib/flowherstel"
 import { formatDateTime, parseIso } from "@/lib/format";
 import { useRole } from "@/lib/session";
 import type { ApiState } from "@/lib/use-api";
-import { useBronstand, useMeting, usePaginaLijst } from "@/lib/use-meting";
+import { useBronlijst, useBronstand, usePaginaLijst } from "@/lib/use-meting";
 
 const TABS = [
   ["flows", "Flows"], ["detail", "Flowdetail"], ["testmodus", "Testmodus"],
@@ -34,7 +34,7 @@ const ACTIES = new Set(["app.start", "app.stop", "app.restart", "app.install", "
 function Gebeurtenissen() {
   const bron = usePaginaLijst<EventRij>("/api/v1/events?source_app=home-control-hub&limit=50", eventSleutel, "observed_at");
   const rijen = bron.data?.items.filter(e => e.source_app === "home-control-hub" && UUID.test(e.event_id)) ?? [];
-  return <section className="card stack"><h2>Ontvangen gebeurtenissen</h2>
+  return <section className={bronKaart(bron.stale)}><h2>Ontvangen gebeurtenissen</h2>
     <p>Catalogus van eventtypen nog niet beschikbaar.</p>
     <Leesstand bron={bron} naam="Gebeurtenissen" />
     {bron.data && !rijen.length && !bron.stale && <p>Geen gebeurtenissen ontvangen voor dit filter{bron.data.next_cursor ? " op deze pagina" : ""}.</p>}
@@ -62,7 +62,7 @@ function Historie({ herstel = false, flow }: { herstel?: boolean; flow?: string 
   const bron = usePaginaLijst<ActieVerzoek>(pad, verzoekSleutel);
   const rijen = bron.data?.items.filter(v => UUID.test(v.request_id) && (herstel ? v.action_id === FLOWHERSTEL
     : v.actor?.type === "flow" && (!flow || flowId(v) === flow))) ?? [];
-  return <section className="card stack"><h2>{herstel ? "Herstelverzoeken" : "Actieverzoeken van flows"}</h2>
+  return <section className={bronKaart(bron.stale)}><h2>{herstel ? "Herstelverzoeken" : "Actieverzoeken van flows"}</h2>
     <p>{herstel ? "Momentopnamen en flowversies zijn niet beschikbaar. Flowherstel loopt via een menselijk R2-voorstel met preview en goedkeuring."
       : "Het volledige runlog van Node-RED is niet beschikbaar. De Hub toont de ontvangen actieverzoeken."}</p>
     <Leesstand bron={bron} naam={herstel ? "Herstelstatus" : "Uitvoeringshistorie"} />
@@ -83,9 +83,9 @@ function Historie({ herstel = false, flow }: { herstel?: boolean; flow?: string 
 
 function Flowbron({ onderdeel, flow }: { onderdeel: string; flow?: string }) {
   const rol = useRole();
-  const register = useMeting<{ observed_at: string | null; status: string }>("/api/v1/registry/services");
+  const register = useBronlijst<{ observed_at: string | null; status: string }>("/api/v1/registry/services");
   return <>
-    <section className="card stack"><h2>{onderdeel === "testmodus" ? "Testuitkomst onbekend" : onderdeel === "detail" ? "Flowdetail onbekend" : "Flowstatus onbekend"}</h2>
+    <section className={bronKaart(register.stale)}><h2>{onderdeel === "testmodus" ? "Testuitkomst onbekend" : onderdeel === "detail" ? "Flowdetail onbekend" : "Flowstatus onbekend"}</h2>
       <Melding soort="nogniet" titel="Nog niet beschikbaar"><p>{onderdeel === "testmodus" ? "Testresultaten komen uit Node-RED. Zandbakbewijs is niet beschikbaar."
         : onderdeel === "detail" ? "Flowdetails nog niet beschikbaar. De trigger en de goedkeuringsvereisten per geconfigureerde actie zijn onbekend."
         : "De Hub ontvangt geen flowlijst. Status per flow, trigger, laatste uitvoering en aantal acties zijn onbekend."}</p></Melding>

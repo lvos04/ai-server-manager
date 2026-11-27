@@ -1,7 +1,7 @@
 "use client";
 
 import { Freshness } from "@/components/Freshness";
-import { Leesstand } from "@/components/Leesstand";
+import { bronKaart, Leesstand } from "@/components/Leesstand";
 import { Melding } from "@/components/Melding";
 import { formatNumber } from "@/lib/format";
 import { useBronlijst } from "@/lib/use-meting";
@@ -26,7 +26,7 @@ export function Kredietstand({ saldo, oud, nu }: { saldo: Saldo; oud: boolean; n
   const bedragen = eenheden(inbegrepen) && eenheden(gereserveerd) && eenheden(beschikbaar) && beschikbaar <= inbegrepen;
   const historisch = oud || maand !== nu.toISOString().slice(0, 7);
   const actief = !historisch && saldo.status === "beschikbaar" && bedragen && eenheden(max_per_taak)
-    && max_per_taak > 0 && beschikbaar >= max_per_taak && beschikbaar <= inbegrepen - gereserveerd;
+    && !!keuze(saldo.aanbieder) && !!keuze(saldo.modelkeuze) && max_per_taak > 0 && beschikbaar >= max_per_taak && beschikbaar <= inbegrepen - gereserveerd;
   const op = !historisch && bedragen && (saldo.status === "tegoed_op" || (saldo.status === "beschikbaar" && beschikbaar === 0));
   let tekst = "Tegoed onbekend. Externe hulp blijft uit.";
   if (!oud && saldo.status === "uitgeschakeld") tekst = "AI staat uit.";
@@ -53,9 +53,12 @@ export function Kredietstand({ saldo, oud, nu }: { saldo: Saldo; oud: boolean; n
   </div>;
 }
 
-export function Tegoed() {
-  const bron = useBronlijst<{ tegoed: Saldo; bron: string }>("/api/v1/ai/providers");
-  return <section className={bron.stale ? "card stack arcering border-dashed border-stale" : "card stack"} aria-labelledby="tegoed-titel">
+export function useTegoed() {
+  return useBronlijst<{ tegoed: Saldo; bron: string }>("/api/v1/ai/providers");
+}
+
+export function Tegoed({ bron }: { bron: ReturnType<typeof useTegoed> }) {
+  return <section className={bronKaart(bron.stale)} aria-labelledby="tegoed-titel">
     <h2 id="tegoed-titel">Inbegrepen tegoed</h2>
     <Leesstand naam="Tegoed" bron={bron} />
     {bron.data && (bron.data.bron === "D09" && bron.data.tegoed ? <>

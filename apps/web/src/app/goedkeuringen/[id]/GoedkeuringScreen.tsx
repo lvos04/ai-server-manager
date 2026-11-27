@@ -32,7 +32,7 @@ export function GoedkeuringScreen({ id }: { id: string }) {
     inhoud = (
       <>
         {s.stale ? (
-          <Melding soort="onbekend" titel={s.bronTijd ? `Laatst bekend · ${formatTime(s.bronTijd)}` : "Tijdstip van het verzoek onbekend"} className="arcering border-dashed border-stale" data-testid="verouderd">
+          <Melding soort="onbekend" titel={s.bronTijd ? `Verouderd · stand van ${formatTime(s.bronTijd)}` : "Tijdstip van het verzoek onbekend"} className="arcering border-dashed border-stale" data-testid="verouderd">
             <p>Beslissen en uitvoeren wachten op actuele gegevens van de Hub.</p>
           </Melding>
         ) : null}

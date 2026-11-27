@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useNow } from "@/components/Freshness";
 import { KopieerVeld } from "@/components/KopieerVeld";
-import { Leesstand } from "@/components/Leesstand";
+import { bronKaart, Leesstand } from "@/components/Leesstand";
 import { Melding } from "@/components/Melding";
 import { ResponsiveList } from "@/components/ResponsiveList";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -12,15 +12,16 @@ import { APP_ID, appNaam, databaseAanwezig, meettijd, puntDatasets, puntenReden,
 import { formatDateTime, formatDuration, formatRelative } from "@/lib/format";
 import { coverageStatus, testResult } from "@/lib/status";
 import type { Coverage } from "@/lib/types";
-import { useBronlijst, useMeting } from "@/lib/use-meting";
+import { useAfleiding } from "@/lib/use-backup-gate";
+import { useBronlijst } from "@/lib/use-meting";
 
 export function Herstelpunten({ initApp }: { initApp?: string }) {
   const [app, kies] = useState(initApp && APP_ID.test(initApp) ? initApp : "");
   const punten = useBronlijst<{ items: Herstelpunt[] }>(`/api/v1/backups/herstelpunten${app ? `?app=${encodeURIComponent(app)}` : ""}`);
-  const dekking = useMeting<Coverage>("/api/v1/backups/coverage");
+  const dekking = useAfleiding<Coverage>("/api/v1/backups/coverage");
   const nu = useNow(1000).getTime();
   const opties = new Set([app, ...(dekking.data?.apps.map(a => a.app) ?? []), ...(punten.data?.items.map(p => p.app) ?? [])].filter(a => APP_ID.test(a)));
-  return <section className="card stack">
+  return <section className={bronKaart(punten.stale || dekking.stale)}>
     <label htmlFor="punt-app">Herstelpunten per app</label>
     <select id="punt-app" className="w-full sm:max-w-sm" value={app} onChange={e => kies(e.target.value)}>
       <option value="">Alle apps</option>{Array.from(opties).sort().map(a => <option key={a}>{a}</option>)}
@@ -59,7 +60,7 @@ export function Extern() {
   const stand = (t: UploadTaak) => uploadStand(t, data?.max_leeftijd_s ?? 0, nu);
   const status = data?.status === "ok" ? (taken.length ? taken.map(stand).find(s => s !== "ok") ?? "ok" : "unknown") : data?.status;
   const label = (s: string | undefined) => s && Object.hasOwn(UPLOAD, s) && !(bron.stale && (s === "ok" || s === "ontbreekt")) ? UPLOAD[s] : "Externe back-up onbekend";
-  return <section className="card stack">
+  return <section className={bronKaart(bron.stale)}>
     <Leesstand bron={bron} naam="Externe back-up" />
     {data && <>
       <Melding soort={status === "ok" && !bron.stale ? "info" : status === "unknown" || bron.stale ? "onbekend" : "gate"} titel={label(status)}>
@@ -111,7 +112,7 @@ export function Rampenscenarios({ scenario }: { scenario?: string }) {
   const ids = [...new Set(bron.data?.scenarios.map(s => s.id).filter(id => Object.hasOwn(SCENARIOS, id)))];
   const keuze = scenario ?? ids[0];
   const actief = keuze && ids.includes(keuze) ? SCENARIOS[keuze] : null;
-  return <section className="card stack">
+  return <section className={bronKaart(bron.stale)}>
     <Leesstand bron={bron} naam="Scenario’s" />
     {bron.data && <>
       <nav aria-label="Rampenscenario kiezen"><ul>{ids.map(id => <li key={id}><Link className="losse-link" aria-current={id === keuze ? "page" : undefined} href={`/backups/rampenscenarios?scenario=${id}`}>{SCENARIOS[id]!.titel}</Link></li>)}</ul></nav>

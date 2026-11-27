@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorPanel } from "@/components/ErrorPanel";
-import { Leesstand } from "@/components/Leesstand";
+import { bronKaart, Leesstand } from "@/components/Leesstand";
 import { ResponsiveList } from "@/components/ResponsiveList";
 import { Button } from "@/components/ui/button";
 import { type ActieVerzoek, toonbareFout, vasteFout } from "@/lib/acties";
@@ -110,7 +110,7 @@ function NieuweTest({ initPunt, ververs }: { initPunt?: string; ververs: () => P
   const opties = punten.data?.items.filter(p => UUID.test(p.id) && UUID.test(p.checkpoint_id)) ?? [];
   const [keuze, kies] = useState(initPunt);
   const punt = keuze ? opties.find(p => p.id === keuze) : opties[0];
-  return <section className="card stack"><h2>Zandbakproef</h2>
+  return <section className={bronKaart(punten.stale)}><h2>Zandbakproef</h2>
     <Leesstand naam="Herstelpunten" bron={punten} />
     {opties.length > 0 && <><label htmlFor="test-punt">Herstelpunt voor de proef</label>
       <select id="test-punt" value={punt?.id ?? ""} onChange={e => {
@@ -127,7 +127,7 @@ export function Hersteltests({ initPunt }: { initPunt?: string }) {
   const rol = useRole();
   return <div className="stack">
     {rol === "admin" && <NieuweTest initPunt={initPunt} ververs={bron.reload} />}
-    <section className="card stack"><h2>Vastgelegde hersteltests</h2>
+    <section className={bronKaart(bron.stale)}><h2>Vastgelegde hersteltests</h2>
       <Leesstand naam="Hersteltests" bron={bron} />
       {bron.data && !bron.data.items.length && !bron.stale && <p>Nog geen hersteltests.</p>}
       {bron.data && <ResponsiveList items={bron.data.items} label="Bewijsrecords" sleutel={r => r.id} tabelVanaf={768} kolommen={[

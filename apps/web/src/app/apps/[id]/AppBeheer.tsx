@@ -57,13 +57,13 @@ function Uitleg({ rijen }: { rijen: AppActie[] }) {
   );
 }
 
-function BeleidStand({ beleid }: { beleid: ApiState<Beleid> }) {
+function BeleidStand({ beleid }: { beleid: ApiState<Beleid> & { bronTijd?: string | null } }) {
   if (beleid.data && !beleid.stale) {
     return beleid.data.acties.length ? null : <Melding soort="onbekend" titel="Risicobeleid onbekend" />;
   }
   if (beleid.data) {
     return (
-      <Melding soort="onbekend" titel="Verouderd" data-testid="beleid-verouderd">
+      <Melding soort="onbekend" titel={beleid.bronTijd ? `Verouderd · stand van ${formatDateTime(beleid.bronTijd)}` : "Tijdstip van het beleid onbekend"} className="arcering border-dashed border-stale" data-testid="beleid-verouderd">
         <p>Een actuele lezing van het risicobeleid ontbreekt.</p>
       </Melding>
     );
@@ -97,7 +97,7 @@ export function Versies({ app, beleid, appOud = false }: { app: CatalogDetail; b
   const punten = updates.data ? terugzetPunten(updates.data.items, app.naam) : [];
   const c = app.catalogus ?? {};
   return (
-    <div className="flex flex-col gap-4" data-testid="app-versies">
+    <div className={appOud || beleid.stale ? "stack arcering rounded-lg border-2 border-dashed border-stale p-3" : "flex flex-col gap-4"} data-testid="app-versies">
       <dl className="kv">
         <dt>Huidige versie</dt>
         <dd>{app.versie ?? app.image.tag ?? "Onbekend"}</dd>
@@ -271,7 +271,7 @@ export function Acties({ app, beleid, appOud = false }: { app: CatalogDetail; be
   };
 
   return (
-    <div className="flex flex-col gap-3" data-testid="app-acties">
+    <div className={appOud || beleid.stale ? "stack arcering rounded-lg border-2 border-dashed border-stale p-3" : "flex flex-col gap-3"} data-testid="app-acties">
       {!operator ? <RolMelding>Je kijkt als {ROLE_LABEL[role ?? "viewer"]}: acties voorstellen kan pas vanaf de rol operator.</RolMelding> : null}
       <BeleidStand beleid={beleid} />
       <Uitleg rijen={rijen} />

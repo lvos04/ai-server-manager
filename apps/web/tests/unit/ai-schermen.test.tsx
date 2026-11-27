@@ -4,7 +4,7 @@ import { Bronnen } from "@/app/ai/IncidentAntwoord";
 import { Kredietstand } from "@/app/ai/Tegoed";
 
 const nu = new Date("2026-01-10T12:00:00Z");
-const saldo = { status: "beschikbaar", maand: "2026-01", inbegrepen: 20, gereserveerd: 8, beschikbaar: 12, max_per_taak: 4 };
+const saldo = { status: "beschikbaar", maand: "2026-01", aanbieder: "Ingestelde aanbieder", modelkeuze: "Ingestelde keuze", inbegrepen: 20, gereserveerd: 8, beschikbaar: 12, max_per_taak: 4 };
 
 describe("Kredietbewaking", () => {
   it("toont de ingestelde keuze, bedragen en beschikbare ruimte uit de bron", () => {
@@ -36,10 +36,11 @@ it("bindt de uitleg aan het gekozen incident en citeert alleen getypeerde logfei
   const k = { incident: { ref: "/api/v1/incidents/proef", regel: "reden_bron", status: "open", zekerheid: 0.9, observed_at: nu.toISOString() },
     inventaris: { status: "ok", verouderd: false, observed_at: nu.toISOString() },
     logs_toegestaan: true, logs: [{ ref: "log:3", niveau: "error", bericht: "vrije_proeftekst", observed_at: nu.toISOString() }], runbook: null };
-  const html = renderToStaticMarkup(<Bronnen kennis={k} id={id} oud={false} />);
+  const html = renderToStaticMarkup(<Bronnen kennis={k} id={id} oud={false} magLogs />);
   expect(html).toContain("monitoringbron");
   expect(html).toContain("<blockquote");
   expect(html).not.toContain("vrije_proeftekst");
-  expect(renderToStaticMarkup(<Bronnen kennis={k} id="ander" oud={false} />)).not.toContain("<blockquote");
-  expect(renderToStaticMarkup(<Bronnen kennis={k} id={id} oud />)).toContain("Ik weet het niet");
+  expect(renderToStaticMarkup(<Bronnen kennis={k} id={id} oud={false} magLogs={false} />)).not.toContain("<blockquote");
+  expect(renderToStaticMarkup(<Bronnen kennis={k} id="ander" oud={false} magLogs />)).not.toContain("<blockquote");
+  expect(renderToStaticMarkup(<Bronnen kennis={k} id={id} oud magLogs />)).toContain("Ik weet het niet");
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Freshness, useNow } from "@/components/Freshness";
-import { Leesstand } from "@/components/Leesstand";
+import { bronKaart, Leesstand } from "@/components/Leesstand";
 import { PageHeader } from "@/components/PageHeader";
 import { ResponsiveList } from "@/components/ResponsiveList";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -11,8 +11,7 @@ import { formatDateTime, formatNumber } from "@/lib/format";
 import { coverageCounts } from "@/lib/home";
 import { coverageStatus, gateStatus, testResult } from "@/lib/status";
 import type { CoverageApp, Gate } from "@/lib/types";
-import { useBackupGate } from "@/lib/use-backup-gate";
-import { useMeting } from "@/lib/use-meting";
+import { useAfleiding, useBackupGate } from "@/lib/use-backup-gate";
 import { BackupNav } from "./BackupNav";
 
 const BRON_LABEL: Record<string, string> = {
@@ -23,7 +22,7 @@ const BRON_LABEL: Record<string, string> = {
 export function BackupsScreen() {
   const nu = useNow(1000).getTime();
   const { gate, dekking: coverage, eigen: self, stand: status } = useBackupGate(true, nu);
-  const r2 = useMeting<Gate>("/api/v1/gates/r2_r3_acties");
+  const r2 = useAfleiding<Gate>("/api/v1/gates/r2_r3_acties");
   const laatsteExport = geverifieerdeExport(self.data, nu);
   const c = coverage.data;
   const apps = Array.isArray(c?.apps) ? c.apps : null;
@@ -44,7 +43,7 @@ export function BackupsScreen() {
     <PageHeader title="Backups" intro="Dekking per app en dataset, herstelpunten en hersteltests." />
     <BackupNav />
     <div className="stack">
-      <section className="card stack" aria-labelledby="gate-titel" data-testid="sectie-backupgate">
+      <section className={bronKaart(gate.stale)} aria-labelledby="gate-titel" data-testid="sectie-backupgate">
         <div className="stat-head"><h2 id="gate-titel">Back-upgate</h2><StatusBadge view={gateStatus(status)} /></div>
         <Leesstand bron={gate} naam="Back-upgate" />
         {status === "geblokkeerd" && <p>Gate dicht. Bijwerken wacht op de volgende voorwaarden.</p>}
@@ -72,7 +71,7 @@ export function BackupsScreen() {
       </section>
       <Leesstand bron={coverage} naam="Back-updekking" />
       {c && <>
-        <section className="card stack" aria-labelledby="bronnen-titel">
+        <section className={bronKaart(oud)} aria-labelledby="bronnen-titel">
           <h2 id="bronnen-titel">Bronnen van de dekking</h2>
           <p>{apps && counts.fresh && vers(...Object.keys(BRON_LABEL))
             ? `${apps.filter(volledig).length} van ${counts.totaal} apps hebben een volledige app-back-up.`
@@ -101,7 +100,7 @@ export function BackupsScreen() {
             })}
           </ul>
         </section>
-        <section className="card stack" aria-labelledby="apps-titel" data-testid="dekking-apps">
+        <section className={bronKaart(oud)} aria-labelledby="apps-titel" data-testid="dekking-apps">
           <h2 id="apps-titel">Per app</h2>
           {!apps && <p>App-inventaris onbekend.</p>}
           <ResponsiveList items={apps ?? []} label="Back-updekking per app" sleutel={a => a.app} tabelVanaf={768} kolommen={[
@@ -117,7 +116,7 @@ export function BackupsScreen() {
             { kop: "Hersteldoelen", cel: a => a.rpo_rto?.bron ? <>RPO {uren(a.rpo_rto.rpo_uren)} · {badge(a.rpo_rto.rpo_status, !oud)}<br />RTO {uren(a.rpo_rto.rto_uren)} · {badge(a.rpo_rto.rto_status, !oud)}</> : <Link className="losse-link" href="/onboarding/besluit/D16">Leg RPO/RTO vast in D16</Link> },
           ]} />
         </section>
-        <section className="card stack" aria-labelledby="datasets-titel" data-testid="dekking-datasets">
+        <section className={bronKaart(oud)} aria-labelledby="datasets-titel" data-testid="dekking-datasets">
           <h2 id="datasets-titel">Per dataset</h2>
           {!datasets?.length && <p>{datasets && vers("datasets") ? "Geen datasets voor deze selectie." : "Datasets onbekend."}</p>}
           <ResponsiveList items={datasets ?? []} label="Back-updekking per dataset" sleutel={d => d.dataset} tabelVanaf={768} kolommen={[
@@ -130,7 +129,7 @@ export function BackupsScreen() {
           <Freshness observedAt={meettijd(counts.observedAt, nu)} bron="TrueNAS-inventaris" verouderd={oud || !counts.fresh || !vers(...Object.keys(c.bronnen ?? {}))} label="Oudste bron gemeten" />
         </section>
       </>}
-      <section className="card stack" aria-labelledby="eigen-titel" data-testid="sectie-eigen-backup">
+      <section className={bronKaart(self.stale)} aria-labelledby="eigen-titel" data-testid="sectie-eigen-backup">
         <h2 id="eigen-titel">Database van de Hub zelf</h2>
         <Leesstand bron={self} naam="Eigen back-up" />
         {self.data && <p>{self.stale ? "Laatste export onbekend." : laatsteExport
