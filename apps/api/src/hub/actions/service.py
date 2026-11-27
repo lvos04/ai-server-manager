@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 
 from hub import audit, servicecalls
 from hub.actions import blokkades as blok_mod
-from hub.actions import huis, mso
+from hub.actions import huis, mso, updateproef
 from hub.actions.beleid import get_policy
 from hub.actions.doel import Doel, DoelOnbekend, lees_doel
 from hub.actions.preview import SCHEMA, afwijzing, bouw, eigen_opdracht, toon_bewaarde_preview, toon_resultaat
@@ -854,6 +854,7 @@ def _hashes(req: ActionRequest) -> dict[str, Any]:
 # ------------------------------------------------------------------ goedkeuren en afwijzen
 def _hercontroleer_advies(db: Session, req: ActionRequest, doel: Doel, principal: Principal, stap: str) -> None:
     try:
+        updateproef.hercontroleer(db, req)
         herstel.hercontroleer(db, req, doel.staat)
     except HubError as exc:
         audit.record(

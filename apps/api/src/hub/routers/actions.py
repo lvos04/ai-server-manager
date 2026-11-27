@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from hub import audit
-from hub.actions import beleid, mso, service
+from hub.actions import beleid, mso, service, updateproef
 from hub.actions import blokkades as blok_mod
 from hub.catalog import plannen
 from hub.deps import (
@@ -380,3 +380,27 @@ def reconcile(
         )
 
     return _afhandelen(request, idem, werk)
+
+
+@router.put("/apps/{app_id}/updateproef", summary="Leg als beheerder de uitkomst van de kandidaat-test vast")
+def bewaar_updateproef(
+    app_id: uuid.UUID, body: updateproef.ProefIn, db: DB, principal: Admin, idem: Idem
+) -> JSONResponse:
+    if (replay := idem.replay()) is not None:
+        return replay
+    app = updateproef.doel(db, app_id, vergrendel=True)
+    target = {"host_id": "nas-primary", "app_id": app.runtime_id}
+    service.voorcontrole(db, "app.update", target, body.parameters)
+    updateproef.controleer_kandidaat(target, body.parameters)
+    proef = updateproef.registreer(db, app, body)
+    details = {"testrun": proef.testrun, "resultaat": proef.resultaat, "parameters_hash": proef.parameters_hash}
+    audit.record(
+        db,
+        actor_type="user",
+        actor_id=principal.name,
+        action="app.update.test_recorded",
+        target_type="catalog_app",
+        target_id=str(app.id),
+        details=details,
+    )
+    return idem.save(200, details)

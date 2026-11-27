@@ -1981,8 +1981,37 @@
         "title": "InventarisBron",
         "type": "object"
       },
+      "Kandidaat": {
+        "additionalProperties": false,
+        "properties": {
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          }
+        },
+        "required": [
+          "parameters"
+        ],
+        "title": "Kandidaat",
+        "type": "object"
+      },
       "Kennis": {
         "properties": {
+          "ervaring": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ervaring"
+          },
           "incident": {
             "$ref": "#/components/schemas/IncidentBron"
           },
@@ -3548,6 +3577,37 @@
           "version"
         ],
         "title": "PoolrechtReceipt",
+        "type": "object"
+      },
+      "ProefIn": {
+        "additionalProperties": false,
+        "properties": {
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "resultaat": {
+            "enum": [
+              "groen",
+              "rood"
+            ],
+            "title": "Resultaat",
+            "type": "string"
+          },
+          "testrun": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9.223372036854776e+18,
+            "title": "Testrun",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "parameters",
+          "testrun",
+          "resultaat"
+        ],
+        "title": "ProefIn",
         "type": "object"
       },
       "ProposalIn": {
@@ -8136,6 +8196,68 @@
         ]
       }
     },
+    "/api/v1/ai/updateplan/{app_id}": {
+      "post": {
+        "operationId": "stel_update_voor_api_v1_ai_updateplan__app_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Kandidaat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanUit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stel een geteste update voor via de pre-updatepoort",
+        "tags": [
+          "AI-diagnose"
+        ]
+      }
+    },
     "/api/v1/alerts": {
       "get": {
         "operationId": "list_alerts_api_v1_alerts_get",
@@ -8704,6 +8826,66 @@
         "summary": "Catalogus bijwerken uit de laatste inventaris (idempotent; niets op de NAS)",
         "tags": [
           "appcatalogus"
+        ]
+      }
+    },
+    "/api/v1/apps/{app_id}/updateproef": {
+      "put": {
+        "operationId": "bewaar_updateproef_api_v1_apps__app_id__updateproef_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProefIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leg als beheerder de uitkomst van de kandidaat-test vast",
+        "tags": [
+          "acties en goedkeuringen"
         ]
       }
     },

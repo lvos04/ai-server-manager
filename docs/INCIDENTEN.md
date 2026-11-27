@@ -108,6 +108,12 @@ ook handmatige herstarts via de Hub. Een afwijzing of een herhaalde aanvraag met
 geen poging. Een onzekere uitkomst wacht op het executorjournaal. Na twee mislukte pogingen krijgt de
 beheerder een afzonderlijk incident. Na onderzoek kan een operator de veilige modus met een reden opheffen.
 
+Een beheerder registreert de uitslag van een geïsoleerde updatetest met
+`PUT /api/v1/apps/{app_id}/updateproef`. Gebruik het oplopende testrunnummer en de exacte updateparameters.
+Met `POST /api/v1/ai/updateplan/{app_id}` kan een operator voor diezelfde kandidaat een voorstel maken.
+Een nieuw testresultaat maakt een eerder voorstel onbruikbaar. De beheerder beoordeelt vervolgens de
+gewone updatepreview. De Hub controleert bij uitvoering ook het geverifieerde herstelpunt.
+
 ### Feedback op een hersteladvies
 
 Een beheerder kan vrijwillig een beoordeling en toelichting vastleggen, lezen en wissen via

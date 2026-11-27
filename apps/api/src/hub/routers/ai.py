@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 
 from hub import audit
+from hub.actions import service, updateproef
 from hub.ai import feedback, flowconcept, kennis, plan, runner, tegoed, triage
 from hub.deps import DB, Admin, Cursor, Idem, Limit, Operator, SettingsDep, Viewer, decode_cursor, encode_cursor
 from hub.errors import HubError, trace_id_of
@@ -269,3 +270,58 @@ def verwijder_feedback(incident_id: uuid.UUID, db: DB, principal: Admin, idem: I
     if rij is not None:
         db.delete(rij)
     return idem.save(200, {"incident_id": str(inc.id), "verwijderd": True})
+
+
+@router.post(
+    "/updateplan/{app_id}",
+    status_code=201,
+    response_model=PlanUit,
+    summary="Stel een geteste update voor via de pre-updatepoort",
+)
+def stel_update_voor(
+    app_id: uuid.UUID,
+    body: updateproef.Kandidaat,
+    request: Request,
+    db: DB,
+    settings: SettingsDep,
+    vault: VaultDep,
+    principal: Operator,
+    idem: Idem,
+) -> JSONResponse:
+    def werk() -> tuple[int, dict[str, Any]]:
+        _frequentie(db, idem)
+        app = updateproef.doel(db, app_id)
+        target = {"host_id": "nas-primary", "app_id": app.runtime_id}
+        service.voorcontrole(db, "app.update", target, body.parameters)
+        updateproef.controleer_kandidaat(target, body.parameters)
+        proef = updateproef.eis_groen(db, app.id, body.parameters)
+        voorstel = service.stel_voor(
+            db,
+            settings,
+            vault,
+            None,
+            actor=("ai", "hub-ai"),
+            request_id=idem.key,
+            action_id="app.update",
+            target=target,
+            parameters=body.parameters,
+            reason=f"Bijwerking na testrun {proef.testrun}.",
+            risk_claim=None,
+            evidence_ids=updateproef.referenties(proef),
+            expected_version=None,
+            expires_in_seconds=300,
+            trace_id=trace_id_of(request),
+        )
+
+        audit.record(
+            db,
+            actor_type="user",
+            actor_id=principal.name,
+            action="ai.update.proposed",
+            target_type="action_request",
+            target_id=str(idem.key),
+            trace_id=trace_id_of(request),
+        )
+        return 201, voorstel
+
+    return _afhandelen(request, idem, werk)

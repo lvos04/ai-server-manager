@@ -2368,3 +2368,60 @@ def test_runbook_herstart_heeft_goedkeuring_readback_en_appbescherming(
     r = stack.admin.post(f"/api/v1/incidents/{inc}/herstel-voorstellen", headers=idem())
     assert r.status_code == 403 and "emby_nooit_door_platform" in r.text
     assert schrijfaanroepen(stack.nas) == ["app.redeploy"]
+
+
+def test_ai_update_bindt_testrun_en_herstelpunt_tot_de_uitvoering(stack: Stack) -> None:
+    from sqlalchemy import select
+
+    from hub.models import CatalogApp
+
+    admin = stack.admin
+    _demo_dataset(stack)
+    assert voer_uit(admin, _installeer(stack)).status_code == 200
+    stack.vernieuw()
+    with stack.app.state.sessionmaker() as db:
+        cid = db.scalar(select(CatalogApp.id).where(CatalogApp.runtime_id == "demo-app"))
+        assert cid
+    proef, plan = f"/api/v1/apps/{cid}/updateproef", f"/api/v1/ai/updateplan/{cid}"
+    invoer = {"parameters": {"image": {"repository": REPO, "tag": f"1.2.4@{DIGEST_B}"}}}
+    make_user(admin, "updateoperator", "operator")
+
+    def meet(n: int, resultaat: str) -> Any:
+        return admin.put(proef, json={**invoer, "testrun": n, "resultaat": resultaat}, headers=idem())
+
+    with login_as(stack.app, "updateoperator") as operator:
+        assert (
+            operator.put(proef, json={**invoer, "testrun": 1, "resultaat": "groen"}, headers=idem()).status_code == 403
+        )
+        assert operator.post(plan, json={**invoer, "resultaat": "groen"}, headers=idem()).status_code == 422
+        assert operator.post(plan, json=invoer, headers=idem()).json()["code"] == "updateproef_niet_groen"
+        assert meet(1, "rood").status_code == 200
+        assert operator.post(plan, json=invoer, headers=idem()).json()["code"] == "updateproef_niet_groen"
+        assert meet(2, "groen").status_code == 200
+        r = operator.post(plan, json=invoer, headers=idem())
+        assert r.status_code == 201, r.text
+        v = r.json()
+    assert v["actor"]["type"] == "ai" and v["risk_class"] == "R2" and v["goedkeuring_nodig"]
+    _geblokkeerd(keur_goed(admin, v), "backup_checkpoint_ontbreekt")
+    _snapshot(stack, "testpool/apps/demo-app", "voor-proef")
+    assert keur_goed(admin, v).status_code == 200
+    assert meet(3, "rood").status_code == 200
+    assert meet(2, "groen").json()["code"] == "testrun_verouderd"
+    assert voer_uit(admin, v).json()["code"] == "updateproef_niet_groen"
+    assert stack.nas.updated == []
+    assert meet(4, "groen").status_code == 200
+    assert voer_uit(admin, v).json()["code"] == "updateproef_gewijzigd"
+    v = admin.post(plan, json=invoer, headers=idem()).json()
+    assert keur_goed(admin, v).status_code == 200
+    r = voer_uit(admin, v)
+    assert r.status_code == 200 and r.json()["resultaat"]["methode"] == "app.update", r.text
+    assert len(stack.nas.updated) == 1
+
+    incident = _crashincident(stack, "demo-app", soort="app.update.mislukt")
+    herstelpad = "/api/v1/ai/plan"
+    afwijkend = {"incident_id": incident, "parameters": {"catalog_version": "9.0"}}
+    r = admin.post(herstelpad, json=afwijkend, headers=idem())
+    assert r.status_code == 422 and r.json()["code"] == "terugzetrecept_ongeldig"
+    r = admin.post(f"/api/v1/incidents/{incident}/herstel-voorstellen", headers=idem())
+    assert r.status_code == 200 and r.json()["voorstel"]["parameters"] == {"herstel_van": v["request_id"]}
+    assert len(stack.nas.updated) == 1

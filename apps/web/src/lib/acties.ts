@@ -369,6 +369,8 @@ const ACTIE_FOUT: Record<string, string> = {
   terugzetrecept_ongeldig: "Het terugzetrecept hoort niet bij de laatste bijwerking van deze app.",
   crash_niet_bevestigd: "De actuele meting bevestigt geen crash van deze app.",
   doel_buiten_bereik: "De inventaris bevestigt het doel van dit voorstel niet.",
+  updateproef_niet_groen: "Een geslaagde test voor deze update ontbreekt.",
+  updateproef_gewijzigd: "Het testresultaat is gewijzigd. Vraag een nieuw updatevoorstel aan.",
   plan_gewijzigd: "Het plan is gewijzigd. Lees het opnieuw.",
   bevestiging_verouderd: "De bevestiging is verouderd. Lees de stand opnieuw.",
   policy_niet_beschikbaar: "Het risicobeleid kan niet worden gelezen.",
