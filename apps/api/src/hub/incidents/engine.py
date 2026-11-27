@@ -36,7 +36,15 @@ from hub import APP_ID
 from hub.config import Settings
 from hub.incidents import hypothesis, readback
 from hub.incidents.rules import ERNST_RANK, EventIn, Signaal, classify
-from hub.models import InboxEvent, Incident, IncidentEvent, Notification, NotificationChannel, OutboxEvent
+from hub.models import (
+    InboxEvent,
+    Incident,
+    IncidentEvent,
+    Notification,
+    NotificationChannel,
+    OutboxEvent,
+    strengste_classificatie,
+)
 from hub.redact import redact_log_text
 from hub.timeutil import iso, utcnow
 
@@ -146,6 +154,11 @@ def add_event(
     force: bool = False,
 ) -> IncidentEvent | None:
     """Gebeurtenis vastleggen (begrensd per incident; status- en notitie-events altijd)."""
+    # Een volle tijdlijn kan het detail overslaan terwijl het incident wel het spoor of de telling overneemt.
+    huidig = inc.effectieve_classificatie
+    inc.classificatie = strengste_classificatie(huidig, classificatie)
+    if inc.classificatie != huidig and soort in ("info", "gecorreleerd"):
+        inc.bijgewerkt_op, inc.version = utcnow(), inc.version + 1
     cap = settings.incident_max_events if settings is not None else 500
     if not force and soort in ("probleem", "info", "gecorreleerd") and _event_count(db, inc) >= cap:
         return None
@@ -423,6 +436,7 @@ def _attach_correlated(db: Session, settings: Settings, ev: EventIn) -> bool:
         .where(Incident.status.in_(ACTIEF), Incident.correlatie_ids.contains([ev.correlation_id]))
         .order_by(Incident.laatste_op.desc())
         .limit(1)
+        .with_for_update()
     ).first()
     if inc is None:
         return False

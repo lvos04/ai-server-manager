@@ -14,8 +14,10 @@ from sqlalchemy import or_, select
 
 from hub.deps import DB, Cursor, Limit, Operator, ServiceP, SettingsDep, decode_cursor, encode_cursor, get_vault
 from hub.errors import HubError
+from hub.incidents.sporen import logspoor_zonder_gevoelige_bron
 from hub.logsink import Regel, recent_count, store, to_dict
 from hub.models import Incident, LogEntry
+from hub.security import Role
 from hub.timeutil import iso, utcnow
 from hub.vault import Vault
 
@@ -89,7 +91,7 @@ def logs_ingest(body: LogsIn, db: DB, settings: SettingsDep, principal: ServiceP
 @router.get("", summary="Logregels zoeken (operator): op incident, bron, niveau, tekst, trace_id en tijd")
 def search_logs(
     db: DB,
-    _: Operator,
+    principal: Operator,
     limit: Limit = 100,
     cursor: Cursor = None,
     q: str | None = Query(default=None, max_length=100, description="Tekst (geschoonde berichten)"),
@@ -102,6 +104,8 @@ def search_logs(
 ) -> dict[str, Any]:
     before = decode_cursor(cursor)
     stmt = select(LogEntry)
+    if principal.role != Role.admin:
+        stmt = stmt.where(logspoor_zonder_gevoelige_bron())
     if before is not None:
         stmt = stmt.where(LogEntry.id < before)
     if q:

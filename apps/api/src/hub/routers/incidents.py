@@ -36,6 +36,7 @@ from hub.deps import (
 from hub.errors import HubError
 from hub.incidents import downloadketen, readback
 from hub.incidents.engine import ACTIEF, add_event
+from hub.incidents.sporen import logspoor_zonder_gevoelige_bron
 from hub.incidents.view import etag, event_dict, incident_dict
 from hub.logsink import MATCHERS
 from hub.logsink import to_dict as log_dict
@@ -217,7 +218,7 @@ def get_incident(incident_id: uuid.UUID, db: DB, settings: SettingsDep, principa
     rows = db.scalars(
         select(IncidentEvent).where(IncidentEvent.incident_id == inc.id).order_by(IncidentEvent.op.desc()).limit(50)
     )
-    body["gebeurtenissen"] = [event_dict(e, show_sensitive=principal.role == Role.admin) for e in rows]
+    body["gebeurtenissen"] = [event_dict(e, inc, show_sensitive=principal.role == Role.admin) for e in rows]
     return JSONResponse(body, headers={"ETag": etag(inc)})
 
 
@@ -234,7 +235,7 @@ def list_incident_events(
     more = len(rows) > limit
     rows = rows[:limit]
     return {
-        "items": [event_dict(e, show_sensitive=principal.role == Role.admin) for e in rows],
+        "items": [event_dict(e, inc, show_sensitive=principal.role == Role.admin) for e in rows],
         "next_cursor": encode_cursor(rows[-1].id) if more and rows else None,
     }
 
@@ -252,7 +253,7 @@ def evidence(incident_id: uuid.UUID, db: DB, settings: SettingsDep, principal: V
     )
     seen: dict[int, dict[str, Any]] = {}
     for e in [*first, *last]:
-        seen[e.id] = event_dict(e, show_sensitive=admin)
+        seen[e.id] = event_dict(e, inc, show_sensitive=admin)
     hyp = inc.hypothese or {}
     return {
         "incident_id": str(inc.id),
@@ -261,7 +262,7 @@ def evidence(incident_id: uuid.UUID, db: DB, settings: SettingsDep, principal: V
         "'Ik weet het niet' is een geldige uitkomst.",
         "readback": readback.state(db, settings, inc, now),
         "gebeurtenissen": sorted(seen.values(), key=lambda e: e["op"] or ""),
-        "trace_ids": list(inc.trace_ids or []),
+        "trace_ids": [] if inc.effectieve_classificatie == "sensitive" and not admin else list(inc.trace_ids or []),
         "bijgewerkt_op": iso(now),
     }
 
@@ -437,7 +438,7 @@ def add_note(incident_id: uuid.UUID, body: NotitieIn, db: DB, principal: Operato
     _audit(db, principal, "incident.note_added", inc, {"lengte": len(body.tekst)})
     db.flush()
     assert row is not None
-    return idem.save(201, event_dict(row, show_sensitive=False))
+    return idem.save(201, event_dict(row, inc, show_sensitive=False))
 
 
 @router.get(
@@ -464,12 +465,13 @@ def support_bundle(
     window = timedelta(minutes=15)
     traces = [t for t in inc.trace_ids or [] if t]
     log_q = select(LogEntry).where(
+        logspoor_zonder_gevoelige_bron(),
         or_(
             LogEntry.trace_id.in_(traces) if traces else LogEntry.id < 0,
             (LogEntry.op >= inc.eerste_op - window)
             & (LogEntry.op <= (inc.opgelost_op or now) + window)
             & (LogEntry.niveau.in_(("warning", "error", "critical"))),
-        )
+        ),
     )
     logs = list(db.scalars(log_q.order_by(LogEntry.op.desc()).limit(300)))
     bundle = {
@@ -478,7 +480,7 @@ def support_bundle(
         "gemaakt_op": iso(now),
         "hub_versie": __version__,
         "incident": incident_dict(inc, show_sensitive=False, now=now, readback=readback.state(db, settings, inc, now)),
-        "gebeurtenissen": [event_dict(e, show_sensitive=False) for e in events],
+        "gebeurtenissen": [event_dict(e, inc, show_sensitive=False) for e in events],
         "logregels": [log_dict(r) for r in logs],
         "schoning": "Geheimen, tokens, JWT's, PEM-blokken, lange hex/base64-reeksen, e-mailadressen en IP-adressen "
         "zijn gemaskeerd; gevoelige details (classificatie 'sensitive') zijn weggelaten. Controleer de bundel "

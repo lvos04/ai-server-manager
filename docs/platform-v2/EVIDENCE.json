@@ -985,7 +985,7 @@
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
     "bewijs": "apps/api/tests/integration/test_ai.py::test_leesinstrumenten_volgen_rol_bron_en_classificatie: inventaris, incident, tracegebonden logs en runbook via de lokale API. De kijker krijgt geen logtekst en de schrijfpoging op het leesinstrument geeft 405. De CI-run op de eindcommit staat in het bouwrapport S-P2-110.",
     "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten; D09 is open. NIET GEVALIDEERD (echte NAS): praktijkproef staat open.",
-    "opmerking": "De bronnen hebben een verwijzing en een meettijd of catalogushash. Een diagnose stuurt uitsluitend vaste categorieën en aantallen naar de kredietdienst.",
+    "opmerking": "De bronnen hebben een verwijzing en een meettijd of catalogushash. Een diagnose stuurt uitsluitend vaste categorieën en aantallen naar de kredietdienst. test_incidentclassificatie.py toetst correlatie, heropening en de upgrade van bestaande gemengde incidenten. De kijker en operator krijgen 403 op gevoelige kennis. De beheerdiagnose blijft lokaal met nul kredietreserveringen en nul runneroproepen.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"
   },

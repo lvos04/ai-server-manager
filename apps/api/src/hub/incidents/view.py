@@ -42,7 +42,7 @@ def incident_dict(
     role: Role | None = None,
     readback: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    hidden = inc.classificatie == "sensitive" and not show_sensitive
+    hidden = inc.effectieve_classificatie == "sensitive" and not show_sensitive
     actief = inc.status != "opgelost"
     return {
         "id": str(inc.id),
@@ -74,8 +74,8 @@ def incident_dict(
         "oorzaak_sleutel": inc.oorzaak_sleutel,
         "veilige_modus": {"actief": inc.veilige_modus, "sinds": iso(inc.veilige_modus_sinds)},
         "runbook_id": inc.runbook_id,
-        "trace_ids": list(inc.trace_ids or []),
-        "correlatie_ids": list(inc.correlatie_ids or []),
+        "trace_ids": [] if hidden else list(inc.trace_ids or []),
+        "correlatie_ids": [] if hidden else list(inc.correlatie_ids or []),
         "details": None if hidden else (inc.details or {}),
         "details_verborgen": hidden,
         "meldingen": inc.melding_teller,
@@ -87,8 +87,8 @@ def incident_dict(
     }
 
 
-def event_dict(e: IncidentEvent, *, show_sensitive: bool) -> dict[str, Any]:
-    hidden = e.classificatie == "sensitive" and not show_sensitive
+def event_dict(e: IncidentEvent, inc: Incident, *, show_sensitive: bool) -> dict[str, Any]:
+    hidden = e.classificatie not in ("public", "internal") and not show_sensitive
     return {
         "id": e.id,
         "soort": e.soort,
@@ -100,6 +100,8 @@ def event_dict(e: IncidentEvent, *, show_sensitive: bool) -> dict[str, Any]:
         "samenvatting": e.samenvatting,
         "details": None if hidden else (e.details or {}),
         "details_verborgen": hidden,
-        "trace_id": e.trace_id,
+        "trace_id": None
+        if hidden or (inc.effectieve_classificatie == "sensitive" and not show_sensitive)
+        else e.trace_id,
         "actor": e.actor,
     }

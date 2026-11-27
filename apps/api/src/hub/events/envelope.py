@@ -159,7 +159,7 @@ def accept(db: Session, env: EventEnvelope, *, service_id: uuid.UUID | None) -> 
 
 
 def inbox_to_dict(row: InboxEvent, *, show_sensitive: bool) -> dict[str, Any]:
-    hidden = row.classification == "sensitive" and not show_sensitive
+    hidden = row.classification not in ("public", "internal") and not show_sensitive
     return {
         "seq": row.seq,
         "schema_version": "1.0",
@@ -169,8 +169,8 @@ def inbox_to_dict(row: InboxEvent, *, show_sensitive: bool) -> dict[str, Any]:
         "event_type": row.event_type,
         "entity": {"type": row.entity_type, "id": row.entity_id},
         "timestamp_utc": iso(row.timestamp_utc),
-        "trace_id": str(row.trace_id),
-        "correlation_id": str(row.correlation_id) if row.correlation_id else None,
+        "trace_id": None if hidden else str(row.trace_id),
+        "correlation_id": str(row.correlation_id) if row.correlation_id and not hidden else None,
         "actor": row.actor,
         "classification": row.classification,
         "payload": None if hidden else (flow_metadata(row.payload) if row.event_type == FLOW_EVENT else row.payload),

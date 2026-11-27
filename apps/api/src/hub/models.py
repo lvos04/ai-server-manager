@@ -731,6 +731,14 @@ class MonitorSource(Base):
 
 
 # ------------------------------------------------------------------ incidenten (B01-005, B09-004…006)
+def strengste_classificatie(eerste: str, tweede: str) -> str:
+    if eerste == tweede == "public":
+        return "public"
+    if eerste in ("public", "internal") and tweede in ("public", "internal"):
+        return "internal"
+    return "sensitive"
+
+
 class Incident(Base):
     """Eén doorlopend probleem per ``vingerafdruk`` (soort × bron × onderwerp). Hooguit één niet-opgelost incident per
     vingerafdruk (partiële unieke index); herhaling binnen het heropenvenster heropent hetzelfde incident."""
@@ -783,10 +791,16 @@ class Incident(Base):
     laatst_gemeld_op: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     escalaties: Mapped[int] = mapped_column(Integer, default=0)
     classificatie: Mapped[str] = mapped_column(String(16), default="internal")
+    historische_bronklasse: Mapped[str | None] = mapped_column(String(16), nullable=True)
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     aangemaakt_op: Mapped[datetime] = mapped_column(TS, default=utcnow)
     bijgewerkt_op: Mapped[datetime] = mapped_column(TS, default=utcnow)
     version: Mapped[int] = mapped_column(Integer, default=1)
+
+    @property
+    def effectieve_classificatie(self) -> str:
+        bron = self.historische_bronklasse
+        return strengste_classificatie(self.classificatie, "public" if bron is None else bron)
 
 
 class IncidentEvent(Base):

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from hub.config import Settings
 from hub.deps import Principal
 from hub.errors import HubError
+from hub.incidents.sporen import logspoor_zonder_gevoelige_bron
 from hub.models import Incident, LogEntry
 from hub.redact import redact_log_text
 from hub.registry import measured_apps
@@ -65,10 +66,10 @@ class Kennis(BaseModel):
 
 
 def incident(db: Session, incident_id: uuid.UUID, principal: Principal, *, vergrendel: bool = False) -> Incident:
-    inc = db.get(Incident, incident_id, with_for_update=vergrendel)
+    inc = db.get(Incident, incident_id, with_for_update=True if vergrendel else {"read": True})
     if inc is None:
         raise HubError(404, "not_found", "Incident niet gevonden.")
-    if inc.classificatie == "sensitive" and principal.role != Role.admin:
+    if inc.effectieve_classificatie == "sensitive" and principal.role != Role.admin:
         raise HubError(403, "forbidden", "Alleen een beheerder mag gevoelige incidentgegevens voor diagnose opvragen.")
     return inc
 
@@ -80,12 +81,10 @@ def lees(db: Session, settings: Settings, inc: Incident, principal: Principal) -
     logs: list[LogBron] = []
     if mag_logs and inc.trace_ids:
         # Alleen aan dit incident gebonden, reeds geschoonde regels van zijn eigen bron.
-        rows = db.scalars(
-            select(LogEntry)
-            .where(LogEntry.trace_id.in_(inc.trace_ids), LogEntry.bron == inc.bron)
-            .order_by(LogEntry.id.desc())
-            .limit(10)
-        )
+        selectie = select(LogEntry).where(LogEntry.trace_id.in_(inc.trace_ids), LogEntry.bron == inc.bron)
+        if principal.role != Role.admin:
+            selectie = selectie.where(logspoor_zonder_gevoelige_bron())
+        rows = db.scalars(selectie.order_by(LogEntry.id.desc()).limit(10))
         logs = [
             LogBron(
                 ref=f"log:{r.id}", observed_at=r.op, niveau=r.niveau, bericht=redact_log_text(r.bericht, max_len=500)
@@ -102,7 +101,7 @@ def lees(db: Session, settings: Settings, inc: Incident, principal: Principal) -
         ),
         incident=IncidentBron(
             ref=f"/api/v1/incidents/{inc.id}",
-            classificatie=inc.classificatie,
+            classificatie=inc.effectieve_classificatie,
             observed_at=inc.laatste_op,
             soort=inc.soort,
             ernst=inc.ernst,

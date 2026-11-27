@@ -97,7 +97,7 @@ def diagnose(
     bronnen = kennis.lees(db, settings, inc, principal)
     regel, melding = triage.beoordeel(db, inc, bronnen)
     status, advies = "vaste_regel", None
-    if regel == "geen_regel" and inc.classificatie != "sensitive":
+    if regel == "geen_regel" and bronnen.incident.classificatie != "sensitive":
         telling = runner.Triage(
             ernst=bronnen.incident.ernst,
             gebeurtenissen=inc.aantal,
