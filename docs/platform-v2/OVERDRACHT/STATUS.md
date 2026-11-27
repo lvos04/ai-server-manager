@@ -485,3 +485,15 @@ Forgejo-run 102 op `1c610a6` en run 103 op `a8db16f` zijn geannuleerd. Forgejo-r
 `49b7149` eindigde met `success`. Het draaiboek in `NAS_ACCEPTATIE.md` heeft op de
 oorspronkelijke en de groen geteste commit dezelfde Git-blob
 `bcf2bd674c7e4f94a5c1c5837ae5c63fc606ecc0`. De praktijkacceptatie op de NAS blijft open.
+
+### CI-slotregel bij de inventaris van bestaande apps
+
+Het bouwdossier S-P3-180 geeft voor broncommit `ee9c7bc` de verkorte regel
+`Forgejo-run 106 cancelled`. Het wachtcommando gaf vier tabgescheiden velden. Vanuit
+de Hub-kloon levert dit filter dezelfde verkorte regel op. Met `pipefail` blijft de
+exitcode van de geannuleerde run 1.
+
+```bash
+set -o pipefail
+ci.sh wacht ai-server-manager ee9c7bc9a6f5b5d1befcf42d4603ca53bf0c1ecf | awk -F '\t' 'NF == 4 {print "Forgejo-run", $1, $2}'
+```
