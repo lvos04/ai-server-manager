@@ -600,3 +600,16 @@ wijziging. De afzonderlijke controles op het foutpaneel zijn aangescherpt om de 
 In Chromium op 1440 px doorliep de lokale proef twintig stappen van de simulatoropzet en vier AI-schermproeven. Met uitgeput maandtegoed bleef de vaste diagnose bereikbaar. De knop **Repareer** opende de preview van het gekozen incident. De browser registreerde uitsluitend de diagnose- en planverzoeken. Zonder bron voor een veiligheidsrapport verscheen geen vrijgaveknop. Het uitgeschakelde flowconcept toonde de gekozen trigger en een uitleg over het ontbrekende zandbakresultaat.
 
 `npx playwright test e2e/35-ai-schermen.spec.ts --project=desktop-1440` gaf de slotregel `24 passed (45.7s)`. Deze meting ging vooraf aan de aansluiting van eigen incidentfeedback. De schermmatrix in `apps/web/review/peil-review.spec.ts` omvat ook feedback bij een gekozen incident. De onafhankelijke ontwerpbeoordeling blijft open.
+
+### S-P2-170 · Getypte doelnaam bij R3
+
+Beeldreview van 27 november 2026 op de acht simulatoropnamen uit `404160a`. Op 360 en 390 pixels staan de knoppen onder elkaar. Op 768 en 1440 pixels staan ‘Annuleren’ en ‘Verwijderen definitief’ naast elkaar. De tweede stap toont de gevolgen, de te typen doelnaam en ‘De naam klopt’ bij de ingevulde proefnaam. Het gefocuste invoerveld en de definitieve knop zijn op alle acht beelden volledig zichtbaar. De donkere weergave gebruikt een lichte gevaarknop en houdt het tekstlabel.
+
+| Breedte | Opnamen van de bevestigingsstap |
+|---|---|
+| 360 px | [Licht](../screenshots/p2/mobiel-360/goedkeuring-r3-licht.webp) · [Donker](../screenshots/p2/mobiel-360/goedkeuring-r3-donker.webp) |
+| 390 px | [Licht](../screenshots/p2/mobiel-390/goedkeuring-r3-licht.webp) · [Donker](../screenshots/p2/mobiel-390/goedkeuring-r3-donker.webp) |
+| 768 px | [Licht](../screenshots/p2/tablet-768/goedkeuring-r3-licht.webp) · [Donker](../screenshots/p2/tablet-768/goedkeuring-r3-donker.webp) |
+| 1440 px | [Licht](../screenshots/p2/desktop-1440/goedkeuring-r3-licht.webp) · [Donker](../screenshots/p2/desktop-1440/goedkeuring-r3-donker.webp) |
+
+De unitproeven in `goedkeuringen.test.tsx` toetsen apart dat de exacte naam overeenkomt en dat een lege naam, extra spatie en ander hoofdlettergebruik worden geweigerd. De beeldreview betreft de zichtbare tweede stap. De uitvoering van een destructieve actie viel buiten de proef.
