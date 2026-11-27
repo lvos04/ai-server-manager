@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from hub.ai import feedback
 from hub.config import Settings
 from hub.deps import Principal
 from hub.errors import HubError
@@ -63,6 +64,7 @@ class Kennis(BaseModel):
     logs_toegestaan: bool
     logs: list[LogBron] = Field(max_length=10)
     runbook: RunbookBron | None
+    ervaring: dict[str, int] | None = None
 
 
 def incident(db: Session, incident_id: uuid.UUID, principal: Principal, *, vergrendel: bool = False) -> Incident:
@@ -93,6 +95,7 @@ def lees(db: Session, settings: Settings, inc: Incident, principal: Principal) -
         ]
     h = inc.hypothese or {}
     return Kennis(
+        ervaring=feedback.ervaring(db, rb.id) if rb and principal.role == Role.admin else None,
         inventaris=InventarisBron(
             status=inv["status"],
             observed_at=inv["observed_at"],

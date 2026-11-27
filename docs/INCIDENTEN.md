@@ -107,3 +107,10 @@ herstart opnieuw. De Hub telt gestarte herstarts voor dezelfde app sinds het beg
 ook handmatige herstarts via de Hub. Een afwijzing of een herhaalde aanvraag met dezelfde sleutel kost
 geen poging. Een onzekere uitkomst wacht op het executorjournaal. Na twee mislukte pogingen krijgt de
 beheerder een afzonderlijk incident. Na onderzoek kan een operator de veilige modus met een reden opheffen.
+
+### Feedback op een hersteladvies
+
+Een beheerder kan vrijwillig een beoordeling en toelichting vastleggen, lezen en wissen via
+`PUT`, `GET` en `DELETE /api/v1/ai/feedback/{incident_id}`. De lokale telling groepeert beoordelingen
+per versie van het stappenplan. De terugkoppeling staat in een eigen tabel en vervalt ook bij de
+bestaande incidentretentie. Classificatie en goedkeuring blijven uitsluitend door het vaste beleid bepaald.

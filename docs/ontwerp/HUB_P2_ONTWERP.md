@@ -221,7 +221,7 @@ de Hub de oorspronkelijke vijf zinnen. Andere invoer krijgt de code `overig`. He
 
 ## S-071 · Aanbevelingen en feedback
 
-**Bediening en bron.** De Hub heeft geen gebruikersroute voor aanbevelingen, effectmetingen of het verwijderen van feedbackdata. C-12 toont ‘Aanbevelingen nog niet beschikbaar’. Na levering laat C-34 per aanbeveling het bronincident, gemeten effect met eenheid en meetperiode, en de bewijsdatum zien. C-28 opent alleen vrijgegeven feiten. ‘Verwijder feedbackdata’ krijgt daarna een afzonderlijke bevestiging met de precieze reikwijdte. Productielogs en beleid vallen daarbuiten.
+**Bediening en bron.** Een beheerder kan via `GET`, `PUT` en `DELETE /api/v1/ai/feedback/{incident_id}` de eigen beoordeling bij een incident beheren. De lokale telling per runbookversie is beschikbaar bij de incidentkennis. De bron voor aanbevelingen en gemeten effecten staat nog open. C-12 toont ‘Aanbevelingen nog niet beschikbaar’. Na levering laat C-34 per aanbeveling het bronincident, gemeten effect met eenheid en meetperiode, en de bewijsdatum zien. C-28 opent alleen vrijgegeven feiten. ‘Verwijder feedbackdata’ krijgt daarna een afzonderlijke bevestiging met de precieze reikwijdte. Productielogs en beleid vallen daarbuiten.
 
 **Toestanden en toets.** ‘Nog geen aanbevelingen’ vereist een vers, bevoegd leeg antwoord. Bij storing ‘Aanbevelingen onbekend’. Offline of verouderd geldt E15 ook voor het gemeten effect. Zonder verwijderroute, bevoegdheid of bij verlopen sessie kan niets worden gewist. Toets dat de Hub geen lokale succesmelding toont voor een ontbrekende verwijderhandeling en geen beleidsgrens uit feedback overneemt.
 

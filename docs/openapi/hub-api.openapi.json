@@ -501,6 +501,30 @@
         "title": "Belastingsreeksen",
         "type": "object"
       },
+      "Beoordeling": {
+        "additionalProperties": false,
+        "properties": {
+          "toelichting": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Toelichting",
+            "type": "string"
+          },
+          "waardering": {
+            "enum": [
+              "bruikbaar",
+              "onbruikbaar"
+            ],
+            "title": "Waardering",
+            "type": "string"
+          }
+        },
+        "required": [
+          "waardering"
+        ],
+        "title": "Beoordeling",
+        "type": "object"
+      },
       "CatalogPin": {
         "additionalProperties": false,
         "properties": {
@@ -7790,6 +7814,157 @@
           }
         },
         "summary": "Verklaar een incident met vaste regels en zo nodig een begrensde analyse",
+        "tags": [
+          "AI-diagnose"
+        ]
+      }
+    },
+    "/api/v1/ai/feedback/{incident_id}": {
+      "delete": {
+        "operationId": "verwijder_feedback_api_v1_ai_feedback__incident_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verwijder eigen feedback bij dit incident",
+        "tags": [
+          "AI-diagnose"
+        ]
+      },
+      "get": {
+        "operationId": "lees_feedback_api_v1_ai_feedback__incident_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Lees Feedback Api V1 Ai Feedback  Incident Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lees eigen feedback en de beoordeling van dit runbook",
+        "tags": [
+          "AI-diagnose"
+        ]
+      },
+      "put": {
+        "operationId": "schrijf_feedback_api_v1_ai_feedback__incident_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Beoordeling"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bewaar eigen feedback bij het lokale hersteladvies",
         "tags": [
           "AI-diagnose"
         ]

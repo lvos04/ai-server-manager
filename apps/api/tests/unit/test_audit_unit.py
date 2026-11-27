@@ -46,6 +46,7 @@ def test_canonieke_vorm_gelijk_aan_bevroren_kopie_in_migratie() -> None:
 # Muterende routes zonder eigen auditrecord, met reden. Helpers die zelf auditen tellen als audit. De sleutel is
 # ``bestand:functie``: een route met dezelfde functienaam in een ander bestand is daarmee niet vanzelf uitgezonderd.
 EXEMPT = {
+    "ai.py:verwijder_feedback": "B02-012: wissen van eigen feedback laat de audit intact (test_ai_feedback)",
     "auth.py:service_jwt": "geeft alleen een kortlevende JWT uit (exp ≤ 120 s), wijzigt niets",
     "breakglass.py:selftest": "zelftest zonder mutatie (contract 1.2 §4.1)",
     "events.py:inbox": "events van diensten; het event zelf is het spoor (dedupe op event_id)",

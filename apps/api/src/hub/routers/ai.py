@@ -12,11 +12,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 
 from hub import audit
-from hub.ai import flowconcept, kennis, plan, runner, tegoed, triage
+from hub.ai import feedback, flowconcept, kennis, plan, runner, tegoed, triage
 from hub.deps import DB, Admin, Cursor, Idem, Limit, Operator, SettingsDep, Viewer, decode_cursor, encode_cursor
 from hub.errors import HubError, trace_id_of
-from hub.models import AuditEvent, IdempotencyRecord
+from hub.models import AuditEvent, IdempotencyRecord, IncidentFeedback
+from hub.redact import redact_log_text
 from hub.routers.actions import VaultDep, _afhandelen
+from hub.runbooks.catalogus import runbook_hash
+from hub.runbooks.engine import runbook_for
 from hub.timeutil import UtcDateTime, utcnow
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI-diagnose"])
@@ -213,3 +216,56 @@ def ontwerp_flow(body: flowconcept.FlowConcept, db: DB, principal: Operator, ide
         details={"gebeurtenis": body.wanneer},
     )
     return idem.save(200, flowconcept.voorstel(body, idem.key))
+
+
+@router.get("/feedback/{incident_id}", summary="Lees eigen feedback en de beoordeling van dit runbook")
+def lees_feedback(incident_id: uuid.UUID, db: DB, principal: Admin) -> dict[str, Any]:
+    inc = kennis.incident(db, incident_id, principal)
+    rij = db.get(IncidentFeedback, (inc.id, uuid.UUID(principal.id)))
+    rb = runbook_for(inc)
+    return {
+        "eigen": {"waardering": rij.waardering, "toelichting": rij.toelichting} if rij else None,
+        "ervaring": feedback.ervaring(db, rb.id) if rb else None,
+    }
+
+
+@router.put("/feedback/{incident_id}", summary="Bewaar eigen feedback bij het lokale hersteladvies")
+def schrijf_feedback(
+    incident_id: uuid.UUID, body: feedback.Beoordeling, db: DB, principal: Admin, idem: Idem
+) -> JSONResponse:
+    if (replay := idem.replay()) is not None:
+        return replay
+    inc = kennis.incident(db, incident_id, principal, vergrendel=True)
+    rb = runbook_for(inc)
+    db.merge(
+        IncidentFeedback(
+            incident_id=inc.id,
+            beheerder_id=uuid.UUID(principal.id),
+            runbook_id=rb.id if rb else None,
+            runbook_hash=runbook_hash() if rb else None,
+            waardering=body.waardering,
+            toelichting=redact_log_text(body.toelichting, max_len=500),
+        )
+    )
+    audit.record(
+        db,
+        actor_type="user",
+        actor_id=principal.name,
+        action="ai.feedback.saved",
+        target_type="incident",
+        target_id=str(inc.id),
+        details={},
+    )
+    # De herhaalcache bevat geen beoordeling of tekst die na verwijderen terug zou kunnen komen.
+    return idem.save(200, {"incident_id": str(inc.id), "opgeslagen": True})
+
+
+@router.delete("/feedback/{incident_id}", summary="Verwijder eigen feedback bij dit incident")
+def verwijder_feedback(incident_id: uuid.UUID, db: DB, principal: Admin, idem: Idem) -> JSONResponse:
+    if (replay := idem.replay()) is not None:
+        return replay
+    inc = kennis.incident(db, incident_id, principal, vergrendel=True)
+    rij = db.get(IncidentFeedback, (inc.id, uuid.UUID(principal.id)))
+    if rij is not None:
+        db.delete(rij)
+    return idem.save(200, {"incident_id": str(inc.id), "verwijderd": True})
