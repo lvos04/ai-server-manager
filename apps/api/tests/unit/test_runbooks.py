@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 
-from hub.models import Incident
+import pytest
+from sqlalchemy.orm import Session
+
+from hub.errors import HubError
+from hub.models import CatalogApp, Incident
+from hub.runbooks import herstel
 from hub.runbooks.catalogus import (
     ALLOWLIST,
     ALLOWLIST_CUSTOM_APP,
@@ -181,3 +187,38 @@ def test_opschudding_buiten_de_app_geeft_geen_herstart() -> None:
         inc.hypothese = {"sleutel": oorzaak}
         rb = runbook_for(inc)
         assert rb is not None and rb.herstart_voorstel is None
+
+
+@pytest.mark.parametrize(
+    ("uitkomsten", "weigering"),
+    [
+        ([], None),
+        (["mislukt"], None),
+        (["bezig"], "herstel_in_behandeling"),
+        (["onbekend"], "herstel_in_behandeling"),
+        (["mislukt", "mislukt"], "herstelbudget_op"),
+    ],
+)
+def test_budget_weegt_de_gestarte_herstelpogingen(uitkomsten: list[str], weigering: str | None) -> None:
+    db = Mock(spec=Session)
+    db.scalar.return_value = None
+    db.scalars.return_value = uitkomsten
+    nu = datetime.now(UTC)
+    inc = Incident(eerste_op=nu - timedelta(hours=1), aangemaakt_op=nu)
+    app = CatalogApp(runtime_id="proefapp")
+    if weigering is None:
+        herstel.controleer_budget(db, inc, app)
+    else:
+        with pytest.raises(HubError) as fout:
+            herstel.controleer_budget(db, inc, app)
+        assert fout.value.code == weigering
+
+
+def test_vrijgave_maakt_een_ouder_voorstel_niet_opnieuw_bruikbaar() -> None:
+    vrijgave = datetime.now(UTC)
+    db = Mock(spec=Session)
+    db.scalar.return_value = vrijgave
+    with pytest.raises(HubError) as fout:
+        herstel.controleer_budget(db, Incident(), CatalogApp(runtime_id="proefapp"), voorgesteld_op=vrijgave)
+    assert fout.value.code == "herstel_gestopt"
+    db.scalars.assert_not_called()

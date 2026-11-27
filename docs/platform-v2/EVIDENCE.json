@@ -1015,7 +1015,7 @@
     "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
     "bewijs": "VOORTGANG.md, S-P2-120 ([2]). Commit 5916f82 en tests/e2e/test_incidenten.py::test_onderzoek_en_herstel_voorstellen_zonder_uitvoering dekken het bestaande runbookvoorstel en de veilige modus. S-P2-120 unitproef. apps/api/tests/unit/test_runbooks.py en apps/web/tests/unit/incident-herstel.test.tsx.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): D09 en een echte aanbieder staan open.",
-    "opmerking": "De unitproef controleert de runbookkeuze en de link naar de opgeslagen preview. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
+    "opmerking": "De unitproef controleert de runbookkeuze, onbekende en tweede uitkomsten, het blokkeren van een voorstel van vóór de vrijgave en de link naar de opgeslagen preview. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"
   },
@@ -1025,7 +1025,7 @@
     "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
     "bewijs": "VOORTGANG.md, S-P2-120 ([2]). De bestaande updatecontrole in f7111a4 is gedekt door apps/executor/tests/test_checkpoint.py. Deze proeven beginnen bij een updateverzoek. S-P2-120 unitproef. apps/api/tests/unit/test_ai_updateproef.py.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): D09 en een echte aanbieder staan open.",
-    "opmerking": "De unitproef controleert het parameterschema voor de opgegeven updatekandidaat. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
+    "opmerking": "De unitproef controleert het parameterschema, de vergrendelde test van de precieze kandidaat en het blokkeren van een oude of rode testrun. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"
   },
