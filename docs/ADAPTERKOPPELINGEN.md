@@ -362,7 +362,10 @@ P4-0 levert in deze afzonderlijke, voor de Hub alleen-lezen map ook `exportbewij
 het overnamecommando `export`, aangevuld met `leeslog_sha256` van het bijbehorende leeslog bij de bron.
 De velden `sha256`, `inhoud_sha256`, `gebruikers` en `items_met_kijkgegevens` binden de tellingen aan het
 exacte archief. De worker controleert in het log de geslaagde bronlezingen voor de inventaris, kijkgegevens,
-benoemde favorieten en de vereiste spoorkeuzes per gebruiker en item. Een expliciet leeg standaardspoor in
+benoemde favorieten en de vereiste spoorkeuzes per gebruiker en item. Elke lezing moet binnen de 24 uur vóór
+de exporttijd vallen. Per gebruiker moeten er voldoende itempagina's zijn voor het aantal zichtbare items,
+bij de paginagrootte van 500. Het bronlog bevat alleen queryveldnamen. Voor controle van de afzonderlijke
+startposities is aanvullend bewijs van het exportcommando nodig. Een expliciet leeg standaardspoor in
 een uitgelezen afspeelantwoord is geldig. Ontbrekend leesbewijs geeft **Onbekend**. Beide archiefmappen
 kunnen worden vervangen zonder de afzonderlijk bevestigde inventaris of dit leesbewijs te wijzigen.
 

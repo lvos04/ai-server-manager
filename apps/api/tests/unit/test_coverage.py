@@ -604,3 +604,31 @@ def test_onvolledige_appinventaris_bewijst_geen_afwezigheid(rauw):
 
     with pytest.raises(ValueError, match="onvolledig"):
         normalize.apps(rauw)
+
+
+@pytest.mark.parametrize(
+    ("leeftijd", "aantal", "paginas", "verwacht"),
+    [(86400, 1, 1, "gedekt"), (86401, 1, 1, "unknown"), (0, 501, 1, "unknown"), (0, 501, 2, "gedekt")],
+)
+def test_exportarchief_toetst_leesperiode_en_itempaginas(tmp_path, leeftijd, aantal, paginas, verwacht):
+    from backupfixtures import archiefopname, exportbewijs, inventaris_referentie, schrijf_archiefpaar
+
+    from hub.backup.emby_archief import lees_archief
+
+    pin = inventaris_referentie(tmp_path)
+    opname = archiefopname(NOW)
+    for i in range(1, aantal):
+        item = f"proef-{i}"
+        opname["items"][item] = {**opname["items"]["film"], "id": item}
+        opname["gebruikers"][0]["zichtbaar"].append(item)
+    digest = schrijf_archiefpaar(tmp_path, opname)
+    exportbewijs(
+        tmp_path,
+        opname,
+        digest,
+        gelezen_sporen={"proef": ["film"]},
+        paginas={"proef": paginas},
+        leestijd=iso(NOW - timedelta(seconds=leeftijd)),
+    )
+    meting = lees_archief(tmp_path / "overname", tmp_path / "backups", NOW, pin, digest)
+    assert meting.status == verwacht

@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import stat
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import cache
 from importlib import resources
 from io import BytesIO
@@ -21,6 +21,7 @@ from hub.backup.appdekking import Meting, tijd
 BESTAND = "emby-export.json"
 SCHEMA = "jelly-leon/emby-kijkgegevens-export/1"
 MAX_BYTES = 32 * 1024 * 1024
+ITEMS_PER_PAGINA = 500  # BLADGROOTTE van het Emby-overnamecommando.
 
 
 @cache
@@ -153,7 +154,6 @@ def _gelezen(data: bytes, archief: _Inhoud, gemaakt: datetime) -> bool:
     vereist: set[tuple[str | None, str]] = {(None, route) for route in _GLOBAL_GET}
     for g in archief.gebruikers:
         vereist.add((None, f"/Users/{g.id}"))
-        vereist.add((g.id, f"/Users/{g.id}/Items"))
         vereist.update((g.id, route) for route in _FAVORIET_GET)
         opties = [g.configuratie.get(k) for k in ("RememberAudioSelections", "RememberSubtitleSelections")]
         if any(optie is not None and type(optie) is not bool for optie in opties):
@@ -170,12 +170,13 @@ def _gelezen(data: bytes, archief: _Inhoud, gemaakt: datetime) -> bool:
         vereist.update((g.id, f"/Items/{i}/PlaybackInfo") for i in sporen)
 
     paginas = {f"/Users/{g.id}/Items": g.id for g in archief.gebruikers}
+    gelezen_paginas = dict.fromkeys(paginas.values(), 0)
     gebruiker = None
     for regel in BytesIO(data):
         melding = json.loads(regel)
         if not isinstance(melding, dict) or melding.get("doel") != "Emby" or melding.get("methode") != "GET":
             return False
-        if tijd(melding.get("tijd")) > gemaakt:
+        if not timedelta(0) <= gemaakt - tijd(melding.get("tijd")) <= timedelta(days=1):
             return False
         status, pad, query = melding.get("status"), melding.get("pad"), melding.get("query_sleutels")
         if (
@@ -185,14 +186,16 @@ def _gelezen(data: bytes, archief: _Inhoud, gemaakt: datetime) -> bool:
             or not isinstance(query, list)
         ):
             return False
-        if pad in paginas and {"StartIndex", "EnableUserData"}.issubset(query):
+        if pad in paginas and {"StartIndex", "EnableUserData", "Limit"}.issubset(query):
             gebruiker = paginas[pad]
-            vereist.discard((gebruiker, pad))
+            gelezen_paginas[gebruiker] += 1
         elif "UserId" in query and (pad in _FAVORIET_GET or pad.endswith("/PlaybackInfo")):
             vereist.discard((gebruiker, pad))
         elif not query:
             vereist.discard((None, pad))
-    return not vereist
+    return not vereist and all(
+        gelezen_paginas[g.id] * ITEMS_PER_PAGINA >= max(1, len(g.zichtbaar)) for g in archief.gebruikers
+    )
 
 
 def _bevestigd(mapje: Path, pin: str | None, archief: _Inhoud, digest: str, inhoud: str, gemaakt: datetime) -> bool:
