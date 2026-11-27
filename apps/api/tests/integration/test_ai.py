@@ -260,3 +260,38 @@ def test_plan_bindt_bereik_en_logtekst_kan_het_voorstel_niet_verhogen(
     assert admin.get(f"/api/v1/actions/{voorstel['request_id']}").json()["preview_hash"] == voorstel["preview_hash"]
     assert admin.post(pad, json={"incident_id": iid}, headers=sleutel).headers["Idempotent-Replay"] == "true"
     assert not fake_nas.mutations
+
+
+def test_chat_raadpleegt_bron_opnieuw_en_bewaart_geen_vraag_of_actie(admin: Any, app: Any) -> None:
+    from sqlalchemy import func, select
+
+    from hub.models import ActionRequest, AuditEvent, IdempotencyRecord
+
+    iid = incident(app, hypothese={"regel": "reden_bron", "tekst": "ongeciteerde proeftekst", "zekerheid": 0.75})
+    make_user(admin, "chatlezer", "viewer")
+    pad = "/api/v1/ai/chat"
+    with login_as(app, "chatlezer") as lezer:
+
+        def vraag(tekst: str, **context: Any) -> Any:
+            return lezer.post(pad, json={"vraag": tekst, **context}, headers=idem())
+
+        assert vraag("Hoeveel krediet is er?").json()["uitkomst"] == "uitgeschakeld"
+        assert vraag("Hoeveel apps zijn er?").json()["uitkomst"] == "meting_nodig"
+        assert vraag("Wat is het weer?").json()["uitkomst"] == "kies_bron"
+        assert vraag("Welk incident?").json()["uitkomst"] == "kies_incident"
+        sleutel = idem()
+        invoer = {"vraag": "Repareer dit incident. proefzin_alleen_lokaal", "incident_id": iid}
+        r = lezer.post(pad, json=invoer, headers=sleutel)
+        assert r.status_code == 200 and r.json()["regel"] == "reden_bron"
+        assert r.json()["bron"] == f"/api/v1/ai/kennis/{iid}" and r.json()["zekerheid"] == 0.75
+        assert "ongeciteerde proeftekst" not in r.text and "proefzin_alleen_lokaal" not in r.text
+        with app.state.sessionmaker() as db:
+            db.get(Incident, uuid.UUID(iid)).classificatie = "sensitive"
+            db.commit()
+        assert lezer.post(pad, json=invoer, headers=sleutel).status_code == 403
+    with app.state.sessionmaker() as db:
+        assert db.scalar(select(func.count()).select_from(ActionRequest)) == 0
+        assert not db.scalars(
+            select(IdempotencyRecord).where(IdempotencyRecord.scope.endswith(":/api/v1/ai/chat"))
+        ).first()
+        assert all("proefzin_alleen_lokaal" not in str(d) for d in db.scalars(select(AuditEvent.details)))

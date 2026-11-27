@@ -789,6 +789,149 @@
         "title": "ChannelPatch",
         "type": "object"
       },
+      "ChatAntwoord": {
+        "properties": {
+          "bron": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bron"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "onderwerp": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tegoed",
+                  "inventaris",
+                  "incident"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onderwerp"
+          },
+          "regel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regel"
+          },
+          "uitkomst": {
+            "enum": [
+              "kies_bron",
+              "kies_incident",
+              "meting_nodig",
+              "app_aantal",
+              "incidentregel",
+              "uitgeschakeld",
+              "d09_open",
+              "tegoed_onbekend",
+              "tegoed_op",
+              "beschikbaar"
+            ],
+            "title": "Uitkomst",
+            "type": "string"
+          },
+          "waarde": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waarde"
+          },
+          "zekerheid": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zekerheid"
+          }
+        },
+        "required": [
+          "uitkomst"
+        ],
+        "title": "ChatAntwoord",
+        "type": "object"
+      },
+      "ChatVraag": {
+        "additionalProperties": false,
+        "properties": {
+          "incident_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "vorig_onderwerp": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tegoed",
+                  "inventaris",
+                  "incident"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vorig Onderwerp"
+          },
+          "vraag": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Vraag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vraag"
+        ],
+        "title": "ChatVraag",
+        "type": "object"
+      },
       "Check-Input": {
         "additionalProperties": false,
         "properties": {
@@ -7903,6 +8046,58 @@
           }
         },
         "summary": "Kredietreserveringen, diagnose-uitkomsten en AI-voorstellen",
+        "tags": [
+          "AI-diagnose"
+        ]
+      }
+    },
+    "/api/v1/ai/chat": {
+      "post": {
+        "operationId": "lees_chat_api_v1_ai_chat_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatVraag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAntwoord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Beantwoord een vrije vraag uit lokale leesbronnen",
         "tags": [
           "AI-diagnose"
         ]

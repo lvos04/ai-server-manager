@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select
 
 from hub import audit
 from hub.actions import service, updateproef
-from hub.ai import feedback, flowconcept, kennis, plan, runner, tegoed, triage
+from hub.ai import chat, feedback, flowconcept, kennis, plan, runner, tegoed, triage
 from hub.deps import DB, Admin, Cursor, Idem, Limit, Operator, SettingsDep, Viewer, decode_cursor, encode_cursor
 from hub.errors import HubError, trace_id_of
 from hub.models import AuditEvent, IdempotencyRecord, IncidentFeedback
@@ -55,6 +55,12 @@ def ai_audit(db: DB, _: Admin, limit: Limit = 50, cursor: Cursor = None) -> dict
 )
 def ai_kennis(incident_id: uuid.UUID, db: DB, settings: SettingsDep, principal: Viewer) -> kennis.Kennis:
     return kennis.lees(db, settings, kennis.incident(db, incident_id, principal), principal)
+
+
+@router.post("/chat", summary="Beantwoord een vrije vraag uit lokale leesbronnen")
+def lees_chat(body: chat.ChatVraag, db: DB, settings: SettingsDep, principal: Viewer, _: Idem) -> chat.ChatAntwoord:
+    # POST houdt de vrije tekst uit URL en toegangslog. Iedere lezing toetst opnieuw de actuele rol en bron.
+    return chat.antwoord(db, settings, principal, body)
 
 
 class DiagnoseIn(BaseModel):
