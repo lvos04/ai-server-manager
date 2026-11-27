@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { ready } from "./helpers";
+import { appMetProefeigenaar } from "./afdruk-apps";
+import { p2Afdrukken, ready } from "./helpers";
 
-test("Apps toont de beheerbeslissing en het monitorplan verliest een verouderde bevestiging", async ({ page }) => {
+test("Apps toont de beheerbeslissing en het monitorplan verliest een verouderde bevestiging", async ({ page }, info) => {
   const nu = new Date(), oud = new Date(nu.getTime() - 60 * 60_000);
   await page.route("**/api/v1/apps?limit=200", async route => {
     const antwoord = await route.fetch();
@@ -11,11 +12,12 @@ test("Apps toont de beheerbeslissing en het monitorplan verliest een verouderde 
     expect(app).toBeDefined();
     return route.fulfill({ response: antwoord, json: { ...lijst, observed_at: nu.toISOString(),
       inventaris: { ...lijst.inventaris, status: "ok", verouderd: false, observed_at: nu.toISOString() },
-      items: [{ ...app, beheer: { status: "adopted", observed_at: nu.toISOString() } }] } });
+      items: [{ ...appMetProefeigenaar(app), beheer: { status: "adopted", observed_at: nu.toISOString() } }] } });
   });
   await page.goto("/apps");
   await ready(page);
   await expect(page.getByTestId("app-lijst").getByText("Geïmporteerd", { exact: true })).toBeVisible();
+  await p2Afdrukken(page, info, "app-geimporteerd");
   const hash = "sha256:" + "b".repeat(64);
   await page.route("**/api/v1/monitoring/monitorplan", r => r.fulfill({ json: { observed_at: nu.toISOString(), items: [{
     app: { id: randomUUID(), naam: "proef-app" }, observed_at: oud.toISOString(), bron_verouderd: false, stand: "handmatig bevestigd", bewaakt: true, bevestiging_verouderd: false,

@@ -87,13 +87,14 @@ test("een oud incident houdt de herstelknop dicht bij een verse inventaris", asy
   expect(mutaties).toEqual([]);
 });
 
-test("zonder veiligheidsrapport of gekozen incident is er geen vrijgave of wisactie", async ({ page }) => {
+test("zonder veiligheidsrapport of gekozen incident is er geen vrijgave of wisactie", async ({ page }, info) => {
   for (const pad of ["veiligheid", "aanbevelingen"]) {
     await page.goto(`/ai/${pad}`);
     await ready(page);
     await expect(page.getByText("Nog niet beschikbaar", { exact: true })).toBeVisible();
     await expect(page.locator("main button")).toHaveCount(0);
     await expect(page.locator('main [data-status="healthy"]')).toHaveCount(0);
+    await p2Afdrukken(page, info, `ai-${pad}`);
   }
 });
 
@@ -140,7 +141,7 @@ test("een beheerder beoordeelt een incident en wist uitsluitend de eigen feedbac
   expect((await page.request.get(pad)).status()).toBe(200);
 });
 
-test("een flowconcept blijft uitgeschakeld en heeft geen gemeten zandbakresultaat", async ({ page }) => {
+test("een flowconcept blijft uitgeschakeld en heeft geen gemeten zandbakresultaat", async ({ page }, info) => {
   await page.goto("/ai/automatiseringsvoorstellen");
   await ready(page);
   await page.getByLabel("Wanneer", { exact: true }).selectOption("backup.run.failed");
@@ -148,6 +149,7 @@ test("een flowconcept blijft uitgeschakeld en heeft geen gemeten zandbakresultaa
   await expect(page.getByText("Uitgeschakeld", { exact: true })).toBeVisible();
   await expect(page.getByText("Zandbakresultaat nog niet beschikbaar")).toBeVisible();
   await expect(page.getByRole("button", { name: /uitvoeren|publiceren/i })).toHaveCount(0);
+  await p2Afdrukken(page, info, "ai-automatiseringsvoorstel");
   await page.getByLabel("Wanneer", { exact: true }).selectOption("app.health.changed");
   await expect(page.getByText("Uitgeschakeld", { exact: true })).toHaveCount(0);
 });
