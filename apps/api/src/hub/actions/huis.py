@@ -313,6 +313,10 @@ def voorstel(
             huidig = {"tijdsblokken": len(before["schedule"])}
         else:
             huidig = _toestand(before)
+            waargenomen = _tijd(data.get("observed_at"))
+            if waargenomen > utcnow():
+                raise ongeldig()
+            meta["before_observed_at"] = waargenomen.isoformat()
             # De huidige eigenaar kan uitsluitend een losse wijziging van de insteltemperatuur herstellen.
             if (
                 aid != "zone.command"
@@ -333,6 +337,10 @@ def voorstel(
             bewijs.get("before_hash"),
         ) != (meta["proposal_id"], aid, "proposed", meta["preview_hash"], etag, meta["before_hash"]):
             raise ongeldig()
+        if aid == "zone.command":
+            eerst = _tijd(bewijs.get("before_observed_at"))
+            if eerst != _tijd(meta.get("before_observed_at")) or eerst > utcnow():
+                raise ongeldig()
         huidig = bestaand.preview["huidig"]
     return Doel(
         "eigenaar",
@@ -390,7 +398,9 @@ def lees_bewijs(conn: Verbinding, req: ActionRequest, command_id: str | None) ->
     ):
         raise ongeldig()
     eerst, laatst = _tijd(data.get("before_observed_at")), _tijd(data.get("after_observed_at"))
-    if not eerst <= laatst <= utcnow() or req.gestart_op is None or laatst < req.gestart_op:
+    if req.gestart_op is None or not eerst <= req.gestart_op <= laatst <= utcnow():
+        raise ongeldig()
+    if "before_observed_at" in meta and eerst != _tijd(meta["before_observed_at"]):
         raise ongeldig()
     voor, na = _toestand(before), _toestand(after)
     if req.action_id != "zone.command" or _hash(after) != _hash({**before, "target_c": req.parameters.get("target_c")}):

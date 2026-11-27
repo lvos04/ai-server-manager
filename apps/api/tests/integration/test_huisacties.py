@@ -130,6 +130,7 @@ class Eigenaar:
                     "proposal_id": self.bewijs["id"],
                     "preview_hash": phash,
                     "before": before,
+                    "observed_at": self.bewijs["before_observed_at"],
                     "concept_only": concept,
                     "status": "proposed",
                     "requires_backup": False,
@@ -240,6 +241,29 @@ def test_concept_heeft_geen_uitvoering(admin, gekoppeld):
     assert plan.status_code == 201 and plan.json()["status"] == "concept"
     assert voer_uit(admin, plan.json()).status_code == 409
     assert not any(path == "apply" for _, path in eigenaar.paden)
+
+
+@pytest.mark.parametrize("geval", ["ontbreekt", "toekomst", "gewijzigd"])
+def test_temperatuurvoorstel_weigert_onbewezen_voormeting(admin, gekoppeld, monkeypatch, geval):
+    eigenaar, target, _, _ = gekoppeld
+    vraag = huis.Verbinding.vraag
+
+    def meet(conn, path, **opties):
+        data = vraag(conn, path, **opties)
+        if path == "propose" and geval == "ontbreekt":
+            data.pop("observed_at", None)
+        if path == "propose" and geval == "toekomst":
+            data["observed_at"] = (utcnow() + timedelta(days=1)).isoformat()
+        return data
+
+    monkeypatch.setattr(huis.Verbinding, "vraag", meet)
+    reactie = voorstel(admin, target)
+    if geval == "gewijzigd":
+        assert reactie.status_code == 201
+        eigenaar.bewijs["before_observed_at"] = (utcnow() - timedelta(minutes=1)).isoformat()
+        reactie = keur_goed(admin, reactie.json())
+    assert reactie.status_code == 502 and reactie.json()["code"] == "bewijs_ongeldig"
+    assert eigenaar.aantal == 0
 
 
 @pytest.mark.parametrize(

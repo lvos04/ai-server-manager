@@ -1787,10 +1787,12 @@ def voer_uit(
         if gebruikt.rowcount != 1:  # type: ignore[attr-defined]
             db.rollback()
             raise HubError(409, "goedkeuring_al_gebruikt", "Deze goedkeuring is al eens gebruikt; keur opnieuw goed.")
+    # De woning vergelijkt de tijd van de voormeting met de uitvoerstart op de precisie van de bron.
+    starttijd = utcnow() if actie.eigenaar == "my_house" else now
     gestart = db.execute(
         update(ActionRequest)
         .where(ActionRequest.id == req.id, ActionRequest.status.in_(("klaar", "goedgekeurd")))
-        .values(status="bezig", gestart_op=now, bijgewerkt_op=now, execution_nonce=nonce)
+        .values(status="bezig", gestart_op=starttijd, bijgewerkt_op=starttijd, execution_nonce=nonce)
     )
     if gestart.rowcount != 1:  # type: ignore[attr-defined]
         db.rollback()

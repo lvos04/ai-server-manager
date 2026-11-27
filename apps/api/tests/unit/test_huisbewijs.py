@@ -53,6 +53,20 @@ def test_journaal_bewaart_halve_graden_en_alle_bedienstanden(proef):
     conn.vraag.assert_called_once_with("evidence/" + data["id"])
 
 
+@pytest.mark.parametrize("geval", ["andere_voormeting", "na_de_start"])
+def test_voormeting_hoort_bij_de_goedgekeurde_stand_en_ligt_voor_de_start(proef, geval):
+    req, data, conn = proef
+    req.preview["my_house"]["before_observed_at"] = data["before_observed_at"]
+    if geval == "andere_voormeting":
+        data["before_observed_at"] = (req.gestart_op - timedelta(minutes=1)).isoformat()
+    else:
+        data["before_observed_at"] = data["after_observed_at"]
+        req.preview["my_house"]["before_observed_at"] = data["before_observed_at"]
+    with pytest.raises(HubError) as fout:
+        huis.lees_bewijs(conn, req, data["command_id"])
+    assert fout.value.code == "bewijs_ongeldig"
+
+
 @pytest.mark.parametrize("veld", ["controls", "target_c", "command_id", "rollback_command_id", "after_observed_at"])
 def test_bewijs_met_een_andere_uitkomst_of_bon_geeft_geen_bevestiging(proef, veld):
     req, data, conn = proef
