@@ -119,7 +119,7 @@ const SCHERMEN: Scherm[] = [
       await page.getByLabel("Datum", { exact: true }).fill("2026-10-25");
       await page.getByLabel("Meter", { exact: true }).selectOption("airco_outdoor");
       if (toestand === "bezig") await expect(page.getByText("Kosten ophalen…", { exact: true })).toBeAttached();
-      else if (toestand === "fout") await expect(page.getByRole("alert")).toBeVisible();
+      else if (toestand === "fout") await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
       else {
         await expect(page.getByRole("heading", { name: "Buitenunit (gedeeld)" })).toBeVisible();
         await page.getByText("Toon als tabel", { exact: true }).click();

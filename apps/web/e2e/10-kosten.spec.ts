@@ -31,7 +31,9 @@ test("Kosten zonder afzonderlijke meter en een budget instellen via de Hub", asy
     await expect(main).toContainText("Ingestelde grens: 15,75 EUR per week");
     await tweede.getByLabel("Waarschuwingsgrens").fill("30");
     await tweede.getByRole("button", { name: "Budget opslaan" }).click();
-    await expect(tweede.getByRole("alert")).toContainText("intussen gewijzigd");
+    const melding = tweede.getByRole("main").getByRole("alert");
+    await expect(melding).toHaveAttribute("data-code", "precondition_failed");
+    await expect(melding).toContainText("intussen gewijzigd");
     await expect(tweede.getByLabel("Waarschuwingsgrens")).toHaveValue("15.75");
   } finally {
     await tweede.close();
