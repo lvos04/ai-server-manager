@@ -8,6 +8,7 @@ import { Subnav } from "@/components/Subnav";
 import { hasRole, useRole } from "@/lib/session";
 import { useMeting } from "@/lib/use-meting";
 import { isUuid } from "@/lib/uuid";
+import { Flowconcept } from "./Flowconcept";
 import { IncidentAntwoord } from "./IncidentAntwoord";
 import { Tegoed, useTegoed } from "./Tegoed";
 
@@ -29,7 +30,6 @@ function VasteRegels() {
 const ontbreekt = {
   veiligheid: "De Hub heeft geen testrapport voor deze versie. De vrijgavestatus is onbekend.",
   aanbevelingen: "De Hub levert nog geen aanbevelingen met effectmeting of afzonderlijk wisbare feedbackdata.",
-  automatiseringsvoorstellen: "De Hub levert nog geen automatiseringsvoorstellen met een bijbehorend zandbakresultaat.",
 };
 
 function Chat({ incident }: { incident?: string }) {
@@ -51,13 +51,14 @@ function Overzicht() {
   return <><Tegoed bron={bron} /><VasteRegels /></>;
 }
 
-export function AiSchermen({ onderdeel, incident }: { onderdeel: "overzicht" | "chat" | keyof typeof ontbreekt; incident?: string }) {
+export function AiSchermen({ onderdeel, incident }: { onderdeel: "overzicht" | "chat" | "automatiseringsvoorstellen" | keyof typeof ontbreekt; incident?: string }) {
   const titel = schermen.find(s => s.href === `/ai/${onderdeel}`)?.label ?? "AI";
   return <><PageHeader title={titel} /><Subnav items={schermen} label="AI-onderdelen" />
     <div className="stack">
       {onderdeel === "overzicht" && <Overzicht />}
       {onderdeel === "chat" && <Chat incident={incident} />}
-      {onderdeel !== "chat" && onderdeel !== "overzicht" && <Melding soort="nogniet" titel="Nog niet beschikbaar"><p>{ontbreekt[onderdeel]}</p></Melding>}
+      {onderdeel === "automatiseringsvoorstellen" && <Flowconcept />}
+      {(onderdeel === "veiligheid" || onderdeel === "aanbevelingen") && <Melding soort="nogniet" titel="Nog niet beschikbaar"><p>{ontbreekt[onderdeel]}</p></Melding>}
     </div>
   </>;
 }

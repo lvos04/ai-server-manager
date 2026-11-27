@@ -59,12 +59,24 @@ test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ 
   expect(mutaties).toEqual(["/api/v1/ai/diagnose", "/api/v1/ai/plan"]);
 });
 
-test("ontbrekende bewijs- en feedbackbronnen bieden geen vrijgave of wisactie", async ({ page }) => {
-  for (const pad of ["veiligheid", "aanbevelingen", "automatiseringsvoorstellen"]) {
+test("ontbrekende rapport- en feedbackbronnen bieden geen vrijgave of wisactie", async ({ page }) => {
+  for (const pad of ["veiligheid", "aanbevelingen"]) {
     await page.goto(`/ai/${pad}`);
     await ready(page);
     await expect(page.getByText("Nog niet beschikbaar", { exact: true })).toBeVisible();
     await expect(page.locator("main button")).toHaveCount(0);
     await expect(page.locator('main [data-status="healthy"]')).toHaveCount(0);
   }
+});
+
+test("een flowconcept blijft uitgeschakeld en heeft geen gemeten zandbakresultaat", async ({ page }) => {
+  await page.goto("/ai/automatiseringsvoorstellen");
+  await ready(page);
+  await page.getByLabel("Wanneer", { exact: true }).selectOption("backup.run.failed");
+  await page.getByRole("button", { name: "Maak een concept" }).click();
+  await expect(page.getByText("Uitgeschakeld", { exact: true })).toBeVisible();
+  await expect(page.getByText("Zandbakresultaat nog niet beschikbaar")).toBeVisible();
+  await expect(page.getByRole("button", { name: /uitvoeren|publiceren/i })).toHaveCount(0);
+  await page.getByLabel("Wanneer", { exact: true }).selectOption("app.health.changed");
+  await expect(page.getByText("Uitgeschakeld", { exact: true })).toHaveCount(0);
 });
