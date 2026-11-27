@@ -1027,3 +1027,25 @@ class KluisAfgifte(Base):
     expires_at: Mapped[datetime] = mapped_column(TS)
     claimed_at: Mapped[datetime | None] = mapped_column(TS, nullable=True)
     created_at: Mapped[datetime] = mapped_column(TS, default=utcnow)
+
+
+class IncidentFeedback(Base):
+    """Vrijwillige terugkoppeling per beheerder en incident. Volgt de bewaartermijn van het incident."""
+
+    __tablename__ = "incident_feedback"
+    incident_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("incident.id", ondelete="CASCADE"), primary_key=True)
+    beheerder_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True)
+    runbook_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    runbook_id: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    waardering: Mapped[str] = mapped_column(String(16))
+    toelichting: Mapped[str] = mapped_column(String(500))
+
+
+class Updateproef(Base):
+    """Beheerdersbewijs van de laatste test van precies deze kandidaat op deze app."""
+
+    __tablename__ = "updateproef"
+    app_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("catalog_app.id", ondelete="CASCADE"), primary_key=True)
+    parameters_hash: Mapped[str] = mapped_column(String(71), primary_key=True)
+    testrun: Mapped[int] = mapped_column(BigInteger)
+    resultaat: Mapped[str] = mapped_column(String(16))

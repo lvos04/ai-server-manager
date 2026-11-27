@@ -710,3 +710,35 @@ def test_oude_open_herstart_komt_in_de_wachtlijst(lege_db: str) -> None:
             ]
     finally:
         engine.dispose()
+
+
+def test_feedback_en_testbewijs_blijven_bij_een_terugstap_beschikbaar(lege_db: str) -> None:
+    engine = sa.create_engine(lege_db)
+    try:
+        migrations.upgrade(lege_db, "0031")
+        _vul(engine)
+        migrations.upgrade(lege_db, "0032")
+        with engine.begin() as c:
+            c.execute(
+                sa.text("""
+                INSERT INTO incident_feedback (incident_id, beheerder_id, waardering, toelichting)
+                SELECT i.id, u.id, 'bruikbaar', 'De proef hielp' FROM incident i CROSS JOIN app_user u LIMIT 1
+            """)
+            )
+            c.execute(
+                sa.text("""
+                INSERT INTO updateproef (app_id, parameters_hash, testrun, resultaat)
+                SELECT id, 'testhash', 7, 'rood' FROM catalog_app LIMIT 1
+            """)
+            )
+        kolommen = {
+            "incident_feedback": ["incident_id", "beheerder_id", "waardering", "toelichting"],
+            "updateproef": ["app_id", "parameters_hash", "testrun", "resultaat"],
+        }
+        voor = _meet(engine, kolommen)
+        assert all(aantal == 1 for aantal, _ in voor.values())
+        migrations.downgrade(lege_db, "0031")
+        migrations.upgrade(lege_db, "0032")
+        assert _meet(engine, kolommen) == voor
+    finally:
+        engine.dispose()
