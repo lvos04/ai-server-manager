@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 
 from hub import audit, servicecalls
 from hub.actions import blokkades as blok_mod
-from hub.actions import huis
+from hub.actions import huis, mso
 from hub.actions.beleid import get_policy
 from hub.actions.doel import Doel, DoelOnbekend, lees_doel
 from hub.actions.preview import SCHEMA, bouw, eigen_opdracht, toon_bewaarde_preview
@@ -429,6 +429,7 @@ def _lees(
     bestaand: ActionRequest | None = None,
     keyring: KeyRing | None = None,
     reden: str = "",
+    adapter_link_id: uuid.UUID | None = None,
 ) -> Doel:
     if actie.eigenaar == "my_house":
         if keyring is None:
@@ -436,6 +437,9 @@ def _lees(
         return huis.voorstel(
             db, settings, vault, keyring, policy, cls, target, parameters, actor, request_id, bestaand=bestaand
         )
+    if actie.eigenaar == mso.APP_ID:
+        client = mso.Client(db, settings, vault, adapter_link_id)
+        return client.voorstel(actie.action_id, target["change_id"], parameters["expected_preview_hash"])
     if actie.eigenaar is not None:
         return _eigenaar_voorstel(db, settings, keyring, actie, target, parameters, reden)
     try:
@@ -505,6 +509,7 @@ def stel_voor(
     trace_id: str,
     keyring: KeyRing | None = None,
     actor: tuple[str, str] | None = None,
+    adapter_link_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     """Zonder ``actor`` is de aangemelde gebruiker de actor; een flow (B01-008) geeft ``("flow", <id>)`` en krijgt
     precies dezelfde classificatie, gates en goedkeuring, met de regels voor een niet-menselijke actor."""
@@ -586,6 +591,8 @@ def stel_voor(
             501, "capability_unavailable", EIGEN_OPDRACHT_NL, {"reden": "eigen_opdracht", "velden": opdracht}
         )
     # Stap 2: het doel zelf uitlezen en opnieuw classificeren met wat er werkelijk staat (kritiek, beschermd).
+    if adapter_link_id is not None and actie.eigenaar != mso.APP_ID:
+        raise HubError(422, "parameters_ongeldig", "Deze actie gebruikt geen MSO-koppeling.")
     doel = _lees(
         db,
         vault,
@@ -599,6 +606,7 @@ def stel_voor(
         actor=actor,
         keyring=keyring,
         reden=reason,
+        adapter_link_id=adapter_link_id,
     )
     cls = _met_eigenaar(
         classify(
@@ -709,7 +717,8 @@ def _herbereken(
         code: str = "actie_geweigerd",
     ) -> NoReturn:
         req.status, req.bijgewerkt_op = "geweigerd", now
-        req.resultaat = {"code": code, "message": message}
+        bron = {"mso_correlation_ids": details["mso_correlation_ids"]} if "mso_correlation_ids" in details else {}
+        req.resultaat = {"code": code, "message": message, **bron}
         _wis_waarden(req)
         if cls is not None:
             req.blokkades = [b.as_dict() for b in cls.blokkades]
@@ -718,7 +727,18 @@ def _herbereken(
                 Approval.request_id == req.id, Approval.used_at.is_(None), Approval.vervallen_op.is_(None)
             )
         ).all():
-            ap.vervallen_op, ap.vervallen_reden = now, "geweigerd"
+            ap.vervallen_op, ap.vervallen_reden = now, code if code == "preview_changed" else "geweigerd"
+            if code == "preview_changed":
+                audit.record(
+                    db,
+                    actor_type="system",
+                    actor_id="hub",
+                    action="action.approval.lapsed",
+                    target_type="action_request",
+                    target_id=str(req.id),
+                    details={"approval_id": str(ap.id), "reden": code, **bron},
+                    trace_id=req.trace_id,
+                )
         audit.record(
             db,
             actor_type="system",
@@ -726,7 +746,7 @@ def _herbereken(
             action="action.proposal.refused",
             target_type="action_request",
             target_id=str(req.id),
-            details={"action_id": req.action_id, "code": code, "bij": "herberekening"},
+            details={"action_id": req.action_id, "code": code, "bij": "herberekening", **bron},
         )
         raise Bewaard(status, code, message, {"request_id": str(req.id), **details})
 
@@ -752,21 +772,28 @@ def _herbereken(
         # Een open voorstel van vóór S-P2-040: de preview toonde die opdracht niet (R-VEILIG-1, optie C).
         details = {"reden": "eigen_opdracht", "velden": opdracht}
         stop(EIGEN_OPDRACHT_NL, None, details, status=501, code="capability_unavailable")
-    doel = _lees(
-        db,
-        vault,
-        settings,
-        policy,
-        actie,
-        req.target,
-        req.parameters,
-        cls=kaal,
-        request_id=req.id,
-        actor=(req.actor_type, req.actor_id),
-        bestaand=req,
-        keyring=keyring,
-        reden=req.reden,
-    )
+    link_id = uuid.UUID(req.preview["huidig"]["mso_binding"]["koppeling"]) if actie.eigenaar == mso.APP_ID else None
+    try:
+        doel = _lees(
+            db,
+            vault,
+            settings,
+            policy,
+            actie,
+            req.target,
+            req.parameters,
+            cls=kaal,
+            request_id=req.id,
+            actor=(req.actor_type, req.actor_id),
+            bestaand=req,
+            keyring=keyring,
+            reden=req.reden,
+            adapter_link_id=link_id,
+        )
+    except HubError as exc:
+        if actie.eigenaar != mso.APP_ID or exc.code != "preview_changed":
+            raise
+        stop(exc.message, None, exc.details, status=409, code=exc.code)
     cls = _met_eigenaar(
         classify(
             policy,
@@ -1181,6 +1208,9 @@ def _sluit(
     _wis_waarden(req)  # het verzoek is al naar de executor of geweigerd; de Hub stuurt het nooit opnieuw
     if status == "uitgevoerd":
         req.uitgevoerd_op = now
+    correlaties = (
+        {"mso_correlation_ids": resultaat["mso_correlation_ids"]} if "mso_correlation_ids" in resultaat else {}
+    )
     audit.record(
         db,
         actor_type="user" if actor != "hub" else "system",
@@ -1198,9 +1228,10 @@ def _sluit(
             "methode": resultaat.get("methode"),
             "before_hash": resultaat.get("before_hash"),
             "after_hash": resultaat.get("after_hash"),
+            **correlaties,
         },
     )
-    _event(db, req, status, extra)
+    _event(db, req, status, {**(extra or {}), **correlaties})
     if was_onbekend and status != "onbekend":
         # De onzekerheid is weg: het incident "uitkomst onbekend" van dit verzoek mag dicht.
         emit(
@@ -1721,9 +1752,12 @@ def voer_uit(
         )
     if actie.uitvoerder == "hub:gotify":
         return _meld(db, req, principal, now)
-    bestemming = None
+    bestemming: tuple[Service, str] | None = None
     if actie.eigenaar == "my_house":
         huis.gebonden_verbinding(db, settings, vault, req)
+    elif actie.eigenaar == mso.APP_ID:
+        if ap is None:
+            raise HubError(409, "goedkeuring_nodig", "Deze MSO-wijziging vraagt menselijke goedkeuring.")
     elif actie.eigenaar is not None:
         bestemming = _eigenaar(db, settings, actie.eigenaar)
     elif actie.via_executor:
@@ -1792,6 +1826,9 @@ def voer_uit(
             "De eigen controle van de Hub wees het uitvoeringsverzoek af; er is niets naar de executor gestuurd.",
             {"request_id": str(req.id), "code": eigen.code, "details": eigen.details},
         )
+    if actie.eigenaar == mso.APP_ID:
+        assert ap is not None
+        return _voer_mso_uit(db, settings, vault, req, ap, nonce, principal.name)
     kluis.leg_afgifte_vast(db, req, ap, verzoek)  # §8.3: de hash van precies dit verzoek, vóór verzending
     if bestemming is None:
         try:
@@ -1849,6 +1886,56 @@ def voer_uit(
             {"request_id": str(req.id), "eigenaar": actie.eigenaar, "http_status": res.status},
         )
     return _verwerk(db, req, res, principal.name, policy.hash, eigenaar=actie.eigenaar is not None)
+
+
+def _voer_mso_uit(
+    db: Session, settings: Settings, vault: Vault, req: ActionRequest, ap: Approval, nonce: uuid.UUID, actor: str
+) -> tuple[int, dict[str, Any]]:
+    binding = req.preview["huidig"]["mso_binding"]
+    client = None
+    try:
+        client = mso.Client(db, settings, vault, uuid.UUID(binding["koppeling"]))
+        if client.binding != binding:
+            raise mso.gewijzigd()
+        bewijs = client.uitvoeren(
+            req.action_id,
+            req.target["change_id"],
+            req.parameters["expected_preview_hash"],
+            nonce,
+            min(ap.expires_at, req.geldig_tot),
+            req.preview["wijziging"]["diff"],
+        )
+    except HubError as exc:
+        correlaties = client.correlaties if client else {}
+        if exc.code == "preview_changed":
+            ap.vervallen_op, ap.vervallen_reden = utcnow(), exc.code
+            audit.record(
+                db,
+                actor_type="system",
+                actor_id="hub",
+                action="action.approval.lapsed",
+                target_type="action_request",
+                target_id=str(req.id),
+                details={"approval_id": str(ap.id), "reden": exc.code},
+            )
+        status = (
+            "onbekend"
+            if exc.status >= 500
+            or (
+                client is not None
+                and (
+                    client.laatste_stap == "readback"
+                    or (client.laatste_stap == "apply" and exc.code not in {"preview_changed", "mso_recht_geweigerd"})
+                )
+            )
+            else "mislukt"
+        )
+        _sluit(
+            db, req, status, {"code": exc.code, "message": exc.message, "mso_correlation_ids": correlaties}, actor=actor
+        )
+        raise Bewaard(exc.status, exc.code, exc.message, {"status": status, "request_id": str(req.id)}) from None
+    _sluit(db, req, "uitgevoerd", {**bewijs, "mso_correlation_ids": client.correlaties}, actor=actor)
+    return 200, weergave(db, req)
 
 
 def _verwerk(

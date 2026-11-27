@@ -5,6 +5,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import {
   diffRegels,
   doelNaam,
+  isMsoActie,
   naamKlopt,
   risicoKlasse,
   toonbareFout,
@@ -57,6 +58,7 @@ export function beslisBlokkade(v: ActieVerzoek, verval: string | null, verouderd
 
 /** Vertaal een weigering van de server bij goedkeuren naar de vervaltekst, of null. */
 export function foutVerval(e: HubApiError | null): string | null {
+  if (e?.code === "preview_changed") return "De wijziging in MSO is veranderd. Haal de wijzigingen opnieuw op en maak een nieuw voorstel.";
   if (e?.code === "voorstel_verlopen") return VOORSTEL_VERLOPEN;
   if (e?.code !== "preview_gewijzigd") return null;
   const g = e.details.gewijzigd;
@@ -331,12 +333,26 @@ export function GoedkeuringsPagina({ v, gezien, verouderd, opnieuw }: { v: Actie
           <p>{weigerReden(v.resultaat)}</p>
         </Melding>
       ) : null}
+      {v.resultaat?.code === "preview_changed" && (
+        <Melding soort="gate" titel="De wijziging in MSO is veranderd">
+          <p>{v.goedkeuring?.vervallen_op && "De goedkeuring is vervallen. "}Haal de wijzigingen opnieuw op en maak een nieuw voorstel.</p>
+        </Melding>
+      )}
+      {v.resultaat?.code === "mso_recht_geweigerd" && (
+        <Melding soort="fout" titel="MSO heeft de actiesleutel geweigerd">
+          <p>Controleer de rechten read en changes:approve in MSO.</p>
+        </Melding>
+      )}
       <ActiePreview v={v} verouderd={verouderd} />
-      {fout && fout.code !== "preview_gewijzigd" && fout.code !== "voorstel_verlopen" && fout.status !== 403 ? <ErrorPanel vast={vasteFout} error={toonbareFout(fout)} title="De handeling is niet gelukt" /> : null}
+      {fout && fout.code !== "preview_gewijzigd" && fout.code !== "preview_changed" && fout.code !== "voorstel_verlopen" && fout.status !== 403 ? <ErrorPanel vast={vasteFout} error={toonbareFout(fout)} title="De handeling is niet gelukt" /> : null}
       {beslissing}
       {uitvoeren}
       {v.status !== "wacht_op_goedkeuring" && v.status !== "concept" ? <UitvoeringsTijdlijn v={v} verouderd={verouderd} /> : null}
-      {(v.status === "onbekend" || (v.status === "bezig" && v.uitvoerder === "eigenaar:my_house")) && operator ? (
+      {v.status === "onbekend" && isMsoActie(v.action_id) ? (
+        <Melding soort="gate" titel="MSO heeft de uitvoering nog niet bevestigd">
+          Controleer de stand via Open wijziging in MSO. Zolang de teruglezing ontbreekt blijft de uitkomst onbekend.
+        </Melding>
+      ) : (v.status === "onbekend" || (v.status === "bezig" && v.uitvoerder === "eigenaar:my_house")) && operator ? (
         <section className="card" aria-labelledby="ophelderen-kop">
           <h2 id="ophelderen-kop" className="text-xl font-bold">
             Uitkomst ophelderen

@@ -205,6 +205,8 @@ GEVALLEN = [
     Geval(
         "melding", "notification.send", {"titel": _g(71), "prioriteit": _g(72)}, _doel(), {"soort"}, {"host_id": HOST}
     ),
+    Geval("mso_nieuwsserver", "mso.sabnzbd.server_limits", {}, _eigenaar(79), EIGENAAR_VAST),
+    Geval("mso_snelheid", "mso.qbittorrent.speed_limits", {}, _eigenaar(80), EIGENAAR_VAST),
     Geval("sso_registreren", "sso.oidc.hub.register", {"x": _g(73)}, _eigenaar(75), EIGENAAR_VAST, {"host_id": HOST}),
     Geval("sso_intrekken", "sso.sessions.revoke", {"x": _g(74)}, _eigenaar(76), EIGENAAR_VAST, {"host_id": HOST}),
     *(

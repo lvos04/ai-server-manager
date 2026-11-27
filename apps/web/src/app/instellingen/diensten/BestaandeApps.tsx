@@ -19,6 +19,8 @@ import {
   type Koppeling, type Pagina, type Probleem, type Veld, veiligAdres,
 } from "./adapterweergave";
 
+import { MsoActies } from "./MsoActies";
+
 type Actie = "Opslaan" | "Testen" | "Ontkoppelen" | "Pooltoken uitgeven" | "Poolleesrecht intrekken";
 const CONTACTWOORDEN: Record<string, string> = { healthy: "Bereikbaar", degraded: "Beperkt", down: "Niet bereikbaar" };
 
@@ -188,6 +190,9 @@ function AppKaart({ app, doel, koppeling, beheer, inventarisActueel, laatstBeken
           ) : (
             <p>Voor het instellen is een actuele installatie nodig. <Link href="/apps">Controleer de appcatalogus</Link> en vernieuw de inventaris.</p>
           )}
+          {openbaar && koppeling && kanOpslaan && bewaardAdres ? (
+            <MsoActies key={koppeling.id + koppeling.basis_url} koppeling={koppeling} vernieuw={vernieuw} />
+          ) : null}
           {fout ? (
             <Melding soort="fout" role="alert" titel="Handeling mislukt" id={id + "-fout"}>
               {fout.veld && kanOpslaan ? <a className="losse-link" href={"#" + id + "-" + fout.veld}>{fout.tekst}</a> : <p>{fout.tekst}</p>}
@@ -223,7 +228,7 @@ function AppKaart({ app, doel, koppeling, beheer, inventarisActueel, laatstBeken
           <BevestigDialoog open={ontkoppel !== null && ontkoppel.id === koppeling?.id} onOpenChange={(open) => { if (!open) zetOntkoppel(null); }}
             terugNaar={ontkoppelKnop} titel={naam + " ontkoppelen?"} bevestig="Ontkoppelen" gevaar
             onBevestig={() => { if (ontkoppel?.id === koppeling?.id && ontkoppel) void verstuur("Ontkoppelen", { method: "DELETE", ifMatch: `"${ontkoppel.version}"` }); }}>
-            <p>{openbaar ? "De Hub vergeet deze openbare koppeling en de contactmeting." :
+            <p>{openbaar ? "De Hub vergeet de koppeling, de contactmeting en de eventuele actiesleutel." :
               huis ? "De Hub vergeet de opgeslagen sleutel en de contactmeting. Trek de toegang van deze Hub ook in my_house zelf in." :
                 "De Hub vergeet de opgeslagen sleutel en de contactmeting. Trek de sleutel ook in MediaGuard zelf in."}</p>
             {bewaardAdres ? <p className="break-all">Bestemming · {bewaardAdres}</p> : null}

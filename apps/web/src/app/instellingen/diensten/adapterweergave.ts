@@ -10,7 +10,7 @@ export const APPS = {
   },
   "media-source-optimizer": {
     naam: "Media Source Optimizer (MSO)",
-    uitleg: "Machinesleutels maak je als beheerder in MSO onder Instellingen → Gebruikers. Voor de Hub is alleen het leesrecht (read) bedoeld. De Hub kan dit recht nog niet controleren en gebruikt alleen de openbare verbindingstest.",
+    uitleg: "Machinesleutels maak je als beheerder in MSO onder Instellingen → Gebruikers. De verbindingstest gebruikt de openbare statuspagina’s. Voor het beoordelen van wijzigingen kun je na het koppelen een afzonderlijke actiesleutel instellen.",
   },
   my_house: {
     naam: "my_house",

@@ -171,6 +171,61 @@ test("de Hub-API weigert vanuit de MediaGuard-kaart een onbevestigde bestemming"
   await expect(kaart.getByText("Niet gekoppeld", { exact: true })).toBeVisible();
 });
 
+test("een beheerder kiest een MSO-wijziging en opent het voorstel", async ({ page }) => {
+  const doel = { id: randomUUID(), app_id: "media-source-optimizer", naam: "Proefinstallatie", soort: "bestaand", aanwezig: true, deep_link: "https://mso.example" };
+  const id = randomUUID();
+  const aanvraag = randomUUID();
+  const sleutel = randomUUID();
+  const wijziging = { change_id: 17, action_id: "mso.qbittorrent.speed_limits", preview_hash: "sha256:" + "a".repeat(64) };
+  let versie = 1;
+  let opgehaald = 0;
+  await page.route("**/api/v1/apps?soort=bestaand&*", (r) => r.fulfill({ json: { items: [doel], inventaris: { status: "ok" } } }));
+  await page.route("**" + route + "**", async (r) => {
+    const req = r.request();
+    const pad = new URL(req.url()).pathname;
+    if (pad.endsWith("/mso-actiesleutel")) {
+      expect(req.method()).toBe("PUT");
+      expect(req.headers()["if-match"]).toBe('"1"');
+      expect(req.headers()["x-adapter-credential"] === sleutel).toBe(true);
+      expect(req.postData()).toBeNull();
+      versie++;
+      return r.fulfill({ json: { id, version: versie } });
+    }
+    expect(req.method()).toBe("GET");
+    expect(req.headers()["x-adapter-credential"]).toBeUndefined();
+    if (pad.endsWith("/mso-wijzigingen")) {
+      opgehaald++;
+      return r.fulfill({ json: { items: [wijziging] } });
+    }
+    return r.fulfill({ json: { items: [{ id, app_id: doel.app_id, catalog_app_id: doel.id, basis_url: doel.deep_link,
+      laatste4: "", ingevoerd_op: null, version: versie, verbinding: { status: "unknown", observed_at: null, reason_code: null } }] } });
+  });
+  await page.route("**/api/v1/actions", async (r) => {
+    const req = r.request();
+    expect(req.method()).toBe("POST");
+    expect(req.headers()["x-adapter-credential"]).toBeUndefined();
+    expect(req.headers()["idempotency-key"]).toBeTruthy();
+    expect(req.postDataJSON()).toMatchObject({ action_id: wijziging.action_id, adapter_link_id: id,
+      target: { app_id: doel.app_id, change_id: 17 }, parameters: { expected_preview_hash: wijziging.preview_hash } });
+    return r.fulfill({ status: 201, json: { request_id: aanvraag } });
+  });
+  await page.goto("/instellingen/diensten");
+  await ready(page);
+  const kaart = page.getByRole("article", { name: "Media Source Optimizer (MSO)" });
+  await kaart.getByText("Wijzigingen goedkeuren via MSO", { exact: true }).click();
+  const veld = kaart.getByLabel("Actiesleutel", { exact: true });
+  await expect(veld).toHaveAttribute("type", "password");
+  await veld.fill(sleutel);
+  await kaart.getByRole("button", { name: "Actiesleutel opslaan" }).click();
+  await expect(kaart.getByText("Actiesleutel opgeslagen.")).toBeVisible();
+  await expect(veld).toHaveValue("");
+  expect(opgehaald).toBe(0);
+  await kaart.getByRole("button", { name: "Open wijzigingen ophalen" }).click();
+  await kaart.getByRole("button", { name: "Stel wijziging 17 voor · Snelheidslimieten" }).click();
+  await expect(kaart.getByRole("link", { name: "Bekijk het voorstel en de goedkeuring" })).toHaveAttribute("href", "/goedkeuringen/" + aanvraag);
+  expect(opgehaald).toBe(1);
+});
+
 test("een MediaGuard-sleutel wordt vervangen zonder hem terug te tonen", async ({ page }) => {
   const doel = { id: randomUUID(), app_id: "mediaguard", naam: "Proefmedia", soort: "bestaand", aanwezig: true, deep_link: "https://media.example" };
   const id = randomUUID();

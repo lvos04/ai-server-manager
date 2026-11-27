@@ -39,7 +39,7 @@ werk de appcatalogus bij. Een kijker of operator kan de koppelstatus en de laats
 | App | Wat je in de app doet | Wat de Hub bewaart |
 | --- | --- | --- |
 | MediaGuard | Open als beheerder **Instellingen → API-sleutels**. Maak een kijker-sleutel zonder extra rechten. | De sleutel in de kluis. De geldigheid en de rol blijven onbekend zolang een veilige leescontrole ontbreekt. |
-| Media Source Optimizer (MSO) | Het sleutelbeheer staat voor beheerders onder **Instellingen → Gebruikers**. Een machinesleutel voor de Hub mag uitsluitend het recht `read` hebben. | Alleen de bestemming voor de openbare verbindingstest. Sleutelinvoer is uitgeschakeld zolang de Hub het leesrecht niet kan verifiëren. |
+| Media Source Optimizer (MSO) | Een beheerder maakt de actiesleutel in MSO onder **Instellingen → Gebruikers** met de rechten `read` en `changes:approve`. | Bevestig de bestemming voor de openbare verbindingstest. Open op de opgeslagen kaart **Wijzigingen goedkeuren via MSO** om de actiesleutel voor die installatie te bewaren. |
 | my_house | Open als beheerder de API-documentatie in de app onder `/api/v1/docs`. Kies bij de koppelcodes **POST /api/v1/pairing/codes**, zet de rol op `viewer` en het doel op `hub`. Neem de eenmalige code en de server-ID samen over. | Het kijker-token uit de inwisseling. De laatste vier tekens en de datum horen bij dat token. |
 
 Na opslaan is het invoerveld leeg. **Testen** haalt de contactmeting op. **Ingesteld** betekent
@@ -139,6 +139,21 @@ Een mislukte probe geeft voor dat onderdeel `null` en maakt de contactmeting `un
 bevat een vaste Hub-redencode en, bij een bekende bronfoutcode, de vormgecontroleerde broncorrelatie.
 De beschermde datasets blijven `capability_unavailable` en hun metingen `unknown`. Hiervoor is een
 afzonderlijke stap nodig met de verifieerbare rechtenverklaring uit ADR-0034.
+
+### Een wijziging via de Hub goedkeuren
+
+Sla de actiesleutel op bij de bevestigde installatie en kies **Open wijzigingen ophalen**.
+De Hub toont de wijzigingen voor de prioriteit of optionele status van een SABnzbd-nieuwsserver
+en voor de globale of per-torrent snelheidslimieten van qBittorrent. Kies een wijziging en open
+het voorstel. Vergelijk **Was** en **Wordt**. Beide acties vallen onder R2 en vragen een
+afzonderlijke menselijke goedkeuring. Na **Uitvoeren** keurt de Hub de wijziging bij MSO goed,
+past MSO haar toe en leest de Hub het resultaat terug. De openbare contactproef gebruikt geen sleutel.
+
+De goedkeuring hoort bij de getoonde wijziging, de installatie en de sleutelversie. Bij een
+gewijzigde preview vervalt de goedkeuring. Haal de wijzigingen opnieuw op en beoordeel het nieuwe
+voorstel. Bij een onzekere teruglezing toont de Hub **Uitkomst onbekend**. Via **Open wijziging
+in MSO** kan een beheerder in MSO de stand controleren en desgewenst terugdraaien.
+Herbevestigen en ontkoppelen wissen de actiesleutel uit de Hub-kluis.
 
 ## Waarom ontbreekt een aflevering?
 

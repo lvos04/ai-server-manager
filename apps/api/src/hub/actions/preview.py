@@ -521,6 +521,8 @@ def _terugdraaien(aid: str, doel: Doel) -> str:
     if aid == "app.stop" and not doel.herkend_als.na_stop_herkenbaar:
         # ADR-0030 besluit 21: daarom is dit R2 en vraagt het altijd een goedkeuring van een beheerder.
         return TERUG_STOP_CUSTOM_APP
+    if doel.staat.get("mso_binding"):
+        return "Terugdraaien kan in MSO bij de oorspronkelijke wijziging."
     return {
         "app.install": "Verwijderen met app.uninstall (alleen de containers); de aangemaakte data blijft staan.",
         "app.uninstall": "Opnieuw installeren met app.install en dezelfde opslag; de data is niet verwijderd.",

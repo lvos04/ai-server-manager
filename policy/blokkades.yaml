@@ -52,8 +52,12 @@ gereserveerd:
     reden_nl: MediaGuard-acties zijn gereserveerd tot het besluit BG-05 van de gebruiker en sleutelscopes in MediaGuard (P3-02). Doe dit in MediaGuard zelf.
   - id: RES-MY-HOUSE
     code: capability_unavailable
-    patroon: '^(my_house|smart_home|mso)\..*$'
-    reden_nl: Acties voor my_house en MSO lopen via hun eigen goedkeuringsroute; die koppeling volgt in fase P3.
+    patroon: '^(my_house|smart_home)\..*$'
+    reden_nl: Bedien deze actie in my_house.
+  - id: RES-MSO
+    code: capability_unavailable
+    patroon: '^mso\.(?!(?:sabnzbd\.server_limits|qbittorrent\.speed_limits)$).*$'
+    reden_nl: Deze wijziging kan alleen in MSO worden beoordeeld.
 dynamisch:
   pool:
     id: BLK-POOL

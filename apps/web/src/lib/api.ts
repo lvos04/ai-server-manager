@@ -62,7 +62,8 @@ export async function apiRequest<T>(path: string, opts: ApiOptions = {}): Promis
   if (opts.adapterCredential !== undefined) {
     const aanmaken = method === "POST" && path === "/api/v1/adapterkoppelingen";
     const wijzigen = method === "PATCH" && /^\/api\/v1\/adapterkoppelingen\/[a-f0-9-]{36}$/.test(path);
-    if (!aanmaken && !wijzigen) throw new Error("Ongeldige bestemming voor de koppeling.");
+    const msoActie = method === "PUT" && /^\/api\/v1\/adapterkoppelingen\/[a-f0-9-]{36}\/mso-actiesleutel$/.test(path);
+    if (!aanmaken && !wijzigen && !msoActie) throw new Error("Ongeldige bestemming voor de koppeling.");
     headers["X-Adapter-Credential"] = opts.adapterCredential;
   }
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";

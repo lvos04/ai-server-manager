@@ -9,14 +9,18 @@ Head 1.6.0, release/VERSION 1.5.0 bij inspectie; lees B05.
 ## Stand na P3 (simulator)
 
 De Hub leest zonder sleutel de bereikbaarheid, versie en inrichtingsstatus van MSO. MSO biedt voor beschermde
-gegevens een machinesleutel met het recht `read`. De Hub kan dit recht nog niet bevestigen en toont open
-wijzigingen en kosten daarom als onbekend. De beheerder bekijkt het wijzigingsvoorstel en keurt het in MSO goed.
-MSO voert de wijziging uit en controleert het resultaat.
+gegevens een machinesleutel met het recht `read`. De passieve leesadapter kan dit recht nog niet bevestigen.
+Het mediaoverzicht toont daarom open wijzigingen en kosten als onbekend.
+
+Voor een bevestigde installatie kan de beheerder een aparte actiesleutel met `read` en `changes:approve`
+instellen. Via de dienstenkaart kan die beheerder een wijziging van nieuwsserverinstellingen of
+snelheidslimieten kiezen en in de Hub de getoonde waarden goedkeuren. MSO past de wijziging toe. De Hub
+leest de uitkomst terug en biedt een link om in MSO terug te draaien.
 
 Op **Backups** blijft de dekking van MSO **Onbekend**. De Hub heeft geen toegestane leesroute voor een
 back-upmeting. De openbare bereikbaarheidscontrole laat alleen zien of MSO reageert.
 
-NIET GEVALIDEERD (echte NAS).
+NIET GEVALIDEERD (echte NAS). NIET GEVALIDEERD (account).
 
 ## Verplichte inventaris voor bouwer
 1. Draaiende TrueNAS image-tag/digest, container ID, owner en status (niet alleen repositoryversie).

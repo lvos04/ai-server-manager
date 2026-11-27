@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { diffRegels, doelVelden, RISICO_WOORD, risicoKlasse, type ActieVerzoek, type DiffRegel, type RisicoKlasse } from "@/lib/acties";
+import { diffRegels, doelVelden, isMsoActie, RISICO_WOORD, risicoKlasse, type ActieVerzoek, type DiffRegel, type RisicoKlasse } from "@/lib/acties";
 import { cn } from "@/lib/utils";
 import { Aftellen } from "./Aftellen";
 import { shortDigest } from "./KopieerVeld";
@@ -157,6 +157,9 @@ export function ActiePreview({ v, kop: Kop = "h2", verouderd, kinderen }: { v: A
               <Feit label="Doel">
                 <code>{doelVelden(v.target).map(([n, w]) => `${n}: ${w}`).join(" · ") || "onbekend"}</code>
               </Feit>
+              {isMsoActie(v.action_id) && typeof v.target.change_id === "number" && Number.isSafeInteger(v.target.change_id) && (
+                <Feit label="Wijziging in MSO">{v.target.change_id}</Feit>
+              )}
               <Feit label="Uitvoerder">{v.uitvoerder}</Feit>
               <Feit label="Kritiek doel">{v.preview?.kritiek === undefined ? "Onbekend" : v.preview.kritiek ? "ja" : "nee"}</Feit>
               <Feit label="Reikwijdte">Onbekend</Feit>
@@ -202,7 +205,11 @@ export function ActiePreview({ v, kop: Kop = "h2", verouderd, kinderen }: { v: A
             <Feit label="Herstelpunt">
               {herstelpunt ? <code className="break-all">{herstelpunt}</code> : backup ? "Nog niet gebonden" : "Niet nodig"}
             </Feit>
-            <Feit label="Terugzetten">{v.preview?.terugdraaien ?? "Onbekend"}</Feit>
+            <Feit label="Terugzetten">{v.preview?.terugdraaien ?? "Onbekend"}
+              {isMsoActie(v.action_id) && v.preview_hash && (
+                <> <a className="losse-link" href={`/api/v1/actions/${encodeURIComponent(v.request_id)}/open-in-mso`} rel="noreferrer">Open wijziging in MSO</a></>
+              )}
+            </Feit>
             <Feit label="Data">{v.preview?.dataretentie ?? "Onbekend"}</Feit>
             <Feit label="Gebonden aan">preview_hash, resource_etag en policy_hash</Feit>
           </dl>

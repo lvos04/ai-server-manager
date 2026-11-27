@@ -13,9 +13,10 @@ from cryptography.exceptions import InvalidTag
 from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from hub import audit, werklast
+from hub.actions import mso as mso_acties
 from hub.adapters import basis, mediaguard, mediaguard_lezen, mso, my_house
 from hub.adapters.binding import (
     binding_is_current,
@@ -243,6 +244,8 @@ def _reject_mso_credential(app_id: str | None, credential: SecretStr | None) -> 
 
 
 def _delete_credential(db: DB, row: AdapterLink) -> None:
+    if row.app_id == mso.APP_ID:
+        db.execute(delete(VaultSecret).where(VaultSecret.ref == mso_acties.sleutelref(row.id)))
     secret = db.scalar(select(VaultSecret).where(VaultSecret.ref == row.geheim_ref))
     if secret is not None:
         db.delete(secret)
@@ -671,6 +674,47 @@ def poolleesrecht(
     return JSONResponse(
         receipt.model_dump(mode="json"), headers={"ETag": response.headers["ETag"], "Cache-Control": "no-store"}
     )
+
+
+@router.put(
+    "/{link_id}/mso-actiesleutel", response_model=LinkReceipt, summary="Actiesleutel voor deze MSO-instantie bewaren"
+)
+def stel_mso_actiesleutel_in(
+    link_id: uuid.UUID,
+    db: DB,
+    admin: Admin,
+    idem: Idem,
+    settings: SettingsDep,
+    vault: VaultDep,
+    credential: Credential = None,
+    if_match: IfMatch = None,
+) -> JSONResponse:
+    if (replay := _replay_link(idem)) is not None:
+        return replay
+    row = _link(db, link_id, lock=True)
+    if (replay := _replay_link(idem)) is not None:
+        return replay
+    if row.app_id != mso.APP_ID:
+        raise HubError(404, "not_found", "Geen MSO-koppeling gevonden.")
+    if if_match != _etag(row.version):
+        raise HubError(412, "precondition_failed", "Open de actuele MSO-koppeling en bevestig de bestemming opnieuw.")
+    secret = _credential(credential)
+    if not mso_acties.SLEUTEL.fullmatch(secret):
+        raise HubError(422, "validation_error", "Gebruik een MSO-machinesleutel voor deze actie.")
+    if not confirmed_binding(db, settings, row, current_target(db)):
+        raise _binding_conflict()
+    vault.put(db, mso_acties.sleutelref(row.id), secret, actor=admin.actor)
+    row.version += 1
+    _record(db, admin, row, "mso_actiesleutel_ingesteld")
+    return _save_link(idem, 200, row)
+
+
+@router.get("/{link_id}/mso-wijzigingen", summary="Toegestane MSO-voorvertoningen ophalen voor een actie")
+def mso_wijzigingen(
+    link_id: uuid.UUID, response: Response, db: DB, _: Admin, settings: SettingsDep, vault: VaultDep
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+    return {"items": mso_acties.Client(db, settings, vault, link_id).previews()}
 
 
 @router.patch("/{link_id}", response_model=LinkReceipt, summary="Adapterkoppeling wijzigen (beheerder)")

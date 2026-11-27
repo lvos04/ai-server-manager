@@ -88,6 +88,32 @@ beforeEach(() => {
   proef.detail = undefined;
 });
 
+describe("een MSO-wijziging beoordelen", () => {
+  const soort = "mso.qbittorrent.speed_limits";
+  const rij = { veld: "Downloadlimiet", was: 2048, wordt: 4096 };
+  const voorstel = verzoek({ action_id: soort, target: { app_id: "media-source-optimizer", change_id: 17 },
+    preview: { wijziging: { soort, diff: [rij] }, terugdraaien: "In MSO." } });
+
+  it("toont beide snelheden en opent de wijziging bij de gebonden installatie", () => {
+    const html = pagina(voorstel);
+    expect(html).toContain("Wijziging in MSO");
+    expect(html).toContain("2048 B/s");
+    expect(html).toContain("4096 B/s");
+    expect(html).toContain(`/api/v1/actions/${voorstel.request_id}/open-in-mso`);
+  });
+
+  it("houdt een onvolledige rij en vrije brontekst uit de goedkeuring", () => {
+    for (const fout of [{ ...rij, wordt: null }, { ...rij, veld: "bron/geheim" }]) {
+      expect(diffRegels({ wijziging: { soort, diff: [rij, fout] } }, soort)).toEqual({ regels: [], onveilig: true });
+    }
+  });
+
+  it("legt een vervallen goedkeuring en een ontbrekend schrijfrecht ook na herladen uit", () => {
+    expect(pagina({ ...voorstel, status: "geweigerd", resultaat: { code: "preview_changed" } })).toContain("De wijziging in MSO is veranderd");
+    expect(pagina({ ...voorstel, status: "mislukt", resultaat: { code: "mso_recht_geweigerd" } })).toContain("changes:approve");
+  });
+});
+
 describe("vaste fouttekst na een handeling (R-VEILIG-1, RV-8)", () => {
   it.each([
     [409, "uitvoering_geweigerd"],

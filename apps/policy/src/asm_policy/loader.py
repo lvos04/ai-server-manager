@@ -38,6 +38,7 @@ PARAMETER_SCHEMAS = (
     "notification_send",
     "eigenaar",
     "flow_restore",
+    "mso_wijziging",
 )
 
 

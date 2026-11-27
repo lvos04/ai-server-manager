@@ -3511,6 +3511,19 @@
             ],
             "description": "Moet passen bij de aangemelde gebruiker."
           },
+          "adapter_link_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bevestigde MSO-instantie voor een wijziging.",
+            "title": "Adapter Link Id"
+          },
           "evidence_ids": {
             "items": {
               "maxLength": 128,
@@ -6271,6 +6284,24 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -6292,6 +6323,47 @@
           }
         },
         "summary": "Uitvoeren: alles opnieuw controleren, ondertekenen en naar de executor (R2/R3: alleen beheerder)",
+        "tags": [
+          "acties en goedkeuringen"
+        ]
+      }
+    },
+    "/api/v1/actions/{request_id}/open-in-mso": {
+      "get": {
+        "operationId": "open_in_mso_api_v1_actions__request_id__open_in_mso_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Oorspronkelijke wijziging openen in MSO",
         "tags": [
           "acties en goedkeuringen"
         ]
@@ -6941,6 +7013,139 @@
           }
         ],
         "summary": "MediaGuard-overzicht voor een kijker of AV1-encodeerstatus voor home-control-hub",
+        "tags": [
+          "adapterkoppelingen"
+        ]
+      }
+    },
+    "/api/v1/adapterkoppelingen/{link_id}/mso-actiesleutel": {
+      "put": {
+        "operationId": "stel_mso_actiesleutel_in_api_v1_adapterkoppelingen__link_id__mso_actiesleutel_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Alleen invoer. Gebruik voor my_house een Hub-koppelcode en laat weg voor openbare MSO-probes. Gebruik een nieuwe Idempotency-Key bij wijziging.",
+            "in": "header",
+            "name": "X-Adapter-Credential",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "password",
+                  "type": "string",
+                  "writeOnly": true
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Alleen invoer. Gebruik voor my_house een Hub-koppelcode en laat weg voor openbare MSO-probes. Gebruik een nieuwe Idempotency-Key bij wijziging.",
+              "title": "X-Adapter-Credential"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Actiesleutel voor deze MSO-instantie bewaren",
+        "tags": [
+          "adapterkoppelingen"
+        ]
+      }
+    },
+    "/api/v1/adapterkoppelingen/{link_id}/mso-wijzigingen": {
+      "get": {
+        "operationId": "mso_wijzigingen_api_v1_adapterkoppelingen__link_id__mso_wijzigingen_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Mso Wijzigingen Api V1 Adapterkoppelingen  Link Id  Mso Wijzigingen Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Toegestane MSO-voorvertoningen ophalen voor een actie",
         "tags": [
           "adapterkoppelingen"
         ]

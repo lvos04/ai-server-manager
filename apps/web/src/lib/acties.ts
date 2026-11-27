@@ -274,12 +274,28 @@ function plat(w: unknown, pad: string, diepte: number, uit: Map<string, string>)
   uit.set(pad, blad(w));
 }
 
+export function isMsoActie(actie?: string) {
+  return actie === "mso.sabnzbd.server_limits" || actie === "mso.qbittorrent.speed_limits";
+}
+
 /**
  * Was/Wordt per veld uit `preview.huidig` en `preview.wijziging`. `onveilig` = er staat een regel in die niet volledig
  * en veilig kan worden uitgelegd (te lang, stuurtekens, te diep of geen gewone waarde): dan blokkeert de goedkeuring.
  */
 export function diffRegels(preview: Preview | null | undefined, actie?: string): { regels: DiffRegel[]; onveilig: boolean; gevolgen?: string[] } {
   if (actie === FLOWHERSTEL) return flowDiff(preview);
+  if (isMsoActie(actie)) {
+    const w = preview?.wijziging as Record<string, unknown> | undefined;
+    if (w?.soort !== actie || !Array.isArray(w.diff) || !w.diff.length) return { regels: [], onveilig: true };
+    const regels: DiffRegel[] = [];
+    for (const rij of w.diff) {
+      if (!rij || typeof rij.veld !== "string" || !/^[a-zA-Z0-9 ·]{1,100}$/.test(rij.veld) ||
+          !Number.isSafeInteger(rij.was) || !Number.isSafeInteger(rij.wordt)) return { regels: [], onveilig: true };
+      const eenheid = actie === "mso.qbittorrent.speed_limits" ? " B/s" : "";
+      regels.push({ soort: "gewijzigd", veld: rij.veld, was: String(rij.was) + eenheid, wordt: String(rij.wordt) + eenheid });
+    }
+    return { regels, onveilig: false };
+  }
   const wijziging = preview?.wijziging;
   if (!wijziging || typeof wijziging !== "object" || Array.isArray(wijziging)) return { regels: [], onveilig: true };
   try {

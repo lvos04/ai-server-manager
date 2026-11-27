@@ -279,3 +279,31 @@ acties:
     max_per_uur: 10
     timeout_seconden: 120
     verwacht: {}
+  mso.sabnzbd.server_limits:
+    omschrijving: Prioriteit of optionele inzet van bestaande nieuwsservers wijzigen via MSO.
+    uitvoerder: eigenaar:media-source-optimizer
+    truenas: []
+    doel: eigenaar
+    klasse: R2
+    parameters: mso_wijziging
+    requires_backup: false
+    ai_mag_voorstellen: true
+    opslagmutatie: false
+    cooldown_seconden: 0
+    max_per_uur: 10
+    timeout_seconden: 120
+    verwacht: {}
+  mso.qbittorrent.speed_limits:
+    omschrijving: Upload- of downloadlimieten wijzigen via MSO.
+    uitvoerder: eigenaar:media-source-optimizer
+    truenas: []
+    doel: eigenaar
+    klasse: R2
+    parameters: mso_wijziging
+    requires_backup: false
+    ai_mag_voorstellen: true
+    opslagmutatie: false
+    cooldown_seconden: 0
+    max_per_uur: 10
+    timeout_seconden: 120
+    verwacht: {}

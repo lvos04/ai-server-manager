@@ -312,6 +312,11 @@ def validate_target(actie: ActieDef, target: Any) -> list[Fout]:
         for naam in (veld, "link_id"):
             if naam in target:
                 out += _text(target[naam], f"target.{naam}", max_len=36, pattern=UUID_RE)
+    elif actie.parameters == "mso_wijziging":
+        out += _only(target, "target", {"app_id", "change_id"}, {"app_id", "change_id"})
+        if target.get("app_id") != actie.eigenaar:
+            out.append(_f("target.app_id", "buiten_scope", "Deze wijziging hoort bij MSO."))
+        out += _intr(target.get("change_id"), "target.change_id", 1, 2**53 - 1)
     else:  # eigenaar
         out += _only(target, "target", {"host_id", "app_id", "resource"}, {"app_id"})
         if target.get("app_id") != actie.eigenaar:
@@ -386,6 +391,16 @@ def validate_parameters(policy: Policy, actie: ActieDef, target: Mapping[str, An
         return out
     if schema == "eigenaar":
         return _size(params, "parameters", MAX_EIGENAAR_BYTES)
+    if schema == "mso_wijziging":
+        out = _only(params, "parameters", {"expected_preview_hash"}, {"expected_preview_hash"})
+        if "expected_preview_hash" in params:
+            out += _text(
+                params["expected_preview_hash"],
+                "parameters.expected_preview_hash",
+                max_len=71,
+                pattern=re.compile(r"sha256:[0-9a-f]{64}"),
+            )
+        return out
     if schema == "flow_restore":
         # Precies {snapshot_id: <uuid>}; de eigenaar controleert bij propose en apply opnieuw (B11-005).
         out = _only(params, "parameters", {"snapshot_id"}, {"snapshot_id"})

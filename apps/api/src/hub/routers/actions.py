@@ -21,12 +21,12 @@ from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from hub import audit
-from hub.actions import beleid, service
+from hub.actions import beleid, mso, service
 from hub.actions import blokkades as blok_mod
 from hub.catalog import plannen
 from hub.deps import (
@@ -86,6 +86,7 @@ class ProposalIn(Strict):
     """``ActionProposal`` (contract §8). ``idempotency_key`` staat in de header; in de body mag hij ook, mits gelijk."""
 
     idempotency_key: uuid.UUID | None = None
+    adapter_link_id: uuid.UUID | None = Field(default=None, description="Bevestigde MSO-instantie voor een wijziging.")
     action_id: str = Field(min_length=1, max_length=96, description="Getypte actie uit de allowlist, bv. app.restart.")
     target: dict[str, Any] = Field(default_factory=dict)
     parameters: dict[str, Any] = Field(default_factory=dict)
@@ -197,6 +198,8 @@ def propose(
     if body.actor is not None and (body.actor.type != "user" or body.actor.id != principal.name):
         # Een voorstel namens iemand anders bestaat hier niet: de actor is altijd de aangemelde gebruiker.
         raise HubError(422, "actor_past_niet", "actor in het voorstel past niet bij de aangemelde gebruiker.")
+    if request.query_params and body.action_id.strip().lower().startswith("mso."):
+        raise HubError(422, "parameters_ongeldig", "Een MSO-voorstel accepteert uitsluitend de gebonden invoervelden.")
     service.voorcontrole(db, body.action_id, body.target, body.parameters, principal)
 
     def werk() -> tuple[int, dict[str, Any]]:
@@ -207,6 +210,7 @@ def propose(
             principal,
             request_id=idem.key,
             action_id=body.action_id,
+            adapter_link_id=body.adapter_link_id,
             target=body.target,
             parameters=body.parameters,
             reason=body.reason.strip(),
@@ -259,6 +263,17 @@ def get_action(request_id: uuid.UUID, db: DB, _: Viewer) -> dict[str, Any]:
     return service.weergave(db, service.haal(db, request_id))
 
 
+@router.get("/actions/{request_id}/open-in-mso", summary="Oorspronkelijke wijziging openen in MSO")
+def open_in_mso(request_id: uuid.UUID, db: DB, _: Viewer, settings: SettingsDep) -> RedirectResponse:
+    req = service.haal(db, request_id)
+    if req.action_id not in (mso.SAB, mso.QB) or not req.preview_hash:
+        raise HubError(404, "not_found", "Deze actie heeft geen MSO-wijziging.")
+    url = mso.teruglink(db, settings, req.preview["huidig"]["mso_binding"], req.target["change_id"])
+    return RedirectResponse(
+        url, status_code=303, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+    )
+
+
 # ------------------------------------------------------------------ goedkeuren, afwijzen, uitvoeren
 @router.post(
     "/actions/{request_id}/approve",
@@ -275,8 +290,11 @@ def approve(
     principal: Admin,
     idem: Idem,
 ) -> JSONResponse:
+    req = service.haal(db, request_id, vergrendel=True)
+    if req.action_id in (mso.SAB, mso.QB) and request.query_params:
+        raise HubError(422, "parameters_ongeldig", "De MSO-goedkeuring accepteert alleen de drie gebonden velden.")
+
     def werk() -> tuple[int, dict[str, Any]]:
-        req = service.haal(db, request_id, vergrendel=True)
         plannen.hercontroleer(db, settings, keyring, req)
         return 200, service.keur_goed(
             db,
@@ -324,9 +342,12 @@ def execute(
     keyring: KeyRingDep,
     principal: Operator,
     idem: Idem,
+    body: dict[str, Any] | None = None,
 ) -> JSONResponse:
     # Gebruik de opgeslagen actie en de huidige rol, ook bij een idempotente herhaling.
     req = service.haal(db, request_id, vergrendel=True)
+    if req.action_id.startswith("mso.") and (body or request.query_params):
+        raise HubError(422, "parameters_ongeldig", "De uitvoering accepteert uitsluitend het goedgekeurde voorstel.")
     service.controleer_kloonrol(req.action_id, principal)
 
     def werk() -> tuple[int, dict[str, Any]]:

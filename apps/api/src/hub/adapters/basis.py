@@ -20,7 +20,7 @@ type Status = Literal["healthy", "unknown", "degraded", "down"]
 
 MAX_AGE_S = 900
 MAX_RESPONSE_BYTES = 64 * 1024
-MSO_APP_ID = "media-source-optimizer"
+MSO_APP_ID: Literal["media-source-optimizer"] = "media-source-optimizer"
 PUBLIC_PROBES = {
     # MediaGuard heeft hier geen toelating. Ook de openbare health-route voert een schemacontrole uit.
     MSO_APP_ID: "/healthz",
