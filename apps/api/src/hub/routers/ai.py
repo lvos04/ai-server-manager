@@ -207,6 +207,8 @@ def maak_plan(
 def ontwerp_flow(body: flowconcept.FlowConcept, db: DB, principal: Operator, idem: Idem) -> JSONResponse:
     if (replay := idem.replay()) is not None:
         return replay
+    uit = flowconcept.voorstel(body, idem.key)
+    passend, afwijkend = flowconcept.meet(body, uit["concept"])
     audit.record(
         db,
         actor_type="user",
@@ -214,9 +216,32 @@ def ontwerp_flow(body: flowconcept.FlowConcept, db: DB, principal: Operator, ide
         action="ai.flow.drafted",
         target_type="flowconcept",
         target_id=str(idem.key),
-        details={"gebeurtenis": body.wanneer},
+        details={"gebeurtenis": body.wanneer, "maker": principal.id, "passend": passend, "afwijkend": afwijkend},
     )
-    return idem.save(200, flowconcept.voorstel(body, idem.key))
+    return idem.save(200, {**uit, "concept_id": str(idem.key)})
+
+
+@router.get("/flowconcept/{concept_id}/zandbak", summary="Lees de gemeten lokale proef van je eigen flowconcept")
+def zandbak(concept_id: uuid.UUID, db: DB, principal: Operator) -> flowconcept.ZandbakUit:
+    proef = db.scalar(
+        select(AuditEvent)
+        .where(
+            AuditEvent.action == "ai.flow.drafted",
+            AuditEvent.target_id == str(concept_id),
+            AuditEvent.details["maker"].astext == principal.id,
+        )
+        .order_by(AuditEvent.id.desc())
+        .limit(1)
+    )
+    if proef is None:
+        raise HubError(404, "not_found", "Geen zandbakmeting voor dit concept.")
+    return flowconcept.ZandbakUit(
+        concept_id=concept_id,
+        wanneer=proef.details["gebeurtenis"],
+        passend=proef.details["passend"],
+        afwijkend=proef.details["afwijkend"],
+        observed_at=proef.at,
+    )
 
 
 @router.get("/feedback/{incident_id}", summary="Lees eigen feedback en de beoordeling van dit runbook")

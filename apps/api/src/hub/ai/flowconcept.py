@@ -7,10 +7,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from hub.timeutil import UtcDateTime
+
+Gebeurtenis = Literal["app.health.changed", "alert.instance.fired", "backup.run.failed"]
+
 
 class FlowConcept(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    wanneer: Literal["app.health.changed", "alert.instance.fired", "backup.run.failed"]
+    wanneer: Gebeurtenis
     dan: Literal["toon_eventtype"]
 
 
@@ -64,3 +68,49 @@ def voorstel(concept: FlowConcept, sleutel: uuid.UUID) -> dict[str, Any]:
             },
         ],
     }
+
+
+class ZandbakUit(BaseModel):
+    concept_id: uuid.UUID
+    wanneer: Gebeurtenis
+    passend: int | None
+    afwijkend: int | None
+    observed_at: UtcDateTime
+
+
+def meet(concept: FlowConcept, nodes: list[dict[str, Any]]) -> tuple[int | None, int | None]:
+    """Simuleer uitsluitend de verbindingen inject → gelijkheidsfilter → lokale debuguitgang."""
+    if [n.get("type") for n in nodes] != ["tab", "inject", "switch", "debug"]:
+        return None, None
+    tab, inject, keuze, debug = nodes
+    if not (
+        tab.get("disabled") is True
+        and tab.get("label") == concept.wanneer
+        and all(n.get("z") == tab["id"] for n in (inject, keuze, debug))
+        and inject.get("wires") == [[keuze["id"]]]
+        and keuze.get("wires") == [[debug["id"]]]
+        and debug.get("wires") == []
+        and inject.get("once") is False
+        and inject.get("repeat") == ""
+        and keuze.get("propertyType") == "msg"
+        and keuze.get("property") == "event_type"
+        and debug.get("active") is True
+        and debug.get("tosidebar") is True
+        and debug.get("console") is False
+        and debug.get("tostatus") is False
+        and debug.get("targetType") == "msg"
+        and debug.get("complete") == "event_type"
+    ):
+        return None, None
+    props, regels = inject.get("props"), keuze.get("rules")
+    if props != [{"p": "event_type", "v": concept.wanneer, "vt": "str"}] or not isinstance(regels, list):
+        return None, None
+    if (
+        len(regels) != 1
+        or not isinstance(regels[0], dict)
+        or regels[0].get("t") != "eq"
+        or regels[0].get("vt") != "str"
+    ):
+        return None, None
+    filterwaarde = regels[0].get("v")
+    return int(props[0]["v"] == filterwaarde), int("zandbak.controle" == filterwaarde)
