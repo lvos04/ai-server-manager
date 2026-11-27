@@ -110,19 +110,33 @@ test("een beheerder beoordeelt een incident en wist uitsluitend de eigen feedbac
   await page.getByRole("link", { name: "Beoordeel dit incidentadvies" }).click();
   const feedback = page.getByRole("region", { name: "Feedback op het incidentadvies" });
   await expect(feedback.getByRole("status")).toHaveText("Je hebt geen feedback bij dit incident.");
+  // De Hub schrijft de waardering, maar het eerste antwoord bereikt de browser niet.
+  let onderbreek = true;
+  await page.route(`**${pad}`, async route => {
+    if (!onderbreek || route.request().method() !== "PUT") return route.continue();
+    onderbreek = false;
+    expect((await route.fetch()).status()).toBe(200);
+    await route.abort("connectionreset");
+  });
   const bewaard = page.waitForRequest(r => new URL(r.url()).pathname === pad && r.method() === "PUT");
   await feedback.getByRole("button", { name: "Bruikbaar", exact: true }).click();
-  expect((await bewaard).postDataJSON()).toEqual({ waardering: "bruikbaar", alleen_waardering: true });
+  const eerste = await bewaard;
+  expect(eerste.postDataJSON()).toEqual({ waardering: "bruikbaar", alleen_waardering: true });
+  await expect(feedback.getByRole("alert")).toContainText("Geen bevestiging ontvangen voor de feedbackwijziging");
   await expect(feedback.getByRole("status")).toHaveText("Je beoordeling · Bruikbaar");
+  const nieuweKeuze = page.waitForRequest(r => new URL(r.url()).pathname === pad && r.method() === "PUT");
+  await feedback.getByRole("button", { name: "Onbruikbaar", exact: true }).click();
+  expect((await nieuweKeuze).headers()["idempotency-key"]).not.toEqual(eerste.headers()["idempotency-key"]);
+  await expect(feedback.getByRole("status")).toHaveText("Je beoordeling · Onbruikbaar");
   await feedback.getByRole("button", { name: "Verwijder feedbackdata" }).click();
   const dialoog = page.getByRole("alertdialog");
   await expect(dialoog).toContainText("je eigen beoordeling en toelichting bij dit incident");
   await dialoog.getByRole("button", { name: "Annuleren" }).click();
-  expect(wijzigingen).toEqual(["PUT"]);
+  expect(wijzigingen).toEqual(["PUT", "PUT"]);
   await feedback.getByRole("button", { name: "Verwijder feedbackdata" }).click();
   await dialoog.getByRole("button", { name: "Verwijder mijn feedback" }).click();
   await expect(feedback.getByRole("status")).toHaveText("Je hebt geen feedback bij dit incident.");
-  expect(wijzigingen).toEqual(["PUT", "DELETE"]);
+  expect(wijzigingen).toEqual(["PUT", "PUT", "DELETE"]);
   expect((await page.request.get(pad)).status()).toBe(200);
 });
 

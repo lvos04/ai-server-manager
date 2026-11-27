@@ -4,12 +4,14 @@ import { useCallback, useRef, useState } from "react";
 import { apiRequest, HubApiError, type Method } from "./api";
 import { uuidv4 } from "./uuid";
 
+type ActionOptions = { method?: Method; body?: unknown; ifMatch?: string | null; variant?: string };
+
 export interface ActionState<T> {
   busy: boolean;
   error: HubApiError | null;
   result: T | null;
   /** Voert de mutatie uit; bij een herhaalde poging van dezelfde handeling wordt dezelfde Idempotency-Key gebruikt. */
-  run: (path: string, opts?: { method?: Method; body?: unknown; ifMatch?: string | null }) => Promise<T | null>;
+  run: (path: string, opts?: ActionOptions) => Promise<T | null>;
   reset: () => void;
 }
 
@@ -22,7 +24,13 @@ export function useAction<T = unknown>(): ActionState<T> {
   const [error, setError] = useState<HubApiError | null>(null);
   const [result, setResult] = useState<T | null>(null);
   const key = useRef<string>(uuidv4());
-  const run = useCallback(async (path: string, opts: { method?: Method; body?: unknown; ifMatch?: string | null } = {}) => {
+  const variant = useRef<string | undefined>(undefined);
+  const run = useCallback(async (path: string, opts: ActionOptions = {}) => {
+    // Een andere keuze na een verbindingsfout is een nieuwe handeling.
+    if (variant.current !== opts.variant) {
+      variant.current = opts.variant;
+      key.current = uuidv4();
+    }
     setBusy(true);
     setError(null);
     try {

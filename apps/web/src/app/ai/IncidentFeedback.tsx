@@ -24,23 +24,24 @@ function Beoordeling({ id }: { id: string }) {
   const lezing = useMeting<Feedback>(pad);
   // Het feedbackregister levert de stand bij uitlezen, geen afzonderlijke datum van de beoordeling.
   const bron = useBronstand(lezing, lezing.lastOk);
-  const opslaan = useAction(), wissen = useAction();
+  const wijziging = useAction();
+  const [laatste, kiesHandeling] = useState<"opslaan" | "verwijderen">("opslaan");
   const [dialoog, open] = useState(false);
   const wisknop = useRef<HTMLButtonElement>(null);
   const eigen = bron.data?.eigen;
   const geldig = eigen === null || (!!eigen && Object.hasOwn(waarderingen, eigen.waardering));
   const ervaring = bron.data?.ervaring;
-  const beschikbaar = geldig && !bron.stale && !bron.loading && !bron.error && !opslaan.busy && !wissen.busy;
+  const beschikbaar = geldig && !bron.stale && !bron.loading && !bron.error && !wijziging.busy;
   async function bewaar(waardering: Waardering) {
     if (!beschikbaar || eigen?.waardering === waardering) return;
-    wissen.reset();
-    await opslaan.run(pad, { method: "PUT", body: { waardering, alleen_waardering: true } });
+    kiesHandeling("opslaan");
+    await wijziging.run(pad, { method: "PUT", body: { waardering, alleen_waardering: true }, variant: waardering });
     await bron.reload();
   }
   async function verwijder() {
     if (!beschikbaar || !eigen) return;
-    opslaan.reset();
-    await wissen.run(pad, { method: "DELETE" });
+    kiesHandeling("verwijderen");
+    await wijziging.run(pad, { method: "DELETE", variant: "verwijderen" });
     await bron.reload();
   }
   return <section className={bronKaart(bron.stale)} aria-labelledby="feedback-titel">
@@ -63,8 +64,8 @@ function Beoordeling({ id }: { id: string }) {
       {bron.stale && <p>Lees de feedback opnieuw om je beoordeling te wijzigen.</p>}
       <Freshness bron="Hub · feedbackregister" label="Uitgelezen" observedAt={bron.bronTijd} verouderd={bron.stale} />
     </>}
-    {opslaan.error && <ErrorPanel error={opslaan.error} title="Feedback opslaan mislukt" />}
-    {wissen.error && <ErrorPanel error={wissen.error} title="Feedback verwijderen mislukt" />}
+    {wijziging.error && <ErrorPanel error={wijziging.error} title={wijziging.error.status === 0
+      ? "Geen bevestiging ontvangen voor de feedbackwijziging" : `Feedback ${laatste} mislukt`} />}
     <BevestigDialoog open={dialoog && beschikbaar && !!eigen} onOpenChange={open} titel="Je feedback bij dit incident verwijderen?"
       bevestig="Verwijder mijn feedback" gevaar terugNaar={wisknop} onBevestig={() => void verwijder()}>
       <p>Je verwijdert je eigen beoordeling en toelichting bij dit incident. De Hub bewaart het incident, het auditspoor en de logboeken.</p>
