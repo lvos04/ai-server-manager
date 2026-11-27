@@ -42,7 +42,12 @@ def opslaan(db: Session, budget: Stroombudget, actor: str, nu: datetime, if_matc
     if if_match is not None:
         bestaand = ingesteld(db, vergrendel=True)
         if bestaand is None or if_match.strip() not in ("*", etag(bestaand)):
-            raise HubError(412, "precondition_failed", "Het stroombudget is intussen gewijzigd. Laad het opnieuw.")
+            raise HubError(
+                412,
+                "precondition_failed",
+                "Het stroombudget is intussen gewijzigd. Laad het opnieuw.",
+                {"huidige_etag": etag(bestaand)} if bestaand is not None else {},
+            )
     waarden = {"waarde": budget.model_dump(mode="json"), "gewijzigd_door": actor, "gewijzigd_op": nu}
     db.execute(
         insert(HubSetting)

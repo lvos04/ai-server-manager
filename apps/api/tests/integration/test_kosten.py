@@ -221,7 +221,11 @@ def test_budget_vanaf_waarneming_tot_verzending_en_bestaande_data(
                 == 1
             )
         assert admin.get(BUDGET).headers["ETag"] == geplaatst.headers["ETag"]
-        assert admin.put(BUDGET, json=grens, headers={**idem(), "If-Match": '"verouderd"'}).status_code == 412
+        conflict = admin.put(BUDGET, json={**grens, "grens": "8.00"}, headers={**idem(), "If-Match": '"verouderd"'})
+        assert conflict.status_code == 412
+        gelezen = admin.get(BUDGET)
+        assert conflict.json()["details"]["huidige_etag"] == gelezen.headers["ETag"] == geplaatst.headers["ETag"]
+        assert gelezen.json() == geplaatst.json()
 
         b14.zonder_meter = True
         assert admin.get(LEES, params=PARAMS).json()["budgetstatus"] == "onbekend"
