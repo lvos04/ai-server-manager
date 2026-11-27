@@ -62,6 +62,8 @@ describe("Huis", () => {
     };
     const html = renderToStaticMarkup(<Page />);
     expect(html).toContain("Laatst bekend");
+    expect(html).toContain("De leesverbinding is niet beschikbaar.");
+    expect(html).not.toContain("my_house antwoordt niet.");
     expect(html).toContain("20,5");
     expect(html).toContain("Opnieuw proberen");
     expect(html).not.toContain("Open in my_house");

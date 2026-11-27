@@ -352,6 +352,7 @@ const ACTIE_FOUT: Record<string, string> = {
   invalid_setup_code: "Setupcode onjuist of verlopen. Herstart de app voor een nieuwe code.",
   invalid_credentials: "Gebruikersnaam of wachtwoord onjuist.",
   service_unreachable: "De gekoppelde dienst is niet bereikbaar. Controleer de verbinding.",
+  my_house_unavailable: "De leesverbinding is niet beschikbaar.",
   unlink_refused: "De dienst heeft het ontkoppelen geweigerd.",
   unauthorized: "Meld je opnieuw aan.",
   forbidden: "Je hebt geen recht voor deze handeling.",

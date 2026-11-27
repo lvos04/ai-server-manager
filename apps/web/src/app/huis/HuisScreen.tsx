@@ -262,7 +262,10 @@ function HuisLijst({ cursors, vorige, volgende }: {
   const { data, error, loading, stale, reload } = useApi<{ items: string[]; next_cursor: string | null }>(
     `${ADAPTERS}/my-house?${query}`, 60_000, verbindingsuitval,
   );
-  if (error && !verbindingsuitval(error)) return <ErrorPanel error={error} onRetry={reload} />;
+  if (error && !verbindingsuitval(error)) {
+    const geenLeesrecht = error.status === 403 && error.code === "forbidden";
+    return <ErrorPanel error={error} onRetry={reload} vast={geenLeesrecht ? () => "Leesrecht geweigerd." : undefined} />;
+  }
   const next = data?.next_cursor;
   return (
     <div className="flex flex-col gap-6">
