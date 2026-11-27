@@ -977,6 +977,8 @@ def test_link(
         row.laatste_status = measurement.status
         row.observed_at = measurement.observed_at
         row.max_age_s = basis.MAX_AGE_S
+        if row.app_id == jelly_leon.APP_ID and measurement.geldig_tot is not None:
+            row.max_age_s = int((measurement.geldig_tot - measurement.observed_at).total_seconds())
     row.version += 1
     if row.app_id == my_house.APP_ID:
         _record_health_measurement(db, row, utcnow())

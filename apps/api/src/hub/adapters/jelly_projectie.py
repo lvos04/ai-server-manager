@@ -82,6 +82,8 @@ GEVOELIG = {
     "address",
     "adres",
     "hostname",
+    "email",
+    "mail",
     "url",
     "uri",
     "token",
@@ -99,6 +101,7 @@ SAMENGESTELD = (
     "name",
     "naam",
     "path",
+    "pad",
     "address",
     "adres",
     "url",
@@ -154,9 +157,7 @@ def tijd(value: Any) -> datetime:
 
 
 def cursor(value: Any) -> str | None:
-    if value is None or (
-        isinstance(value, str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,18})", value) and int(value) < 2**63
-    ):
+    if value is None or (isinstance(value, str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,17})", value)):
         return value
     raise onjuist()
 

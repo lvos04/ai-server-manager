@@ -42,7 +42,8 @@ def test_bevinding_en_opaak_id() -> None:
 
 
 @pytest.mark.parametrize(
-    "veld", ["originalTitle", "library_path", "Gebruikersnaam", "fileName", "ipAddress", "item_id"]
+    "veld",
+    ["originalTitle", "library_path", "bestandspad", "e-mail", "Gebruikersnaam", "fileName", "ipAddress", "item_id"],
 )
 def test_privacycontrole_kijkt_ook_in_onbekende_geneste_velden(veld: str) -> None:
     with pytest.raises(OutboundError, match="bron_privacyveld"):
@@ -52,10 +53,10 @@ def test_privacycontrole_kijkt_ook_in_onbekende_geneste_velden(veld: str) -> Non
 def test_een_tijdstempel_heeft_een_tijdzone_en_een_cursor_is_begrensd() -> None:
     with pytest.raises(OutboundError):
         projectie.tijd("2026-01-02")
-    for waarde in ("-1", "01", str(2**63), "volgende/pagina", 3):
+    for waarde in ("-1", "01", "1" * 19, str(2**63), "volgende/pagina", 3):
         with pytest.raises(OutboundError):
             projectie.cursor(waarde)
-    assert projectie.cursor("1") == "1"
+    assert projectie.cursor("1" * 18) == "1" * 18
 
 
 def test_geneste_verdeling_heeft_een_eigen_veldkeuze() -> None:

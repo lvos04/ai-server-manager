@@ -173,6 +173,54 @@ def test_migratie_naar_head_op_een_gevulde_database_verliest_niets(lege_db: str)
         engine.dispose()
 
 
+def test_jelly_cursor_en_kijkgegevens_blijven_bij_een_terugstap_beschikbaar(lege_db: str) -> None:
+    """Meet de volledige proefrij per kijker en de MediaGuard-voortgang vóór en na beide migratierichtingen."""
+    migrations.upgrade(lege_db, "0030")
+    engine = sa.create_engine(lege_db)
+    try:
+        _vul(engine)
+        with engine.begin() as conn:
+            ids = conn.scalars(sa.text("SELECT id FROM adapter_link ORDER BY id")).all()
+            assert len(ids) == RIJEN
+            conn.execute(
+                sa.text(
+                    "CREATE TABLE proef_kijk (gebruiker int PRIMARY KEY, gezien bool, hervat int, "
+                    "favoriet bool, beoordeling int, audio int, ondertitel int)"
+                )
+            )
+            conn.execute(
+                sa.text("INSERT INTO proef_kijk VALUES (1, true, 120, false, 8, 2, 1), (2, false, 345, true, 7, 1, 3)")
+            )
+            conn.execute(sa.text("CREATE TABLE proef_mediaguard (taak int PRIMARY KEY, voortgang int)"))
+            conn.execute(sa.text("INSERT INTO proef_mediaguard VALUES (1, 17), (2, 41)"))
+
+        def meting() -> tuple[list[Any], list[Any]]:
+            with engine.connect() as conn:
+                return (
+                    list(conn.execute(sa.text("SELECT * FROM proef_kijk ORDER BY gebruiker"))),
+                    list(conn.execute(sa.text("SELECT * FROM proef_mediaguard ORDER BY taak"))),
+                )
+
+        voor = meting()
+        assert [len(rijen) for rijen in voor] == [2, 2]
+        migrations.upgrade(lege_db, "0031")
+        assert meting() == voor
+        with engine.begin() as conn:
+            conn.execute(sa.text("UPDATE adapter_link SET jelly_event_cursor = '17' WHERE id = :id"), {"id": ids[0]})
+        migrations.downgrade(lege_db, "0030")
+        assert meting() == voor
+        migrations.upgrade(lege_db, "0031")
+        assert meting() == voor
+        with engine.connect() as conn:
+            assert conn.scalars(sa.text("SELECT jelly_event_cursor FROM adapter_link ORDER BY id")).all() == [
+                "17",
+                None,
+                None,
+            ]
+    finally:
+        engine.dispose()
+
+
 def test_planregistratie_overleeft_terugmigratie_onder_0022(lege_db: str) -> None:
     """R-HARDE-EIS-1: een bevestigde installatie onder 0022 behoudt bij 0022 -> 0021 -> 0022 haar registratie."""
     from hub.models import CatalogPlan

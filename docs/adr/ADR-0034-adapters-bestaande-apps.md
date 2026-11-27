@@ -408,5 +408,7 @@ Het transport controleert de verbonden peer en het TLS-certificaat voor de beves
 Elke connectorlezing gebruikt een nieuw dienst-JWT voor `jelly-leon` met de geregistreerde UUID.
 De Hub haalt events periodiek op. Eén transactie bewaart de geredigeerde events en hun cursor.
 De bestaande inbox herkent herhaalde event-ID's. Bij een ongeldig event blijft de cursor op de
-vorige pagina staan. Een ontbrekende pin houdt de gezondheid onbekend. Een meting vervalt na
-vijftien minuten. De Hub geeft een geweigerd recht als 403 en een ontbrekende mogelijkheid als 501 door.
+vorige pagina staan. Een terugstap naar de vorige Hub-versie bewaart een gevulde cursor op
+dezelfde koppelrij. Een ontbrekende pin houdt de gezondheid onbekend. De adapter leest de
+leesrechten en vervaltermijn uit de discovery van de plugin. Hij geeft alleen actieve, toegelaten
+itemtypen door. Een meting vervalt op de kortste termijn van de plugin en vijftien minuten. De Hub geeft een geweigerd recht als 403 en een ontbrekende mogelijkheid als 501 door.

@@ -50,6 +50,8 @@ class Sim:
     token: str = field(default_factory=secrets.token_urlsafe, repr=False)
     user_id: UUID = field(default_factory=uuid4)
     beheer: bool = False
+    actief: bool | None = True
+    soorten: set[str] = field(default_factory=lambda: {"quality_summary", "backups"})
     link: str | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     na: str | None = None
@@ -62,9 +64,10 @@ class Sim:
             if auth != f'MediaBrowser Token="{self.token}"':
                 return Reply(401)
             if path == "/Users/Me":
-                return Reply(
-                    200, {"Id": str(self.user_id), "Policy": {"IsAdministrator": self.beheer}, "Name": "Proeflezer"}
-                )
+                beleid = {"IsAdministrator": self.beheer}
+                if self.actief is not None:
+                    beleid["IsDisabled"] = not self.actief
+                return Reply(200, {"Id": str(self.user_id), "Policy": beleid, "Name": "Proeflezer"})
             return Reply(200, {"MovieCount": 3, "SeriesCount": 2, "onbekend_extra": 99})
         try:
             claims = jwt.decode(
@@ -90,6 +93,19 @@ class Sim:
             return self.resultaat
         route = urlsplit(path)
         query = parse_qs(route.query)
+        if route.path == "/connector/v1/discover":
+            return Reply(
+                200,
+                {
+                    "app_id": "jelly-leon",
+                    "schema_version": "1.0",
+                    "source_version": "1.2.3-jl.4",
+                    "capabilities": ["read"],
+                    "permissions": ["health:read", "events:read", *(f"items:{s}:read" for s in self.soorten)],
+                    "limits": {"max_age_s": dict.fromkeys(["health", *self.soorten], 90)},
+                    "timestamp_utc": iso(utcnow()),
+                },
+            )
         if route.path == "/connector/v1/items":
             return Reply(
                 200, {"type": query["type"][0], "items": [self.data], "observed_at": iso(utcnow()), "next_cursor": None}
@@ -174,10 +190,17 @@ def sim(admin: Any, app: Any, settings: Any, tmp_path: Path, monkeypatch: pytest
 
 def test_beide_leeswegen_rol_privacy_en_kluis(admin: Any, app: Any, sim: Sim, caplog: pytest.LogCaptureFixture) -> None:
     assert admin.get(PLUGIN).json()["items"] == []
+    for soort in ("enrollment-tokens", "pairing-codes"):
+        assert admin.post(f"/api/v1/services/{soort}", json={"app_id": "jelly-leon"}).status_code == 422
     sim.beheer = True
     response = admin.post(ROUTE, json=sim.doel, headers={**idem(), "X-Adapter-Credential": sim.token})
     assert response.status_code == 422 and response.json()["details"]["reason"] == "bron_recht_ongeldig"
     sim.beheer = False
+    for actief in (None, False):
+        sim.actief = actief
+        response = admin.post(ROUTE, json=sim.doel, headers={**idem(), "X-Adapter-Credential": sim.token})
+        assert response.status_code == 422 and response.json()["details"]["reason"] == "bron_recht_ongeldig"
+    sim.actief = True
     pad = sim.koppel(admin)
     assert admin.get(PLUGIN).json()["items"] == [{"installatie": "jelly-leon", "service_id": sim.link}]
     assert admin.get(pad + "/jelly-leon/bibliotheek").json() == {"MovieCount": 3, "SeriesCount": 2}
@@ -188,7 +211,17 @@ def test_beide_leeswegen_rol_privacy_en_kluis(admin: Any, app: Any, sim: Sim, ca
     sim.beheer = False
     lees = pad + "/jelly-leon/items?type=quality_summary"
     assert admin.get(lees).json()["items"] == [{"id": "totaal", "scans": 4}]
-    sim.data["observed_at"] = iso(utcnow() - timedelta(hours=1))
+    assert admin.post(pad + "/test", headers=idem()).status_code == 200
+    assert admin.get(pad).json()["gezondheid"]["status"] == "healthy"
+    with app.state.sessionmaker() as db:
+        assert db.get(AdapterLink, UUID(sim.link)).max_age_s == 90
+    assert admin.get(pad + "/jelly-leon/items?type=device").status_code == 501
+    assert not any("type=device" in path for _, path in sim.plugin.verzoeken)
+    sim.data["observed_at"] = None
+    assert admin.get(lees).json()["meting"]["reason_code"] == "meettijd_onbekend"
+    sim.data["observed_at"] = iso(utcnow() + timedelta(minutes=3))
+    assert admin.get(lees).json()["meting"]["reason_code"] == "meettijd_onbekend"
+    sim.data["observed_at"] = iso(utcnow() - timedelta(minutes=2))
     assert admin.get(lees).json()["meting"]["status"] == "unknown"
     for key in ("title", "path", "DeviceName", "ip_address"):
         sim.data["extra"] = [{"detail": {key: "verboden-proefwaarde"}}]
@@ -234,6 +267,8 @@ def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> 
     status = admin.get(pad).json()
     assert status["verbinding"]["status"] == status["gezondheid"]["status"] == "unknown"
     assert status["verbinding"]["reason_code"] == "not_linked"
+    sim.resultaat = Reply(401, {"reason": "not_linked"})
+    assert admin.get(lees).json()["code"] == "not_linked"
     sim.resultaat = Reply(501, {"code": "capability_unavailable"})
     assert admin.get(lees).status_code == 501
     sim.resultaat = Reply(403, {"code": "forbidden"})
@@ -285,7 +320,11 @@ def test_worker_cursor_en_inbox_zijn_een_transactie(admin: Any, app: Any, settin
     assert poll() == {"nieuw": 1, "mislukt": 0}
     sim.events, sim.na = [eerste, _event()], "3"
     assert poll() == {"nieuw": 1, "mislukt": 0}
-    assert ("GET", "/connector/v1/events?cursor=1&limit=100") in sim.plugin.verzoeken
+    assert any(
+        urlsplit(path).path == "/connector/v1/events"
+        and parse_qs(urlsplit(path).query) == {"cursor": ["1"], "limit": ["100"]}
+        for _, path in sim.plugin.verzoeken
+    )
     tweede = _event()
     sim.events, sim.na = [tweede, {**_event(), "source_app": "andere"}], "5"
     assert poll() == {"nieuw": 0, "mislukt": 1}

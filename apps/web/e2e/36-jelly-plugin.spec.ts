@@ -15,7 +15,7 @@ test("beheerder kopieert de publieke set en dienst-ID van de bevestigde plugin",
   await expect(blok.getByRole("heading", { name: "Proefinstallatie" })).toBeVisible();
   const publiek = await (await page.request.get("/api/v1/auth/keyset")).json();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const set = blok.getByRole("button", { name: "Kopiëren: Hub-sleutelset voor de plugin" });
+  const set = blok.getByRole("button", { name: /^Kopiëren\s*:\s*Hub-sleutelset voor de plugin$/ });
   await set.focus();
   await page.keyboard.press("Enter");
   await expect(blok.getByText("Gekopieerd.", { exact: true })).toBeVisible();
@@ -23,12 +23,12 @@ test("beheerder kopieert de publieke set en dienst-ID van de bevestigde plugin",
     jwks: publiek.jwks, policy_public_key: publiek.policy_public_key, keyset_fingerprint: publiek.keyset_fingerprint, service_id: id,
   });
   await page.keyboard.press("Tab");
-  const dienst = blok.getByRole("button", { name: "Kopiëren: Dienst-ID voor de plugin" });
+  const dienst = blok.getByRole("button", { name: /^Kopiëren\s*:\s*Dienst-ID voor de plugin$/ });
   await expect(dienst).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(id);
   await page.keyboard.press("Tab");
-  await expect(blok.getByRole("button", { name: "Kopiëren: Te vergelijken vingerafdruk" })).toBeFocused();
+  await expect(blok.getByRole("button", { name: /^Kopiëren\s*:\s*Te vergelijken vingerafdruk$/ })).toBeFocused();
   for (const thema of ["licht", "donker"] as const) {
     await setTheme(page, thema);
     await expectNoHorizontalScroll(page, "Jelly Leon-plugin");

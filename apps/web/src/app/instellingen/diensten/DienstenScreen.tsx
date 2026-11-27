@@ -189,8 +189,8 @@ export function JellyPlugin({ ks, register }: { ks: Keyset; register: ApiState<P
         register.loading || !data ? <Loading text="Pluginregistraties ophalen…" /> :
         !data.geldig_tot || !(Date.parse(data.geldig_tot) > nu) ? <p><Link href="/server">Vernieuw de inventaris</Link> om de installatie te bevestigen.</p> :
         !data.items.length ? <p>Koppel eerst de Jelly Leon-installatie onder <a href="#bestaande-apps">Bestaande apps</a>.</p> :
-        data.items.map((rij) => (
-          <div key={rij.installatie} className="flex min-w-0 flex-col gap-2">
+        data.items.map((rij, index) => (
+          <div key={rij.service_id ?? `onbevestigd-${index}`} className="flex min-w-0 flex-col gap-2">
             <h3>{rij.installatie}</h3>
             {rij.service_id ? <>
               <p>Plak de sleutelset en de dienst-ID in het Jellyfin-dashboard. Vergelijk daar de vingerafdruk met die van de Hub voordat je bevestigt.</p>
