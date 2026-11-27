@@ -2,7 +2,7 @@
 
 import { OctagonX, RotateCw, WifiOff } from "lucide-react";
 import Link from "next/link";
-import { toonbareFout, vasteFoutcode } from "@/lib/acties";
+import { toonbareFout, vasteFout } from "@/lib/acties";
 import { HubApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KopieerVeld } from "./KopieerVeld";
@@ -10,7 +10,7 @@ import { Button } from "./ui/button";
 
 /**
  * Foutpaneel (C-14): wat er gebeurde → waarom + wat je kunt doen → Code → Trace-ID (kopieerbaar) → Opnieuw proberen
- * → Technische details. Nooit geheimen. `role="alert"` alleen bij een nieuwe fout (`alert`), anders gewoon tekst.
+ * Alleen vaste teksten en een gevalideerde trace-ID. `role="alert"` alleen bij een nieuwe fout (`alert`).
  */
 export function ErrorPanel({
   error,
@@ -19,7 +19,7 @@ export function ErrorPanel({
   alert = true,
   className,
   kind,
-  vast,
+  vast = vasteFout,
 }: {
   error: unknown;
   onRetry?: () => void;
@@ -27,14 +27,14 @@ export function ErrorPanel({
   alert?: boolean;
   className?: string;
   kind?: boolean;
-  /** Vaste tekst per code in plaats van het serverbericht; dan ook geen `details` in de DOM (ontwerp P2 "Zichtbare gegevens"). */
+  /** Vaste schermspecifieke uitleg voor een bekende foutcode. */
   vast?: (error: unknown) => string;
 }) {
-  const toonbaar = vast ? toonbareFout(error) : error;
+  const toonbaar = toonbareFout(error);
   const e = toonbaar instanceof HubApiError ? toonbaar : null;
-  const code = e?.code ?? (vast ? "onbekend" : undefined);
+  const code = e?.code ?? "onbekend";
   const traceId = e?.traceId;
-  const message = vast ? vast(error) : e ? e.message : error instanceof Error ? error.message : "Onbekende fout.";
+  const message = vast(error);
   const offline = e?.code === "network_error" || e?.code === "api_unavailable";
   const Icon = offline ? WifiOff : OctagonX;
   if (kind) {
@@ -44,7 +44,7 @@ export function ErrorPanel({
         <details>
           <summary className="min-h-touch cursor-pointer py-2 font-semibold">Details voor een volwassene</summary>
           <p>
-            Code <code>{code ?? "onbekend"}</code>
+            Code <code>{code}</code>
             {traceId ? (
               <>
                 {" "}
@@ -71,7 +71,7 @@ export function ErrorPanel({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="font-bold">{offline ? "Geen verbinding met de Hub" : title}</p>
         <p>{message}</p>
-        {vasteFoutcode(error) === "hub_keyset_missing" ? (
+        {code === "hub_keyset_missing" ? (
           <Link className="inline-flex min-h-touch items-center font-semibold underline" href="/instellingen/diensten#vingerafdruk-titel">
             Kopieer de publieke sleutelset bij Diensten
           </Link>
@@ -88,12 +88,6 @@ export function ErrorPanel({
               </div>
             </dl>
             {traceId ? <KopieerVeld label="Trace-ID" waarde={traceId} /> : null}
-            {!vast && Object.keys(e.details).length ? (
-              <details>
-                <summary className="min-h-touch cursor-pointer py-2 font-semibold">Technische details</summary>
-                <pre className="overflow-x-auto rounded-sm bg-card p-2 text-sm whitespace-pre-wrap text-foreground">{JSON.stringify(e.details, null, 2)}</pre>
-              </details>
-            ) : null}
           </>
         ) : null}
         {onRetry ? (

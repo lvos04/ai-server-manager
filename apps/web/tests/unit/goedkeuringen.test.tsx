@@ -115,6 +115,25 @@ describe("een MSO-wijziging beoordelen", () => {
 });
 
 describe("vaste fouttekst na een handeling (R-VEILIG-1, RV-8)", () => {
+  it.each([false, true])("houdt vrije invoer uit het standaardpaneel, kindweergave %s", (kind) => {
+    const fout = new HubApiError(403, "proefcode-vrij", "proefbericht-vrij", { bron: "proefdetail-vrij" }, "proeftrace-vrij");
+    const html = renderToStaticMarkup(<ErrorPanel error={fout} kind={kind} />);
+    expect(html).toContain('data-code="onbekend"');
+    for (const tekst of ["proefcode-vrij", "proefbericht-vrij", "proefdetail-vrij", "proeftrace-vrij"]) {
+      expect(html).not.toContain(tekst);
+    }
+  });
+
+  it("toont een vaste uitleg en geldige trace in het standaardpaneel", () => {
+    const trace = "8db21b66-018b-4091-8c47-11fe08dc40d9";
+    const fout = new HubApiError(403, "forbidden", "proefbericht-vrij", {}, trace);
+    const html = renderToStaticMarkup(<ErrorPanel error={fout} />);
+    expect(html).toContain(vasteFout(fout));
+    expect(html).toContain(trace);
+    expect(html).not.toContain("proefbericht-vrij");
+    expect(renderToStaticMarkup(<ErrorPanel error={new Error("proefbericht-vrij")} />)).not.toContain("proefbericht-vrij");
+  });
+
   it.each([
     [409, "uitvoering_geweigerd"],
     [501, "capability_unavailable"],
