@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select
 
 from hub import audit
 from hub.actions import service, updateproef
-from hub.ai import chat, feedback, flowconcept, kennis, plan, runner, tegoed, triage
+from hub.ai import aanbevelingen, chat, feedback, flowconcept, kennis, plan, runner, tegoed, triage
 from hub.deps import DB, Admin, Cursor, Idem, Limit, Operator, SettingsDep, Viewer, decode_cursor, encode_cursor
 from hub.errors import HubError, trace_id_of
 from hub.models import AuditEvent, IdempotencyRecord, IncidentFeedback
@@ -248,6 +248,14 @@ def zandbak(concept_id: uuid.UUID, db: DB, principal: Operator) -> flowconcept.Z
         afwijkend=proef.details["afwijkend"],
         observed_at=proef.at,
     )
+
+
+@router.get("/aanbevelingen", summary="Runbookadviezen met de gemeten tijd tot herstel van het bronincident")
+def lees_aanbevelingen(db: DB, _: Admin, limit: Limit = 50, cursor: Cursor = None) -> aanbevelingen.Aanbevelingen:
+    offset = decode_cursor(cursor) or 0
+    if not 0 <= offset <= 2**31 - 1:
+        raise HubError(400, "invalid_cursor", "Ongeldige cursor.")
+    return aanbevelingen.lees(db, limit, offset)
 
 
 @router.get("/feedback/{incident_id}", summary="Lees eigen feedback en de beoordeling van dit runbook")

@@ -69,6 +69,7 @@ MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/ai/updateplan/{app_id}"): "operator",
     ("POST", "/api/v1/ai/flowconcept"): "operator",
     ("GET", "/api/v1/ai/flowconcept/{concept_id}/zandbak"): "operator",
+    ("GET", "/api/v1/ai/aanbevelingen"): "admin",
     ("GET", "/api/v1/ai/feedback/{incident_id}"): "admin",
     ("PUT", "/api/v1/ai/feedback/{incident_id}"): "admin",
     ("DELETE", "/api/v1/ai/feedback/{incident_id}"): "admin",

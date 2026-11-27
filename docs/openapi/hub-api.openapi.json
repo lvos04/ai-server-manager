@@ -1,6 +1,98 @@
 {
   "components": {
     "schemas": {
+      "Aanbeveling": {
+        "properties": {
+          "actie": {
+            "enum": [
+              "app.restart",
+              "app.rollback"
+            ],
+            "title": "Actie",
+            "type": "string"
+          },
+          "hersteld_op": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hersteld Op"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "seconden_tot_herstel": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconden Tot Herstel"
+          },
+          "uitgevoerd_op": {
+            "title": "Uitgevoerd Op",
+            "type": "string"
+          },
+          "verzoek_id": {
+            "format": "uuid",
+            "title": "Verzoek Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verzoek_id",
+          "incident_id",
+          "actie",
+          "uitgevoerd_op",
+          "hersteld_op",
+          "seconden_tot_herstel"
+        ],
+        "title": "Aanbeveling",
+        "type": "object"
+      },
+      "Aanbevelingen": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Aanbeveling"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "observed_at",
+          "next_cursor"
+        ],
+        "title": "Aanbevelingen",
+        "type": "object"
+      },
       "AanbiederUit": {
         "properties": {
           "bron": {
@@ -7981,6 +8073,71 @@
         "summary": "Adapterverbinding testen (beheerder)",
         "tags": [
           "adapterkoppelingen"
+        ]
+      }
+    },
+    "/api/v1/ai/aanbevelingen": {
+      "get": {
+        "operationId": "lees_aanbevelingen_api_v1_ai_aanbevelingen_get",
+        "parameters": [
+          {
+            "description": "Maximaal 200 per pagina.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Maximaal 200 per pagina.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Cursor uit `next_cursor` van de vorige pagina.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cursor uit `next_cursor` van de vorige pagina.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Aanbevelingen"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runbookadviezen met de gemeten tijd tot herstel van het bronincident",
+        "tags": [
+          "AI-diagnose"
         ]
       }
     },

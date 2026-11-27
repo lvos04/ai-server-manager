@@ -104,7 +104,7 @@ def antwoord(db: Session, settings: Settings, principal: Principal, vraag: ChatV
     regel, _ = triage.beoordeel(db, inc, bron)
     tijdstip: datetime = bron.incident.observed_at
     actueel = 0 <= (nu - tijdstip).total_seconds() <= 900
-    # Alleen vaste regelcodes kunnen als conclusie verschijnen. Ruwe hypothesen, logs en opdrachten hebben geen uitvoerpad.
+    # Alleen vaste regelcodes mogen als conclusie verschijnen.
     bekend = actueel and regel in {
         "proces_gecrasht",
         "av1_stilgevallen",

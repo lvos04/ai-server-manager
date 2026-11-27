@@ -113,4 +113,4 @@ def meet(concept: FlowConcept, nodes: list[dict[str, Any]]) -> tuple[int | None,
     ):
         return None, None
     filterwaarde = regels[0].get("v")
-    return int(props[0]["v"] == filterwaarde), int("zandbak.controle" == filterwaarde)
+    return int(props[0]["v"] == filterwaarde), int(filterwaarde == "zandbak.controle")
