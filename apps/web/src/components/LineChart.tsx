@@ -300,8 +300,8 @@ export function LineChart({
       {punten.length ? (
         <details>
           <summary className="flex min-h-touch cursor-pointer items-center font-semibold">Toon als tabel</summary>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollbaar kader moet focusbaar zijn (axe: scrollable-region-focusable) */}
-          <div className="max-h-72 overflow-y-auto" tabIndex={0} role="region" aria-label={`Tabel: ${titel}`}>
+          {/* Het begrensde scrollkader krijgt toetsenbordfocus. Lange puntteksten scrollen met de pagina. */}
+          <div className={punttekst ? undefined : "max-h-72 overflow-y-auto"} tabIndex={punttekst ? undefined : 0} role="region" aria-label={`Tabel: ${titel}`}>
             <table>
               <caption className="sr-only">{titel}</caption>
               <thead>

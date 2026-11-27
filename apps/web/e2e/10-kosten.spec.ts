@@ -88,7 +88,8 @@ test("Kosten per tijdvak, meter en meetkwaliteit zijn ook met het toetsenbord te
   await expect(grafiek.locator("[aria-live=polite]")).toContainText("≈ € 0,25 · geschat");
   await expect(grafiek.locator("[aria-live=polite]")).toContainText("0 van 1 uur gemeten");
   await plot.press("Escape");
-  await main.getByText("Toon als tabel", { exact: true }).focus();
+  const tabelknop = main.getByText("Toon als tabel", { exact: true });
+  await tabelknop.focus();
   await page.keyboard.press("Enter");
   const tabel = main.getByRole("table", { name: "Stroomkosten per uur" });
   await expect(tabel.getByRole("row")).toHaveCount(26);
@@ -99,8 +100,10 @@ test("Kosten per tijdvak, meter en meetkwaliteit zijn ook met het toetsenbord te
     await expectNoHorizontalScroll(page, "Kosten met geopende tabel");
     await expectTouchTargets(page, "Kosten");
     await expectAccessible(page, "Kosten");
+    await tabelknop.click();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await shot(page, info, "kosten-gevuld-" + thema);
+    await tabelknop.click();
   }
   for (const [periode, dagen] of [["week", 7], ["maand", 31]] as const) {
     await main.getByLabel("Periode", { exact: true }).selectOption(periode);
