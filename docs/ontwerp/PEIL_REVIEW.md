@@ -578,3 +578,19 @@ De strenge schermreview van **Diensten** voor beheerder en kijker gaf exitcode 0
 en 1440 px in licht en donker waren er 24 metingen, nul harde bevindingen en nul axe-overtredingen.
 Het laagste tekstcontrast was 7,61 op 1 voor de beheerder en 8,34 op 1 voor de kijker.
 De laagste waarden voor de focusring waren respectievelijk 5,81 en 8,34 op 1.
+
+## S-P3-160 · Kosten
+
+De review gebruikt de lokale Hub met testgegevens. Voor de grafiek levert de proef een woningdag van
+25 uur, met twee verschillende meetpunten voor 02.00 uur. Met de pijltjestoetsen is bij het geschatte
+punt het bedrag, de bron en de meetdekking uit te lezen. Enter opent de tabel met alle 25 uren.
+De week- en maandstand hebben een rij per kalenderdag. Een ontbrekende meting toont de reden.
+
+Bij de eerste beeldcontrole schoof de vaste mobiele kop over de budgetwaarschuwing op de volledige
+schermafdruk. De browserproef gaat nu vóór de opname naar de bovenkant van het scherm. De grafiektitel
+vermeldt de valuta. Ook één afzonderlijk geschat uur krijgt een hol punt en het woord *geschat*.
+
+Op 27 november 2026 doorliep de browserproef de geopende tabel op 360, 390, 768 en 1440 px.
+De controle op horizontale overloop, de aanraakdoelen en axe bereikten in beide thema’s de
+schermafdruk. In de tweede proef herlaadde een tweede tabblad de budgetinstelling na een geweigerde
+wijziging. De afzonderlijke controles op het foutpaneel zijn aangescherpt om de HTTP-foutcode te toetsen.
