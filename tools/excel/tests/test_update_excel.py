@@ -687,6 +687,26 @@ def _bewijs(map_: Path, regels: list[dict]) -> Path:
     return ev
 
 
+@pytest.mark.parametrize("andere_bron", [False, True])
+def test_handmatige_status_zonder_eigen_bewijsregel_telt(klein, capsys, andere_bron):
+    _vink_af(klein["xlsx"], "Werkpakketten", "B01-001", "Gereed")
+    _vink_af(klein["xlsx"], "Testmatrix", "EX02", "Geslaagd")
+    uit = klein["dir"] / "uit.xlsx"
+    argv = ["--xlsx", str(klein["xlsx"]), "--out", str(uit)]
+    if andere_bron:
+        ev = _bewijs(klein["dir"], [{"id": "EX01", "status": "Bezig"}])
+        argv.extend(["--evidence", str(ev)])
+    assert ue.main(argv) == 0
+    resultaat = json.loads(capsys.readouterr().out)
+    assert resultaat["handmatig_afgevinkt"] == [
+        {"id": "B01-001", "blad": "Werkpakketten", "status": "Gereed"},
+        {"id": "EX02", "blad": "Testmatrix", "status": "Geslaagd"},
+    ]
+    assert resultaat["bijgewerkt_per_blad"]["handmatig_afgevinkt"] == 2
+    assert _cel_xml(uit, 2, "J2") == _cel_xml(klein["xlsx"], 2, "J2")
+    assert _cel_xml(uit, 3, "F3") == _cel_xml(klein["xlsx"], 3, "F3")
+
+
 def test_handmatig_afgevinkt_blijft_staan(klein, capsys):
     """S-P6-52 (besluit gebruiker 2026-11-23, optie 1): een 'Gereed'/'Geslaagd' van de gebruiker blijft staan; bewijs,
     validatie, blokkade en datum worden wel bijgewerkt; de rijen staan in 'handmatig_afgevinkt'."""

@@ -1045,13 +1045,29 @@ def route(rid: str) -> str:
     return "Werkpakketten"
 
 
+def handmatige_keuzes(wb: Werkboek) -> dict[tuple[str, str], str]:
+    keuzes = {}
+    for sheet, lay in LAYOUT.items():
+        if sheet not in wb.paden:
+            continue
+        for row in data_rows(wb.blad(sheet))[1:]:
+            cel = find_cell(row, lay["status"])
+            if cel is None or cel.find(X + "f") is not None:
+                continue
+            status = cell_text(cel)
+            rid = row_id(row, lay["id"])
+            if rid and status in FORBIDDEN and status in ALLOWED[sheet]:
+                keuzes[(sheet, rid)] = status
+    return keuzes
+
+
 def update_sheet(
     wb: Werkboek,
     sheet: str,
     evidence: dict[str, list[dict]],
     warnings: list[str],
     stats: dict,
-    handmatig: list[dict],
+    handmatig: dict[tuple[str, str], str],
 ) -> None:
     root = wb.blad(sheet)
     lay = LAYOUT[sheet]
@@ -1077,11 +1093,7 @@ def update_sheet(
             continue
         m = merge(evidence[rid], sheet, warnings)
         # Besluit gebruiker 2026-11-23: een 'Gereed'/'Geslaagd' die de gebruiker zelf koos, blijft staan.
-        statuscel = find_cell(row, lay["status"])
-        # Alleen een letterlijke waarde is een keuze van de gebruiker; een formule (of haar cache) nooit.
-        huidig = cell_text(statuscel) if statuscel is not None and statuscel.find(X + "f") is None else ""
-        if huidig in FORBIDDEN and huidig in ALLOWED[sheet]:
-            handmatig.append({"id": rid, "blad": sheet, "status": huidig})
+        if (huidig := handmatig.get((sheet, rid))) is not None:
             if m["status"] in ("Geblokkeerd", "Mislukt"):
                 warnings.append(
                     f"{rid} ({sheet}): handmatig '{huidig}' maar het bewijs meldt '{m['status']}' "
@@ -1214,7 +1226,8 @@ def run(args: argparse.Namespace) -> dict:
     # 2. bewijs samenvoegen
     by_sheet: dict[str, dict[str, list[dict]]] = {s: {} for s in LAYOUT}
     overzicht: list[dict] = []
-    handmatig: list[dict] = []
+    handmatig = handmatige_keuzes(wb)
+    stats["handmatig_afgevinkt"] = len(handmatig)
     for p in args.evidence:
         try:
             items = json.loads(Path(p).read_text(encoding="utf-8"))
@@ -1243,7 +1256,6 @@ def run(args: argparse.Namespace) -> dict:
     if args.evidence or args.program:
         for sheet in LAYOUT:
             update_sheet(wb, sheet, by_sheet[sheet], warnings, stats, handmatig)
-        stats["handmatig_afgevinkt"] = len(handmatig)
         for sheet, leftovers in by_sheet.items():
             for rid in leftovers:
                 warnings.append(f"{rid}: geen rij gevonden in blad {sheet}")
@@ -1267,7 +1279,7 @@ def run(args: argparse.Namespace) -> dict:
         "bijgewerkt_per_blad": stats,
         "gewijzigde_onderdelen": gewijzigd,
         "contractpunten_en_reviews": sorted(overzicht, key=lambda r: (r["id"], r["repo"])),
-        "handmatig_afgevinkt": handmatig,
+        "handmatig_afgevinkt": [{"id": rid, "blad": blad, "status": status} for (blad, rid), status in handmatig.items()],
         "waarschuwingen": warnings,
     }
 
