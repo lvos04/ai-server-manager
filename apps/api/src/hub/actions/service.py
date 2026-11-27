@@ -1464,7 +1464,7 @@ def _envelope(
         "issued_at": execreq.iso(now),
         "expires_at": execreq.iso(
             min(req.geldig_tot, now + timedelta(seconds=REQUEST_TTL))
-            if huisdoel
+            if huisdoel or req.uitvoerder == f"eigenaar:{mso.APP_ID}"
             else now + timedelta(seconds=REQUEST_TTL)
         ),
         "nonce": str(nonce),
@@ -1828,7 +1828,7 @@ def voer_uit(
         )
     if actie.eigenaar == mso.APP_ID:
         assert ap is not None
-        return _voer_mso_uit(db, settings, vault, req, ap, nonce, principal.name)
+        return _voer_mso_uit(db, settings, vault, req, ap, verzoek, principal.name)
     kluis.leg_afgifte_vast(db, req, ap, verzoek)  # §8.3: de hash van precies dit verzoek, vóór verzending
     if bestemming is None:
         try:
@@ -1889,7 +1889,7 @@ def voer_uit(
 
 
 def _voer_mso_uit(
-    db: Session, settings: Settings, vault: Vault, req: ActionRequest, ap: Approval, nonce: uuid.UUID, actor: str
+    db: Session, settings: Settings, vault: Vault, req: ActionRequest, ap: Approval, verzoek: dict[str, Any], actor: str
 ) -> tuple[int, dict[str, Any]]:
     binding = req.preview["huidig"]["mso_binding"]
     client = None
@@ -1898,10 +1898,7 @@ def _voer_mso_uit(
         if client.binding != binding:
             raise mso.gewijzigd()
         bewijs = client.uitvoeren(
-            req.action_id,
-            req.target["change_id"],
-            req.parameters["expected_preview_hash"],
-            nonce,
+            verzoek,
             min(ap.expires_at, req.geldig_tot),
             req.preview["wijziging"]["diff"],
         )
@@ -1925,7 +1922,10 @@ def _voer_mso_uit(
                 client is not None
                 and (
                     client.laatste_stap == "readback"
-                    or (client.laatste_stap == "apply" and exc.code not in {"preview_changed", "mso_recht_geweigerd"})
+                    or (
+                        client.laatste_stap == "apply"
+                        and exc.code not in {"preview_changed", "mso_uitvoeringsverzoek_geweigerd"}
+                    )
                 )
             )
             else "mislukt"

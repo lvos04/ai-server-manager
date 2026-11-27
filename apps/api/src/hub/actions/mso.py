@@ -1,4 +1,4 @@
-"""Gebonden wijzigingen via de native MSO-actieroutes (contract §2.3 en §8)."""
+"""Gebonden goedkeuring en teruglezing via de MSO-API, uitvoering via de ondertekende eigenaarroute (§8)."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ QB = "mso.qbittorrent.speed_limits"
 SLEUTEL = re.compile(r"mso_mk_[0-9a-f]{32}_[A-Za-z0-9_-]{43}", re.ASCII)
 HASH = re.compile(r"sha256:[0-9a-f]{64}")
 WIJZIGINGEN = "/api/v1/changes"
+CONNECTOR_APPLY = "/connector/v1/apply"
 LIMIETEN = {
     "up_limit": "Uploadlimiet",
     "dl_limit": "Downloadlimiet",
@@ -87,13 +88,18 @@ def projecteer(row: dict[str, Any], action_id: str) -> list[dict[str, Any]]:
 
 def _teruggelezen(op: dict[str, Any], aid: str) -> bool:
     gemeten, gevraagd = op.get("observed_after"), op["after"]
+    begin = op.get("observed_before")
+    try:
+        meettijd = datetime.fromisoformat(op["checked_at"])
+    except (KeyError, TypeError, ValueError):
+        return False
     if (
         type(gemeten) is not int
         or type(gevraagd) is not int
-        or type(op.get("observed_before")) is not int
-        or not isinstance(op.get("checked_at"), str)
-        or not op["checked_at"]
-        or op.get("result") not in ("toegepast", "al_ingesteld")
+        or type(begin) is not int
+        or meettijd.tzinfo is None
+        or begin not in (op["before"], gevraagd)
+        or op.get("result") != ("al_ingesteld" if begin == gevraagd else "toegepast")
     ):
         return False
     if aid == SAB:
@@ -104,6 +110,17 @@ def _teruggelezen(op: dict[str, Any], aid: str) -> bool:
     if min(gevraagd, gemeten) <= 0:
         return max(gevraagd, gemeten) <= 0
     return gemeten in (gevraagd, gevraagd // 1024 * 1024)
+
+
+def _controleer_wijziging(row: dict[str, Any], cid: int, target: str, ph: str, status: str) -> None:
+    if (
+        type(row.get("id")) is not int
+        or row["id"] != cid
+        or row.get("target") != target
+        or row.get("preview_hash") != ph
+        or row.get("status") != status
+    ):
+        raise _ongeldig()
 
 
 def teruglink(db: Session, settings: Settings, binding: dict[str, str], change_id: int) -> str:
@@ -164,11 +181,12 @@ class Client:
         pad: str,
         *,
         key: uuid.UUID | None = None,
-        verwacht: str | None = None,
+        json_body: dict[str, Any] | None = None,
         query: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         self._controleer()
-        headers = {"X-Api-Key": self._key}
+        # De native API verwacht de machinesleutel. De connector authenticeert de Hub met de beleidshandtekening.
+        headers = {} if pad == CONNECTOR_APPLY else {"X-Api-Key": self._key}
         if key is not None:
             headers["Idempotency-Key"] = str(key)
         self.laatste_stap = stap
@@ -180,7 +198,7 @@ class Client:
                 policy=self.policy,
                 headers=headers,
                 query=query,
-                json_body={"expected_preview_hash": verwacht} if key else None,
+                json_body=json_body,
                 max_bytes=1024 * 1024,
             )
         except outbound.OutboundError:
@@ -194,6 +212,13 @@ class Client:
             self.correlaties[stap] = cid
         if res.status == 409 and isinstance(body, dict) and body.get("code") == "preview_changed":
             raise gewijzigd(self.correlaties)
+        if pad == CONNECTOR_APPLY and (
+            res.status in (401, 403)
+            or (res.status == 422 and isinstance(body, dict) and body.get("code") == "validation_error")
+        ):
+            raise HubError(
+                403, "mso_uitvoeringsverzoek_geweigerd", "MSO heeft het ondertekende uitvoeringsverzoek geweigerd."
+            )
         if res.status in (401, 403):
             raise HubError(403, "mso_recht_geweigerd", "MSO weigert de machinesleutel of het vereiste recht.")
         if 400 <= res.status < 500:
@@ -241,37 +266,54 @@ class Client:
             eigenaar={"preview_hash": verwacht, "requires_backup": False, "diff": diff},
         )
 
-    def uitvoeren(
-        self, aid: str, cid: int, ph: str, nonce: uuid.UUID, geldig_tot: datetime, diff: list[dict[str, Any]]
-    ) -> dict[str, Any]:
+    def uitvoeren(self, verzoek: dict[str, Any], geldig_tot: datetime, diff: list[dict[str, Any]]) -> dict[str, Any]:
+        voorstel = verzoek["proposal"]
+        aid, cid = voorstel["action_id"], voorstel["target"]["change_id"]
+        ph = voorstel["parameters"]["expected_preview_hash"]
+        nonce = uuid.UUID(verzoek["nonce"])
         pad = f"{WIJZIGINGEN}/{cid}"
         target = "sabnzbd" if aid == SAB else "qbittorrent"
-        for stap, status in (("approve", "approved"), ("apply", "applied"), ("readback", "applied")):
-            if stap == "readback":
-                row = self._vraag(stap, pad)
-            else:
-                if geldig_tot <= utcnow():
-                    raise HubError(
-                        409, "mso_goedkeuring_verlopen", "De goedkeuring is verlopen. Vraag een nieuw voorstel aan."
-                    )
-                row = self._vraag(stap, f"{pad}/{stap}", key=uuid.uuid5(nonce, stap), verwacht=ph)
-            if (
-                type(row.get("id")) is not int
-                or row["id"] != cid
-                or row.get("target") != target
-                or row.get("preview_hash") != ph
-                or row.get("status") != status
-            ):
-                raise _ongeldig()
+
+        def schrijf(stap: str, route: str, body: dict[str, Any]) -> dict[str, Any]:
+            if geldig_tot <= utcnow():
+                raise HubError(
+                    409, "mso_goedkeuring_verlopen", "De goedkeuring is verlopen. Vraag een nieuw voorstel aan."
+                )
+            return self._vraag(stap, route, key=uuid.uuid5(nonce, stap), json_body=body)
+
+        akkoord = schrijf("approve", f"{pad}/approve", {"expected_preview_hash": ph})
+        _controleer_wijziging(akkoord, cid, target, ph, "approved")
+        uitvoering = schrijf("apply", CONNECTOR_APPLY, verzoek)
+        row = self._vraag("readback", pad)
+        _controleer_wijziging(row, cid, target, ph, "applied")
         if projecteer(row, aid) != diff:
             raise _ongeldig()
         ops = row["ops"]
         if not all(_teruggelezen(op, aid) for op in ops):
             raise _ongeldig()
+        before_hash = canonical_sha256([op["observed_before"] for op in ops])
+        after_hash = canonical_sha256([op["observed_after"] for op in ops])
+        etag = row.get("resource_etag")
+        readback = uitvoering.get("readback")
+        if (
+            type(uitvoering.get("change_id")) is not int
+            or uitvoering["change_id"] != cid
+            or uitvoering.get("status") != "applied"
+            or uitvoering.get("preview_hash") != ph
+            or not isinstance(etag, str)
+            or not HASH.fullmatch(etag)
+            or uitvoering.get("resource_etag") != etag
+            or uitvoering.get("before_hash") != before_hash
+            or uitvoering.get("after_hash") != after_hash
+            or not isinstance(readback, dict)
+            or readback.get("verified") is not True
+            or readback.get("results") != [op["result"] for op in ops]
+        ):
+            raise _ongeldig()
         return {
             "code": "uitgevoerd",
             "methode": "mso.change.apply",
             "readback": {"change_id": cid, "status": "applied", "preview_hash": ph},
-            "before_hash": canonical_sha256([op["observed_before"] for op in ops]),
-            "after_hash": canonical_sha256([op["observed_after"] for op in ops]),
+            "before_hash": before_hash,
+            "after_hash": after_hash,
         }

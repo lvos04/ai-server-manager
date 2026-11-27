@@ -159,8 +159,16 @@ Sla de actiesleutel op bij de bevestigde installatie en kies **Open wijzigingen 
 De Hub toont de wijzigingen voor de prioriteit of optionele status van een SABnzbd-nieuwsserver
 en voor de globale of per-torrent snelheidslimieten van qBittorrent. Kies een wijziging en open
 het voorstel. Vergelijk **Was** en **Wordt**. Beide acties vallen onder R2 en vragen een
-afzonderlijke menselijke goedkeuring. Na **Uitvoeren** keurt de Hub de wijziging bij MSO goed,
-past MSO haar toe en leest de Hub het resultaat terug. De openbare contactproef gebruikt geen sleutel.
+afzonderlijke menselijke goedkeuring. Sla in MSO vooraf de publieke beleidssleutel van deze Hub
+en de verwachte beleidshash op als `MSO_HUB_POLICY_PUBLIC_KEY` en `MSO_HUB_POLICY_HASH`.
+Neem beide over uit een vertrouwde beheerbron.
+
+Na **Uitvoeren** bevestigt de Hub de preview via de native MSO-goedkeuringsroute met de actiesleutel.
+Vervolgens stuurt hij het ondertekende verzoek naar `POST /connector/v1/apply`. MSO controleert de
+handtekening, het beleid en de gebonden goedkeuring vóór het de bron wijzigt. De Hub leest de
+wijziging opnieuw uit en vergelijkt de gemeten overgang en de resultaatgegevens met het antwoord van MSO.
+Weigert MSO de handtekening, dan kan de wijziging in MSO nog op `approved` staan. De bron is dan
+ongemoeid en de Hub meldt de uitvoering als mislukt.
 
 De goedkeuring hoort bij de getoonde wijziging, de installatie en de sleutelversie. Bij een
 gewijzigde preview vervalt de goedkeuring. Haal de wijzigingen opnieuw op en beoordeel het nieuwe

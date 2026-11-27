@@ -50,3 +50,26 @@ def test_een_vreemde_operatie_sluit_de_hele_wijziging(afwijking):
     with pytest.raises(HubError) as exc:
         mso.projecteer({"target": "sabnzbd", "ops": [op, {**op, **afwijking}]}, mso.SAB)
     assert exc.value.status == 403
+
+
+@pytest.mark.parametrize(
+    ("resultaat", "begin", "eind", "tijd", "geldig"),
+    [
+        ("toegepast", 1024, 2048, "2026-01-02T01:00:00.123456+00:00", True),
+        ("al_ingesteld", 2050, 2048, "2026-01-02T01:00:00Z", True),
+        ("al_ingesteld", 1024, 2048, "2026-01-02T01:00:00Z", False),
+        ("toegepast", 2050, 2048, "2026-01-02T01:00:00Z", False),
+        ("toegepast", 1024, 2048, "2026-01-02T01:00:00", False),
+        ("toegepast", 1024, 2048, "2026-02-30T01:00:00Z", False),
+    ],
+)
+def test_teruglezing_van_een_afgeronde_snelheidslimiet(resultaat, begin, eind, tijd, geldig):
+    op = {
+        "before": 1024,
+        "after": 2050,
+        "result": resultaat,
+        "observed_before": begin,
+        "observed_after": eind,
+        "checked_at": tijd,
+    }
+    assert mso._teruggelezen(op, mso.QB) is geldig
