@@ -27,7 +27,8 @@ Versie: `contracts 1.4` · Peildatum 2026-11-27 · Eigenaar: `lvos04/ai-server-m
 ## Wijzigingslog 1.3 → 1.4 (2026-11-27)
 
 De beheerder kan één bevestigde MediaGuard-installatie leesrecht op de poolstatus geven (§4.4, keuze A).
-Deze achterwaarts verenigbare toevoeging gebruikt de bestaande adapterkoppeling van §2.3.
+Deze toevoeging gebruikt de bestaande adapterkoppeling van §2.3. Voor de dagplanner krijgt de gekoppelde dienst
+home-control-hub daarnaast het vaste leesrecht `werklast.lezen` op NAS-belasting en AV1-encodeerstatus (§4.4).
 
 ## Wijzigingslog 1.2 → 1.3 (2026-11-10)
 
@@ -1038,6 +1039,7 @@ het token zonder herinstallatie roteren of intrekken (§3.8).
   | `catalogus.lezen` | `GET /api/v1/catalog/availability` (M3) | home-control-hub, jelly-leon-platform |
   | `besluiten.lezen` | `GET /connector/v1/items?type=decision` van de Hub | standaard **geen**; alleen een dienst die een besluit aantoonbaar nodig heeft (lijst per besluittype, met ADR) |
   | `poolstatus.lezen` | `GET /api/v1/inventory/pools` | uitsluitend de expliciet gemachtigde MediaGuard-adapterkoppeling |
+  | `werklast.lezen` | `GET /api/v1/observability/nas`, `GET /api/v1/metrics/series`, `GET /api/v1/metrics/query`, `GET /api/v1/adapterkoppelingen/{link_id}/mediaguard` | uitsluitend de actief ingeschreven home-control-hub |
 
   Andere connector-itemtypes van de Hub (zoals `backup.self`) zijn alleen voor gebruikers (`viewer`+), niet voor diensten,
   tot een scope is vastgelegd.
@@ -1070,6 +1072,42 @@ verlenen dit recht niet.
   HTTP 401 betekent ontbrekende of ongeldige aanmelding. HTTP 403 betekent ontbrekend recht of onbevestigde binding.
   Het pooltoken geeft geen toegang tot overige beveiligde Hub-routes, inclusief algemene dienstroutes en schrijfoperaties.
   Een gebruikerssessie met minimaal de rol `viewer` behoudt op dit pad de bestaande inventaris met paginering.
+
+#### Werklast voor home-control-hub (1.4)
+
+De dagplanner (S-P3-320) gebruikt op de bevestigde HTTPS-Hub het bestaande service-token van home-control-hub
+uit §3.6. Stuur voor alle vier de GET-verzoeken `Authorization: Bearer <service_token>`. De header
+`Accept: application/json` is optioneel. De aanvragen hebben geen body, cookie of CSRF-header.
+De Hub bepaalt de scope uit de actieve registratie en controleert het token bij iedere lezing (§3.8).
+Een beheerder kan het UUID `link_id` van de gewenste MediaGuard-installatie in de bestaande
+adapterlijst opzoeken en aan de dagplanner meegeven.
+
+| Aanvraag met `werklast.lezen` | Antwoord voor de dienst |
+|---|---|
+| `GET /api/v1/observability/nas` | `items` bevat de toegestane metingen. `onbekend` noemt elk van de drie metrieken waarvoor een verse, geldige waarde ontbreekt. `ttl_seconden` is de maximale ouderdom van de NAS-meting. |
+| `GET /api/v1/metrics/series` | `items`, `next_cursor` en `observed_at` (tijdstip van de lijst). Optioneel `limit`, `cursor`, `onderwerp_type` of `metriek`, elk hoogstens eenmaal. Alle filters en pagina's werken binnen de witte lijst. |
+| `GET /api/v1/metrics/query?series=<id>` | `series` is een numeriek ID uit de lijst. `reeks` bevat de meting. `van`, `tot`, `resolutie`, `punten` en `afgekapt` beschrijven de opgevraagde historie. Optioneel `van` en `tot` met tijdzone, `resolutie` (auto, ruw, 5m, 1u) en `max_punten` (10–2000). |
+| `GET /api/v1/adapterkoppelingen/{link_id}/mediaguard` | `status`, `observed_at`, `max_age_s` en `banen`. Bij `gemeten` zijn de CPU- en GPU-baan beide aanwezig. Elke baan bevat uitsluitend `lane` (cpu of gpu), `running` (aantal lopende encodes) en `paused` (booleaan). |
+
+De witte lijst bevat `cpu.gebruik` en `geheugen.beschikbaar_pct` voor het onderwerp nas/nas uit TrueNAS
+reporting.realtime of een ingeschakelde Beszel-NAS-bron. `gpu.gebruik` komt van een door die collector
+aan de NAS toegewezen GPU. Alle drie zijn percentages. Een meting bevat uitsluitend `id`, `metriek`,
+`eenheid`, `bron` (truenas.reporting.realtime of beszel), `status`, `laatste_waarde` en de UTC-brontijd
+`observed_at`. Een verlopen, toekomstige of ongeldige laatste waarde geeft `unknown` en null.
+De witte lijst geldt vóór paginering en ook bij rechtstreekse selectie op ID, voor elke resolutie.
+Een onbekend of ontoegankelijk reeks-ID geeft dezelfde 404.
+
+De Hub controleert de gekozen MediaGuard-doelbinding en leest via de kijkerssleutel uitsluitend de identiteit,
+het connector-aanbod en het type `av1_lanes`. De oudste brontijd van de volledige pagina en de twee banen
+bepaalt de geldigheid. De brontermijn is begrensd op 900 seconden (§6.2). Bij ontbrekende, verlopen,
+tegenstrijdige of onbereikbare brongegevens krijgt de planner `onbekend` en `banen: null`.
+De planner leidt een pauzereden uitsluitend uit eigen planregels af.
+
+HTTP 401 duidt op een ontbrekend of ongeldig token, ook na intrekking van de dienst. Een andere dienst krijgt
+403 `scope_ontbreekt`. Een vervallen MediaGuard-doelbinding geeft 403, een ontbrekende MediaGuard-koppeling 404.
+Elke toegelaten dienstlezing krijgt een auditregel met dienstregistratie, scope, actie en trace-ID. Voor een
+reeks of adapter komt daar het betreffende ID bij. De bestaande gebruikersweergaven en de rechten uit §4.4
+blijven beschikbaar volgens hun eigen rol of scope.
 
 #### Catalogusbeschikbaarheid (M3)
 
