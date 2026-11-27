@@ -3,13 +3,18 @@ import type { Meter, Periode } from "../src/lib/kosten";
 import { kostenMeting } from "../tests/unit/fixtures/kosten";
 import { expectAccessible, expectNoHorizontalScroll, expectTouchTargets, ready, setTheme, shot } from "./helpers";
 
-test("Kosten zonder energiebron en een budget instellen via de Hub", async ({ page }) => {
+test("Kosten zonder afzonderlijke meter en een budget instellen via de Hub", async ({ page }) => {
   await page.goto("/kosten");
   await ready(page);
   const main = page.getByRole("main");
-  await expect(main).toContainText("Onbekend · De energiebron is nog niet gekoppeld.");
+  await main.getByLabel("Meter", { exact: true }).selectOption("nas_host");
+  await expect(main).toContainText("Onbekend · Er is geen afzonderlijke meetreeks voor de NAS.");
   await expect(main).not.toContainText(/€\s*\d|\d[\d,.]*\s*€/);
   await expect(main.getByRole("img", { name: /Stroomkosten/ })).toHaveCount(0);
+  await main.getByLabel("Waarschuwingsgrens").fill("12,555");
+  await main.getByRole("button", { name: "Budget opslaan" }).click();
+  await expect(main.locator("#budgetgrens:invalid")).toBeVisible();
+  await expect(main).not.toContainText("Het budget is opgeslagen.");
   await main.getByLabel("Waarschuwingsgrens").fill("12,50");
   await main.getByLabel("Budgetperiode").selectOption("week");
   await main.getByRole("button", { name: "Budget opslaan" }).click();
@@ -38,6 +43,11 @@ test("Kosten zonder energiebron en een budget instellen via de Hub", async ({ pa
 test("Kosten per tijdvak, meter en meetkwaliteit zijn ook met het toetsenbord te lezen", async ({ page }, info) => {
   let toestand: "gevuld" | "oud" | "uitval" | "geweigerd" = "gevuld";
   const aanvragen: URLSearchParams[] = [];
+  const wijzigingen: string[] = [];
+  page.on("request", (request) => {
+    const pad = new URL(request.url()).pathname;
+    if (pad.startsWith("/api/v1/") && request.method() !== "GET") wijzigingen.push(pad);
+  });
   await page.route("**/api/v1/kosten/budget", (route) => route.fulfill({
     json: { grens: "5", periode: "dag", valuta: "EUR" }, headers: { ETag: '"proefbudget"' },
   }));
@@ -68,7 +78,7 @@ test("Kosten per tijdvak, meter en meetkwaliteit zijn ook met het toetsenbord te
   await expect(main.getByText("≈ € 6,25 · geschat", { exact: true })).toBeVisible();
   await expect(main).toContainText("Budget overschreden voor de netafname");
   const grafiek = main.getByRole("figure");
-  const plot = grafiek.getByRole("img");
+  const plot = grafiek.getByRole("img", { name: /Stroomkosten per uur/ });
   await plot.focus();
   await plot.press("Home");
   await plot.press("ArrowRight");
@@ -108,4 +118,5 @@ test("Kosten per tijdvak, meter en meetkwaliteit zijn ook met het toetsenbord te
   await expect(main).toContainText("Het leesrecht ontbreekt.");
   await expect(main.getByRole("figure")).toHaveCount(0);
   await expect(main.getByRole("heading", { name: "Budgetwaarschuwing" })).toHaveCount(0);
+  expect(wijzigingen).toEqual([]);
 });

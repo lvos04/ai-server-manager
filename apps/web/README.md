@@ -30,11 +30,24 @@ Productnaam: **TrueNAS Home Platform**; "Hub" is de centrale app daarin.
 | `/automatisering` | flows, flowdetail, testmodus, ontvangen eventtypen, actieverzoeken en flowherstel | diensteninventaris, `/api/v1/events` en `/api/v1/actions` |
 | `/instellingen/…` | account · toegang (rollen, sessies, SSO) · noodaccount (H6) · diensten (H5) · monitoring en meldingen · apparaat · audit · over | `/api/v1/auth/*`, `/users`, `/sessions`, `/services*`, `/monitoring/*`, `/notifications*`, `/audit*` |
 | `/kijken`, `/zoeken`, `/ik` | kindschil (alleen rol kind) | — |
-| `/ai` (P2), `/media` (P3/P4), `/huis` (P3), `/netwerk` (P5), `/kosten` (P5) | "Nog niet beschikbaar — volgt in fase Px" — geen nepdata | — |
+| `/kosten` | verbruik en variabele stroomkosten per meter en tijdvak, meetdekking en de budgetwaarschuwing voor netafname | `/api/v1/kosten`, `/api/v1/kosten/budget` |
+| `/ai` (P2), `/media` (P3/P4), `/huis` (P3), `/netwerk` (P5) | "Nog niet beschikbaar — volgt in fase Px" — geen nepdata | — |
 
 Navigatie volgens `01_ARCHITECTUUR/08_UI_EN_INTERACTIES.md`: onder 1024 px een ondernavigatie (Home, Apps, Problemen,
 AI, Meer), vanaf 1024 px een zijbalk (Home, Server, Media, Huis, Netwerk, Automatisering, Backups, Kosten,
 Instellingen) met een kopbalk (Problemen-teller, AI, gebruikersmenu).
+
+### Energie en kosten
+
+Open **Kosten** en kies een periode, datum en meter. Op een telefoon staat **Kosten** onder **Meer**.
+De daggrafiek toont uren in de tijdzone van de woning. Week en maand tonen dagen.
+Met de pijltjestoetsen lees je de punten. **Toon als tabel** geeft per punt de waarde,
+meetkwaliteit, bron en meetdekking. **Onbekend** heeft een reden. Bij **Geschat** staat de aanname.
+De aircometer hoort bij de gedeelde buitenunit.
+
+Onder **Budgetwaarschuwing** kan een beheerder een bedrag, valuta en periode instellen.
+De waarschuwing volgt de netafname in de lopende budgetperiode. Ook als je een andere meter
+of een eerdere datum bekijkt, blijft de waarschuwing op die netafname gebaseerd.
 
 ### Back-ups en automatisering (S-P2-190)
 

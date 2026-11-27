@@ -76,6 +76,7 @@ export function LineChart({
   eenheid,
   domein,
   verouderdSinds,
+  verouderdTot,
   onbekend,
   bron,
   bijgewerkt,
@@ -90,6 +91,8 @@ export function LineChart({
   eenheid: string;
   domein?: [number, number];
   verouderdSinds?: number | null;
+  /** Einde van het gekozen tijdvak, als de arcering daar moet stoppen. */
+  verouderdTot?: number | null;
   /** Ophalen mislukt zonder eerdere gegevens: eerlijke reden i.p.v. een lege grafiek. */
   onbekend?: string;
   /** Bron en tijd voor het onderschrift (Peil: elk getal heeft bron en tijd). */
@@ -221,7 +224,7 @@ export function LineChart({
                     label={(g.x2 - g.x1) / span >= 0.15 ? { value: "Geen meting", position: "insideBottom", fill: "var(--chart-label)", fontSize: 14, fontWeight: 600 } : undefined}
                   />
                 ))}
-                {verouderdSinds && last ? <ReferenceArea x1={verouderdSinds} x2={Math.max(last, now)} fill={`url(#${uid}-verouderd)`} fillOpacity={1} ifOverflow="extendDomain" /> : null}
+                {verouderdSinds && last ? <ReferenceArea x1={verouderdSinds} x2={Math.min(verouderdTot ?? Infinity, Math.max(last, now))} fill={`url(#${uid}-verouderd)`} fillOpacity={1} ifOverflow="extendDomain" /> : null}
                 {reeksen.map((r) => (
                   <Line key={r.key} type="linear" dataKey={r.key} stroke={r.kleur} strokeWidth={2} strokeDasharray={r.geschat ? "4 4" : undefined} dot={punttekst ? { r: 3, fill: r.kleur } : false} connectNulls={false} isAnimationActive={!reduced} />
                 ))}
