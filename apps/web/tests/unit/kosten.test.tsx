@@ -44,6 +44,20 @@ describe("Kosten", () => {
     expect(scherm).toContain("Toon als tabel");
   });
 
+  it("houdt lege bronintervallen leesbaar in de tabel zonder een numerieke grafiekas", () => {
+    const data = stand.overzicht.data!;
+    for (const rij of [data.totaal, ...data.reeks]) {
+      for (const cijfer of [rij.stroomkosten, rij.verbruik])
+        Object.assign(cijfer, { waarde: null, measurement_quality: "unknown", reden: "geen_meterwaarde", observed_at: null, aanname: null });
+      Object.assign(rij.meetdekking, { gemeten_intervallen: 0, geschatte_intervallen: 0 });
+    }
+    const html = renderToStaticMarkup(<Page />);
+    expect(html).not.toContain('role="img"');
+    expect(html).not.toMatch(/€\s*\d/);
+    expect(html).toContain("Toon als tabel");
+    expect(html).toContain("De meter heeft geen bruikbare waarde geleverd.");
+  });
+
   it("toont bij de airco alleen de gedeelde buitenunit", () => {
     stand.overzicht.data!.meterrol = "airco_outdoor";
     const scherm = pagina();

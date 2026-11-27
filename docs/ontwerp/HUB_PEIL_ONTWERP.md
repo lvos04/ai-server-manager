@@ -850,7 +850,7 @@ toegewezen cloudbudget hebben elk hun eigen herkomst en tellen niet mee in het s
 
 **Budgetwaarschuwing** toont de stand van de lopende periode voor netafname, ook bij een andere
 grafiekselectie. De beheerder kan het bedrag, de valuta en de periode instellen of de waarschuwing
-uitzetten. Een kijker kan de instelling lezen. Bij een gelijktijdige wijziging vraagt het formulier
+uitzetten. Een kijker kan de instelling lezen. Bij een gelijktijdige wijziging van een opgeslagen budget vraagt het formulier
 de actuele instelling opnieuw op voordat de beheerder verder kan.
 
 ### Jelly Leon-plugin op het scherm Diensten (S-G4-31)

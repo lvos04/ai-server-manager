@@ -107,6 +107,7 @@ export function LineChart({
   const reduced = useReducedMotion();
   const laden = puntenOfNull === null;
   const punten = puntenOfNull ?? [];
+  const toonPlot = punten.length > 0 && (!punttekst || punten.some((p) => !leeg(p, reeksen)));
   const now = useNow(60_000).getTime();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [k, setK] = useState<number | null>(null);
@@ -149,7 +150,7 @@ export function LineChart({
   return (
     <figure className="m-0 flex flex-col gap-2" data-testid={testId}>
       <figcaption className="font-semibold">{titel}</figcaption>
-      {reeksen.length > 1 && (!punttekst || punten.length > 0) ? (
+      {reeksen.length > 1 && (!punttekst || toonPlot) ? (
         <ul className="m-0 flex list-none flex-wrap gap-4 p-0 text-sm" aria-label="Legenda">
           {reeksen.map((r) => (
             <li key={r.key} className="flex items-center gap-2">
@@ -159,7 +160,7 @@ export function LineChart({
           ))}
         </ul>
       ) : null}
-      {punten.length ? (
+      {toonPlot ? (
         <div className="relative">
           {/* Peil C-32: plotvak role=img + tabindex=0 met pijltjestoetsen (de samenvatting staat in aria-label, de waarde
               per punt in de aria-live-regel eronder). */}
