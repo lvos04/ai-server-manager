@@ -65,6 +65,10 @@ python3 -m venv /tmp/excel-venv && /tmp/excel-venv/bin/pip install -r tools/exce
 "releases":[{"project":"my_house","gecontroleerde_stand":"0.2.0","peildatum":"…","commit":"…"}],
 "instructies":[{"onderwerp":"…","instructie":"…"}]}`.
 
+Het hulpmiddel sorteert de paden van `--evidence` onafhankelijk van de taalinstelling.
+De JSON-uitvoer vermeldt onder `bewijsbronnen` het pad en de SHA-256 van ieder gelezen bewijsbestand in verwerkingsvolgorde.
+Het optionele programmabewijs staat achteraan.
+
 **Tests.** `python -m pytest -q tools/excel/tests` (CI-job `excel`): een klein, met de hand opgebouwd test-werkboek met
 dezelfde onderdelen als de afvinklijst (rij-aantallen, tabel- en validatiebereiken, Dashboard-formules en fasenblok,
 databar, byte-gelijke andere bladen, idempotentie, weigeren van *Gereed*/*Geslaagd*, handmatig afvinken laten staan, routering van bewijs) en een test op

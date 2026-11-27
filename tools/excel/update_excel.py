@@ -55,6 +55,7 @@ from __future__ import annotations
 import argparse
 import copy
 import datetime
+import hashlib
 import io
 import json
 import re
@@ -1174,11 +1175,15 @@ def append_rows(root, rows_to_add: list[list[str]]) -> None:
 
 
 # ------------------------------------------------------------------ hoofdprogramma
-def _lees_json(pad: str) -> Any:
+def _lees_json(pad: str, bronnen: list[dict[str, str]] | None = None) -> Any:
     try:
-        return json.loads(Path(pad).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        inhoud = Path(pad).read_bytes()
+        data = json.loads(inhoud.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ExcelFout(f"{pad}: niet leesbaar ({exc})") from exc
+    if bronnen is not None:
+        bronnen.append({"pad": pad, "sha256": hashlib.sha256(inhoud).hexdigest()})
+    return data
 
 
 def _testmeta(pad: str | None) -> dict:
@@ -1228,11 +1233,12 @@ def run(args: argparse.Namespace) -> dict:
     overzicht: list[dict] = []
     handmatig = handmatige_keuzes(wb)
     stats["handmatig_afgevinkt"] = len(handmatig)
-    for p in args.evidence:
+    bronnen: list[dict[str, str]] = []
+    for p in sorted(args.evidence):
         try:
-            items = json.loads(Path(p).read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            warnings.append(f"{p}: niet leesbaar ({exc})")
+            items = _lees_json(p, bronnen)
+        except ExcelFout as exc:
+            warnings.append(str(exc))
             continue
         if isinstance(items, dict):
             items = items.get("items", [])
@@ -1250,7 +1256,7 @@ def run(args: argparse.Namespace) -> dict:
             by_sheet[route(rid)].setdefault(rid, []).append(e)
     program: dict = {}
     if args.program:
-        program = _lees_json(args.program)
+        program = _lees_json(args.program, bronnen)
         for e in program.get("fasen", []):
             by_sheet["Fasen"].setdefault(e["id"], []).append(e)
     if args.evidence or args.program:
@@ -1278,6 +1284,7 @@ def run(args: argparse.Namespace) -> dict:
     return {
         "bijgewerkt_per_blad": stats,
         "gewijzigde_onderdelen": gewijzigd,
+        "bewijsbronnen": bronnen,
         "contractpunten_en_reviews": sorted(overzicht, key=lambda r: (r["id"], r["repo"])),
         "handmatig_afgevinkt": [{"id": rid, "blad": blad, "status": status} for (blad, rid), status in handmatig.items()],
         "waarschuwingen": warnings,

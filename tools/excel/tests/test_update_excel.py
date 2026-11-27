@@ -9,6 +9,7 @@ Twee soorten:
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
@@ -705,6 +706,20 @@ def test_handmatige_status_zonder_eigen_bewijsregel_telt(klein, capsys, andere_b
     assert resultaat["bijgewerkt_per_blad"]["handmatig_afgevinkt"] == 2
     assert _cel_xml(uit, 2, "J2") == _cel_xml(klein["xlsx"], 2, "J2")
     assert _cel_xml(uit, 3, "F3") == _cel_xml(klein["xlsx"], 3, "F3")
+
+
+def test_bewijsbestanden_hebben_een_vaste_volgorde_en_inhoudscontrole(klein, capsys):
+    eerste = _bewijs(klein["dir"] / "Bron-A", [{"id": "B01-001", "bewijs": "eerste bijdrage"}])
+    tweede = _bewijs(klein["dir"] / "bron-b", [{"id": "B01-001", "bewijs": "tweede bijdrage"}])
+    uitvoer = []
+    for nummer, invoer in enumerate(((eerste, tweede), (tweede, eerste))):
+        uit = klein["dir"] / f"bewijs-{nummer}.xlsx"
+        assert ue.main(["--xlsx", str(klein["xlsx"]), "--evidence", *map(str, invoer), "--out", str(uit)]) == 0
+        uitvoer.append((uit.read_bytes(), json.loads(capsys.readouterr().out)))
+    assert uitvoer[0] == uitvoer[1]
+    assert uitvoer[0][1]["bewijsbronnen"] == [
+        {"pad": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in (eerste, tweede)
+    ]
 
 
 def test_handmatig_afgevinkt_blijft_staan(klein, capsys):
