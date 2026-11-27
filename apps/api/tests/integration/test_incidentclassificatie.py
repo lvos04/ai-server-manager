@@ -12,7 +12,9 @@ from sqlalchemy import select, text
 
 from hub import migrations
 from hub.ai import runner, tegoed
-from hub.models import IncidentEvent, LogEntry
+from hub.events.envelope import EventEnvelope, accept, emit
+from hub.incidents import engine
+from hub.models import Incident, IncidentEvent, LogEntry
 from hub.timeutil import utcnow
 
 pytestmark = pytest.mark.integration
@@ -79,12 +81,20 @@ def test_strengste_bron_blijft_lokaal_en_afgeschermd(admin, app, settings, perio
             assert db.scalar(text("SELECT classificatie FROM incident WHERE id = :iid"), {"iid": iid}) == "internal"
             assert db.execute(bronrijen).all() == rijen
 
+    if route == "heropening":
+        assert admin.get(f"/api/v1/incidents/{iid}").json()["heropend"] == 1
+    _controleer_afscherming(admin, app, monkeypatch, iid, spoor)
+    for rol in ("viewer", "operator"):
+        with login_as(app, rol) as lezer:
+            events = lezer.get("/api/v1/events")
+            assert events.status_code == 200 and spoor not in events.text
+
+
+def _controleer_afscherming(admin, app, monkeypatch, iid, spoor):
     kennis = f"/api/v1/ai/kennis/{iid}"
     basis = f"/api/v1/incidents/{iid}"
     antwoord = admin.get(kennis)
     assert antwoord.status_code == 200 and antwoord.json()["incident"]["classificatie"] == "sensitive"
-    if route == "heropening":
-        assert admin.get(basis).json()["heropend"] == 1
 
     reservering, verzending = Mock(), Mock()
     monkeypatch.setattr(tegoed, "reserveer", reservering)
@@ -98,7 +108,7 @@ def test_strengste_bron_blijft_lokaal_en_afgeschermd(admin, app, settings, perio
             assert lezer.get(kennis).status_code == 403
             for pad in (diagnose, "/api/v1/ai/plan"):
                 assert lezer.post(pad, json={"incident_id": iid}, headers=idem()).status_code == 403
-            for pad in ("/api/v1/incidents", basis, basis + "/bewijs", basis + "/events", "/api/v1/events"):
+            for pad in ("/api/v1/incidents", basis, basis + "/bewijs", basis + "/events"):
                 weergave = lezer.get(pad)
                 assert weergave.status_code == 200
                 assert spoor not in weergave.text
@@ -111,6 +121,117 @@ def test_strengste_bron_blijft_lokaal_en_afgeschermd(admin, app, settings, perio
     reservering.assert_not_called()
     verzending.assert_not_called()
     assert admin.get("/api/v1/logs", params={"trace_id": spoor}).json()["items"][0]["bericht"] == "Lokale meetregel"
+
+
+@pytest.mark.parametrize(
+    ("basis", "vol", "bron_bewaard"),
+    [("0027", False, True), ("0027", True, True), ("actueel", True, True), ("0028", True, True), ("0028", True, False)],
+    ids=["oud-met-ruimte", "oud-vol", "nieuw-vol", "al-op-0028", "bron-ontbreekt"],
+)
+def test_correlatie_zonder_extra_probleem(admin, app, settings, monkeypatch, basis, vol, bron_bewaard):
+    settings.incident_max_events = 50
+    spoor, verband = str(uuid.uuid4()), str(uuid.uuid4())
+    vulling = settings.incident_max_events - 1 if vol else 0
+    with app.state.sessionmaker.begin() as db:
+        berichten = [("failed", "internal"), *[("diagnosed", "public")] * vulling, ("diagnosed", "sensitive")]
+        for werkwoord, klasse in berichten:
+            bericht = event(
+                "home-control-hub",
+                f"automation.proef.{werkwoord}",
+                ("app", "proef"),
+                classification=klasse,
+                correlation_id=verband,
+            )
+            bericht["trace_id"] = spoor
+            _, bron = accept(db, EventEnvelope.model_validate(bericht), service_id=None)
+        engine.ingest(db, settings, utcnow(), engine.Stats())
+        inc = db.scalars(select(Incident)).one()
+        iid = str(inc.id)
+        assert inc.aantal == 1 and spoor in inc.trace_ids and verband in inc.correlatie_ids
+        assert bron.incident_verwerkt_op is not None and bron.classification == "sensitive"
+        bronrefs = db.scalars(select(IncidentEvent.bron_ref).where(IncidentEvent.incident_id == inc.id)).all()
+        assert len(bronrefs) == (50 if vol else 2)
+        assert (f"inbox:{bron.event_id}" not in bronrefs) == vol
+        if not bron_bewaard:
+            db.delete(bron)
+        db.add(LogEntry(op=utcnow(), bron=inc.bron, niveau="warning", trace_id=spoor, bericht="Lokale meetregel"))
+
+    if basis != "actueel":
+        # 0027 bewaarde bij een correlatie alleen de openingsklasse in de incidentrij.
+        url = settings.database_url
+        migrations.downgrade(url, "0027")
+        try:
+            with app.state.sessionmaker.begin() as db:
+                db.execute(text("UPDATE incident SET classificatie = 'internal' WHERE id = :id"), {"id": iid})
+            if basis == "0028":
+                migrations.upgrade(url, "0028")
+            incidentrij = text("SELECT to_jsonb(i) FROM incident i WHERE id = :id")
+            with app.state.sessionmaker() as db:
+                voor = db.scalar(incidentrij, {"id": iid})
+                assert voor["classificatie"] == "internal"
+                if basis == "0028":
+                    assert voor["historische_bronklasse"] is None
+        finally:
+            migrations.upgrade(url)
+        with app.state.sessionmaker() as db:
+            na = db.scalar(incidentrij, {"id": iid})
+            assert {kolom: na[kolom] for kolom in voor} == voor
+            assert set(db.scalars(select(IncidentEvent.bron_ref))) == set(bronrefs)
+    _controleer_afscherming(admin, app, monkeypatch, iid, spoor)
+
+
+@pytest.mark.parametrize(
+    ("stroom", "koppeling", "verwerkt", "klasse", "verwacht"),
+    [
+        ("inbox", "correlatie", True, "sensitive", "sensitive"),
+        ("outbox", "spoor", True, "sensitive", "sensitive"),
+        ("outbox", "correlatie", True, "internal", "internal"),
+        ("inbox", "spoor", False, "sensitive", "public"),
+        ("inbox", "geen", True, "sensitive", "public"),
+    ],
+)
+def test_migratie_weegt_verwerkte_berichten_met_een_bronverband(
+    app, settings, stroom, koppeling, verwerkt, klasse, verwacht
+):
+    verband = str(uuid.uuid4())
+    opening = event(
+        "home-control-hub", "automation.proef.failed", ("app", "proef"), classification="public", correlation_id=verband
+    )
+    with app.state.sessionmaker.begin() as db:
+        accept(db, EventEnvelope.model_validate(opening), service_id=None)
+        engine.ingest(db, settings, utcnow(), engine.Stats())
+        iid = db.scalars(select(Incident.id)).one()
+        spoor = uuid.UUID(opening["trace_id"]) if koppeling == "spoor" else uuid.uuid4()
+        correlatie = verband if koppeling == "correlatie" else str(uuid.uuid4())
+        if stroom == "inbox":
+            bericht = event(
+                "home-control-hub",
+                "automation.proef.diagnosed",
+                ("app", "proef"),
+                classification=klasse,
+                correlation_id=correlatie,
+            )
+            bericht["trace_id"] = str(spoor)
+            _, bron = accept(db, EventEnvelope.model_validate(bericht), service_id=None)
+        else:
+            bron = emit(
+                db,
+                "monitoring.mso_probe.failed",
+                "app",
+                "proef",
+                {"correlation_id": correlatie},
+                classification=klasse,
+                trace_id=spoor,
+            )
+        if verwerkt:
+            bron.incident_verwerkt_op = utcnow()
+
+    migrations.downgrade(settings.database_url, "0028")
+    migrations.upgrade(settings.database_url)
+    with app.state.sessionmaker() as db:
+        inc = db.get(Incident, iid)
+        assert inc.classificatie == "public" and inc.historische_bronklasse is None
+        assert inc.effectieve_classificatie == verwacht
 
 
 def test_openbare_bron_wordt_intern_en_blijft_toegankelijk(admin, periodic_run):

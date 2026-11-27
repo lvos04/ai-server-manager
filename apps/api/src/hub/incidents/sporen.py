@@ -17,7 +17,12 @@ def logspoor_zonder_gevoelige_bron() -> ColumnElement[bool]:
         select(cast(OutboxEvent.trace_id, String)).where(OutboxEvent.classification.not_in(lagere_klassen)),
         select(IncidentEvent.trace_id).where(IncidentEvent.classificatie.not_in(lagere_klassen)),
         select(func.jsonb_array_elements_text(Incident.trace_ids)).where(
-            or_(Incident.classificatie.not_in(lagere_klassen), Incident.historische_bronklasse.not_in(lagere_klassen))
+            func.jsonb_typeof(Incident.trace_ids) == "array",
+            or_(
+                Incident.classificatie.not_in(lagere_klassen),
+                Incident.historische_bronklasse.not_in(lagere_klassen),
+                Incident.verwerkte_bronklasse.not_in(lagere_klassen),
+            ),
         ),
     ).subquery()
     return or_(
