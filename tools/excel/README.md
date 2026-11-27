@@ -94,3 +94,27 @@ met_stap = {code for code, toelichting in rijen if re.search(r"\bS-P3-\d", toeli
 print(f"{len(ids)} Excel-ID’s, {len(met_stap)} met P3-stap.")
 PY
 ```
+
+### P2-fasecontrole op de peildatum
+
+De P2-fasecommit is `0ead689eae0a1bf3ac67df1411e10e00fac69e0a`. Voor herhaling
+van de fasecontrole staan de toen vastgelegde broncommits, runnummers en uitkomsten in
+`tools/excel/bewijs/fase-p2-ci.tsv`. De regels komen uit tabel 1 van het dossier
+S-P2-900. Een nieuwe run op dezelfde broncommit kan een ander nummer krijgen.
+MediaGuard-run 55 staat in de meting. Run 56 begon na de fasecommit.
+
+Maak de invoer van `fasecontrole.py` uit §6 van het dossier als volgt aan. Voer dit
+vanuit een checkout met de tabel uit en gebruik een lege meetmap onder de ketenmap.
+
+```sh
+mkdir -p "$M/logs"
+awk -F '\t' -v map="$M/logs" '
+    NR > 1 {
+        if (!gezien[$1]++) print $1, $2 > (map "/ophalen")
+        print $3 "\t" $4 > (map "/ci-" $1)
+    }
+' tools/excel/bewijs/fase-p2-ci.tsv
+```
+
+Voer de oorspronkelijke fasecontrole met deze meetmap uit op de programmabewijzen en
+de overdrachtsstatus uit de P2-fasecommit.
