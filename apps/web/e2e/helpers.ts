@@ -4,6 +4,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afdrukBestand, afdrukMap } from "./afdrukmap";
+import { metAfdrukmodus } from "./afdrukmodus";
 
 export const STATE_DIR = process.env.HUB_E2E_STATE_DIR ?? path.join(__dirname, ".state");
 export const ADMIN_STATE = path.join(__dirname, ".auth", "beheerder.json");
@@ -202,8 +203,7 @@ async function schrijfAfdruk(page: Page, info: TestInfo, name: string, fullPage:
   const dir = afdrukMap(SCREENSHOT_ROOT, process.env.HUB_E2E_SHOTS, info.project.name);
   // JPEG (kwaliteit 60, CSS-pixels) houdt de repo klein; volledige pagina als bewijs. In de afdrukmodus staat de vaste
   // ondernavigatie onderaan de pagina (anders tekent de browser hem midden in een lange afbeelding).
-  await page.evaluate(() => document.documentElement.setAttribute("data-afdruk", ""));
-  try {
+  await metAfdrukmodus(page, async () => {
     const opties = { path: afdrukBestand(dir, name), animations: "disabled", type: "jpeg", quality: 60, scale: "css" } as const;
     if (paneel) await paneel.screenshot(opties);
     else {
@@ -211,9 +211,7 @@ async function schrijfAfdruk(page: Page, info: TestInfo, name: string, fullPage:
       const style = process.env.HUB_E2E_SHOTS === "p2" ? "html[data-afdruk] header.sticky { position: static !important; }" : undefined;
       await page.screenshot({ ...opties, fullPage, style });
     }
-  } finally {
-    await page.evaluate(() => document.documentElement.removeAttribute("data-afdruk"));
-  }
+  });
 }
 
 /** Thema zetten zoals de gebruiker het kiest (Peil: het themascript zet altijd het opgeloste thema). */

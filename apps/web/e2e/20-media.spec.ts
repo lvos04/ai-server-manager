@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { metAfdrukmodus } from "./afdrukmodus";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -45,9 +46,20 @@ async function afdruk(page: Page, info: TestInfo, naam: string) {
   const map = process.env.HUB_MEDIA_SHOTS ?? info.outputDir;
   await mkdir(map, { recursive: true });
   const breedte = info.project.name === "desktop-1440" ? "breed" : "smal";
-  await page.locator("main").screenshot({
-    path: path.join(map, `media-${naam}-${breedte}.png`), animations: "disabled", scale: "css",
-    style: "header.sticky { position: static !important; }",
+  const hoofdinhoud = page.locator("main");
+  const ondermenu = page.getByTestId("bottom-nav");
+  await metAfdrukmodus(page, async () => {
+    if (await ondermenu.isVisible()) {
+      const inhoud = await hoofdinhoud.boundingBox();
+      const menu = await ondermenu.boundingBox();
+      expect(inhoud).not.toBeNull();
+      expect(menu).not.toBeNull();
+      expect(menu!.y, "Elke kaartkop moet binnen de opname boven het ondermenu staan.").toBeGreaterThanOrEqual(inhoud!.y + inhoud!.height - 1);
+    }
+    await hoofdinhoud.screenshot({
+      path: path.join(map, `media-${naam}-${breedte}.png`), animations: "disabled", scale: "css",
+      style: "header.sticky { position: static !important; }",
+    });
   });
 }
 
