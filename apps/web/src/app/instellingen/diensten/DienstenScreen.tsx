@@ -17,7 +17,8 @@ import { apiRequest, HubApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatRelative, formatTime } from "@/lib/format";
 import { hasRole, ROLE_LABEL, useRole } from "@/lib/session";
 import { useAction } from "@/lib/use-action";
-import { useApi } from "@/lib/use-api";
+import { useApi, type ApiState } from "@/lib/use-api";
+import { useNow } from "@/components/Freshness";
 import { InstellingenKop } from "../delen";
 import { BestaandeApps } from "./BestaandeApps";
 
@@ -173,7 +174,39 @@ function tokenLeeftijd(dagen: number | null | undefined): string {
   return dagen === 1 ? "1 dag oud" : `${dagen} dagen oud`;
 }
 
-function Vingerafdruk({ ks }: { ks: Keyset }) {
+interface PluginRegister {
+  geldig_tot: string | null;
+  items: { installatie: string; service_id: string | null }[];
+}
+
+export function JellyPlugin({ ks, register }: { ks: Keyset; register: ApiState<PluginRegister> }) {
+  const nu = useNow(1000).getTime();
+  const data = register.data;
+  return (
+    <details>
+      <summary className="flex min-h-touch cursor-pointer items-center font-semibold">Jelly Leon-plugin</summary>
+      {register.error ? <ErrorPanel error={register.error} onRetry={() => void register.reload()} alert={false} /> :
+        register.loading || !data ? <Loading text="Pluginregistraties ophalen…" /> :
+        !data.geldig_tot || !(Date.parse(data.geldig_tot) > nu) ? <p><Link href="/server">Vernieuw de inventaris</Link> om de installatie te bevestigen.</p> :
+        !data.items.length ? <p>Koppel eerst de Jelly Leon-installatie onder <a href="#bestaande-apps">Bestaande apps</a>.</p> :
+        data.items.map((rij) => (
+          <div key={rij.installatie} className="flex min-w-0 flex-col gap-2">
+            <h3>{rij.installatie}</h3>
+            {rij.service_id ? <>
+              <p>Plak de sleutelset en de dienst-ID in het Jellyfin-dashboard. Vergelijk daar de vingerafdruk met die van de Hub voordat je bevestigt.</p>
+              <KopieerVeld label="Hub-sleutelset voor de plugin" waarde={JSON.stringify({
+                jwks: ks.jwks, policy_public_key: ks.policy_public_key, keyset_fingerprint: ks.keyset_fingerprint, service_id: rij.service_id,
+              })} />
+              <KopieerVeld label="Dienst-ID voor de plugin" waarde={rij.service_id} />
+              <KopieerVeld label="Te vergelijken vingerafdruk" waarde={ks.keyset_fingerprint} />
+            </> : <p>Controleer de bestemming onder <a href="#bestaande-apps">Bestaande apps</a>. De installatie is niet bevestigd.</p>}
+          </div>
+        ))}
+    </details>
+  );
+}
+
+function Vingerafdruk({ ks, plugin }: { ks: Keyset; plugin?: ApiState<PluginRegister> }) {
   return (
     <section className="card" aria-labelledby="vingerafdruk-titel" data-testid="vingerafdruk-hub">
       <h2 id="vingerafdruk-titel" className="flex items-center gap-2">
@@ -187,6 +220,7 @@ function Vingerafdruk({ ks }: { ks: Keyset }) {
         <p className="text-sm">Alleen publieke sleutels (geen geheim). Bestaande apps plakken deze set in hun eigen beheer-UI en vergelijken de vingerafdruk.</p>
         <KopieerVeld label="Publieke sleutelset (JSON)" waarde={JSON.stringify({ jwks: ks.jwks, policy_public_key: ks.policy_public_key })} />
       </details>
+      {plugin ? <JellyPlugin ks={ks} register={plugin} /> : null}
     </section>
   );
 }
@@ -577,7 +611,8 @@ export function DienstenScreen() {
   const admin = hasRole(role, "admin");
   const op = hasRole(role, "operator");
   const services = useApi<{ items: Dienst[]; inventaris: { status: string; observed_at: string | null } }>(op ? "/api/v1/services" : null);
-  const keyset = useApi<Keyset>("/api/v1/auth/keyset");
+  const keyset = useApi<Keyset>("/api/v1/auth/keyset", 60_000);
+  const plugin = useApi<PluginRegister>(admin ? "/api/v1/adapterkoppelingen/jelly-leon/registraties" : null, 60_000);
   const registry = useApi<{ items: RegistryItem[] }>("/api/v1/registry/services");
   const [toonIngetrokken, setToonIngetrokken] = useState(false);
   const reload = services.reload;
@@ -600,9 +635,9 @@ export function DienstenScreen() {
         }
       />
       <div className="stack">
-        {keyset.data ? <Vingerafdruk ks={keyset.data} /> : keyset.error ? <ErrorPanel error={keyset.error} alert={false} /> : <Loading />}
+        {keyset.data ? <Vingerafdruk ks={keyset.data} plugin={admin && !keyset.error ? plugin : undefined} /> : keyset.error ? <ErrorPanel error={keyset.error} alert={false} /> : <Loading />}
         {!admin ? <RolMelding>Je kijkt als {ROLE_LABEL[role ?? "viewer"]}: koppelen, rotatie, ontkoppelen en intrekken kan alleen een beheerder.</RolMelding> : null}
-        {hasRole(role, "viewer") ? <BestaandeApps beheer={admin} /> : null}
+        {hasRole(role, "viewer") ? <BestaandeApps beheer={admin} naWijziging={admin ? plugin.reload : undefined} /> : null}
         {admin ? <Koppelen onNieuw={reload} diensten={items} registry={registry.data?.items ?? []} /> : null}
         <section aria-labelledby="register-titel" className="flex flex-col gap-3" data-testid="dienstenregister">
           <h2 id="register-titel">Gekoppelde diensten</h2>

@@ -21,7 +21,7 @@ vi.mock("@/lib/use-api", () => ({
   }),
 }));
 
-const ids = ["mediaguard", "media-source-optimizer", "my_house"];
+const ids = ["mediaguard", "media-source-optimizer", "my_house", "jelly-leon"];
 const huis = {
   id: "koppeling", app_id: "my_house", catalog_app_id: "installatie-my_house", basis_url: "https://huis.example",
   laatste4: "ABCD", ingevoerd_op: "2026-10-14T09:00:00Z", version: 3,
@@ -41,13 +41,14 @@ describe("Bestaande apps onder Diensten", () => {
     proef.rol = "admin";
     proef.lijst = { data: { items: [], next_cursor: null } };
     proef.catalogus = { data: { items: ids.map((id) => ({
-      id: "installatie-" + id, app_id: id, naam: id, aanwezig: true, soort: "bestaand", deep_link: null,
+      id: "installatie-" + id, app_id: id, naam: id, aanwezig: true, soort: id === "jelly-leon" ? "eigen" : "bestaand", deep_link: null,
     })), inventaris: { status: "ok" }, next_cursor: null } };
   });
-  it("toont na een lege meting drie herkenbare kaarten met een eigen bestemming", () => {
+  it("toont na een lege meting vier herkenbare kaarten met een eigen bestemming", () => {
     const html = kaart();
-    for (const naam of ["MediaGuard", "Media Source Optimizer", "my_house"]) expect(html).toContain(naam);
-    expect(html.match(/Niet gekoppeld/g)).toHaveLength(3);
+    for (const naam of ["MediaGuard", "Media Source Optimizer", "my_house", "Jelly Leon"]) expect(html).toContain(naam);
+    expect(html.match(/Niet gekoppeld/g)).toHaveLength(4);
+    expect(html).toContain("Jellyfin-gebruikerstoken");
     expect(html).toContain("API-sleutels");
     expect(html).toContain("Server-ID");
     expect(html).toContain("Machinesleutel");

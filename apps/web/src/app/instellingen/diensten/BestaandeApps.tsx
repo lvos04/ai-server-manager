@@ -168,7 +168,7 @@ function AppKaart({ app, doel, koppeling, beheer, inventarisActueel, laatstBeken
               <Field id={id + "-adres"} label="HTTPS-adres" help="Neem het adres met de poort over van deze installatie." error={veldfout("adres")}>
                 {(a) => <input {...a} type="url" name="adres" required readOnly={Boolean(bezig)} defaultValue={basisadres} onChange={bevestigingWissen} />}
               </Field>
-              <Field id={id + "-invoer"} label={huis ? "Koppelcode" : openbaar ? "Machinesleutel" : "API-sleutel"}
+              <Field id={id + "-invoer"} label={app === "jelly-leon" ? "Jellyfin-gebruikerstoken" : huis ? "Koppelcode" : openbaar ? "Machinesleutel" : "API-sleutel"}
                 help={openbaar ? "Sleutelinvoer is voor deze openbare verbinding niet beschikbaar." : koppeling ? "Nieuwe invoer vervangt de opgeslagen toegang." : undefined}
                 error={veldfout("invoer")}>
                 {(a) => <input {...a} ref={invoer} type="password" disabled={openbaar} readOnly={Boolean(bezig)} required={!openbaar}
@@ -229,6 +229,7 @@ function AppKaart({ app, doel, koppeling, beheer, inventarisActueel, laatstBeken
             terugNaar={ontkoppelKnop} titel={naam + " ontkoppelen?"} bevestig="Ontkoppelen" gevaar
             onBevestig={() => { if (ontkoppel?.id === koppeling?.id && ontkoppel) void verstuur("Ontkoppelen", { method: "DELETE", ifMatch: `"${ontkoppel.version}"` }); }}>
             <p>{openbaar ? "De Hub vergeet de koppeling, de contactmeting en de eventuele actiesleutel." :
+              app === "jelly-leon" ? "De Hub verwijdert de dienst-ID en het gebruikerstoken. Verwijder de pin in het Jellyfin-dashboard en trek daar ook het token in." :
               huis ? "De Hub vergeet de opgeslagen sleutel en de contactmeting. Trek de toegang van deze Hub ook in my_house zelf in." :
                 "De Hub vergeet de opgeslagen sleutel en de contactmeting. Trek de sleutel ook in MediaGuard zelf in."}</p>
             {bewaardAdres ? <p className="break-all">Bestemming · {bewaardAdres}</p> : null}
@@ -239,16 +240,17 @@ function AppKaart({ app, doel, koppeling, beheer, inventarisActueel, laatstBeken
   );
 }
 
-export function BestaandeApps({ beheer }: { beheer: boolean }) {
+export function BestaandeApps({ beheer, naWijziging }: { beheer: boolean; naWijziging?: () => Promise<void> }) {
   const links = useApi<Pagina<Koppeling>>(ADAPTERS + "?limit=200", 60_000, verbindingsuitval, allePaginas);
   const catalogus = useApi<Installaties>("/api/v1/apps?soort=bestaand&limit=200", 60_000, verbindingsuitval, allePaginas);
+  const eigen = useApi<Installaties>("/api/v1/apps?soort=eigen&limit=200", 60_000, verbindingsuitval, allePaginas);
   const nu = useNow(1000).getTime();
   const fout = links.error ?? catalogus.error;
   const toonKaarten = links.data && catalogus.data && [links.error, catalogus.error].every(
     (e) => !e || verbindingsuitval(e),
   );
   async function vernieuw() {
-    await Promise.all([links.reload(), catalogus.reload()]);
+    await Promise.all([links.reload(), catalogus.reload(), eigen.reload(), naWijziging?.()]);
   }
   return (
     <section id="bestaande-apps" aria-labelledby="bestaande-apps-titel" className="flex flex-col gap-3">
@@ -262,14 +264,16 @@ export function BestaandeApps({ beheer }: { beheer: boolean }) {
       {toonKaarten ? (
         <div className="grid items-start gap-4 xl:grid-cols-2">
           {(Object.keys(APPS) as AppId[]).map((app) => {
-            const installaties = catalogus.data!.items.filter((d) => d.app_id === app && d.soort === "bestaand" && d.aanwezig);
+            const bron = app === "jelly-leon" ? eigen : catalogus;
+            const soort = app === "jelly-leon" ? "eigen" : "bestaand";
+            const installaties = bron.data?.items.filter((d) => d.app_id === app && d.soort === soort && d.aanwezig) ?? [];
             const gekoppeld = links.data!.items.filter((k) => k.app_id === app);
             const doelen = new Map(installaties.map((d) => [d.id, d]));
             const perDoel = new Map(gekoppeld.map((k) => [k.catalog_app_id, k]));
             const ids = new Set([...doelen.keys(), ...perDoel.keys()]);
             if (!ids.size) ids.add(app);
             return Array.from(ids, (id) => <AppKaart key={id} app={app} doel={doelen.get(id)} koppeling={perDoel.get(id)}
-              inventarisActueel={catalogus.data!.inventaris.status === "ok"} beheer={beheer && !fout} laatstBekend={Boolean(fout)} nu={nu} vernieuw={vernieuw} />);
+              inventarisActueel={bron.data?.inventaris.status === "ok"} beheer={beheer && !fout && !bron.error} laatstBekend={Boolean(fout || bron.error)} nu={nu} vernieuw={vernieuw} />);
           })}
         </div>
       ) : null}

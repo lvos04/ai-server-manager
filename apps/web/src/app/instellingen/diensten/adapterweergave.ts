@@ -12,6 +12,10 @@ export const APPS = {
     naam: "Media Source Optimizer (MSO)",
     uitleg: "Machinesleutels maak je als beheerder in MSO onder Instellingen → Gebruikers. De verbindingstest gebruikt de openbare statuspagina’s. Voor het beoordelen van wijzigingen kun je na het koppelen een afzonderlijke actiesleutel instellen.",
   },
+  "jelly-leon": {
+    naam: "Jelly Leon",
+    uitleg: "Voer het token van een eigen Jellyfin-gebruiker met leesrechten in. De Hub controleert de gebruiker bij het opslaan. Open daarna ‘Jelly Leon-plugin’ bij de vingerafdruk van de Hub.",
+  },
   my_house: {
     naam: "my_house",
     uitleg: "Open als beheerder de API-documentatie in my_house (/api/v1/docs). Maak bij de koppelcodes een eenmalige code met rol viewer (kijker) en doel hub. Neem de code en de server-ID uit hetzelfde antwoord over.",
@@ -68,8 +72,13 @@ export function oorzaak(reden: string, app: AppId): Probleem {
     case "bron_token_ingetrokken":
     case "bron_vernieuwing_mislukt":
       return { veld: "invoer", tekst: "De code of de toegang is ongeldig of verlopen. Maak in my_house een nieuwe koppelcode voor de Hub." };
+    case "not_linked":
+      return { tekst: "De plugin is niet gekoppeld. Open ‘Jelly Leon-plugin’ bij de vingerafdruk en bevestig de sleutelset in het Jellyfin-dashboard." };
+    case "capability_unavailable":
+      return { tekst: "Deze functie is niet beschikbaar in de plugin." };
     case "bron_credential_geweigerd":
     case "ongeldige_invoer":
+      if (app === "jelly-leon") return { veld: "invoer", tekst: "Controleer het token van de Jellyfin-gebruiker met leesrechten." };
       if (app === "media-source-optimizer") return { tekst: "MSO weigert de openbare test. Controleer in MSO of de statuspagina bereikbaar is." };
       return { veld: "invoer", tekst: huis ? "Controleer de code of maak in my_house een nieuwe koppelcode voor de Hub." : "De sleutel is ongeldig. Kopieer opnieuw de volledige kijker-sleutel uit MediaGuard." };
     case "bron_recht_ongeldig":
@@ -112,6 +121,7 @@ export function koppelstatus(koppeling: Koppeling | undefined, nu: number): { pi
   const m = koppeling.verbinding;
   const tijd = m.observed_at ? Date.parse(m.observed_at) : NaN;
   const bekend = Number.isFinite(tijd) && tijd <= nu;
+  if (m.reason_code === "not_linked") return { pil: { tone: "unlinked", label: "Niet gekoppeld" }, uitleg: oorzaak(m.reason_code, koppeling.app_id).tekst };
   if (m.reason_code && !["meting_verouderd", "meettijd_onbekend"].includes(m.reason_code)) {
     return { pil: { tone: "unknown", label: "Contact onbekend" }, uitleg: oorzaak(m.reason_code, koppeling.app_id).tekst };
   }
