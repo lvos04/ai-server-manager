@@ -99,6 +99,7 @@ test("Kosten per tijdvak, meter en meetkwaliteit zijn ook met het toetsenbord te
     await expectNoHorizontalScroll(page, "Kosten met geopende tabel");
     await expectTouchTargets(page, "Kosten");
     await expectAccessible(page, "Kosten");
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await shot(page, info, "kosten-gevuld-" + thema);
   }
   for (const [periode, dagen] of [["week", 7], ["maand", 31]] as const) {
@@ -117,7 +118,9 @@ test("Kosten per tijdvak, meter en meetkwaliteit zijn ook met het toetsenbord te
   await expect(main).toContainText("Je ziet de laatst opgehaalde gegevens.");
   toestand = "geweigerd";
   await main.getByRole("button", { name: "Opnieuw proberen" }).click();
-  await expect(main).toContainText("Het leesrecht ontbreekt.");
+  const weigering = main.getByRole("alert");
+  await expect(weigering).toHaveAttribute("data-code", "forbidden");
+  await expect(weigering).toContainText("HTTP 403");
   await expect(main.getByRole("figure")).toHaveCount(0);
   await expect(main.getByRole("heading", { name: "Budgetwaarschuwing" })).toHaveCount(0);
   expect(wijzigingen).toEqual([]);

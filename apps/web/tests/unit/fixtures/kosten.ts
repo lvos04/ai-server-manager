@@ -34,6 +34,11 @@ export function kostenMeting(periode: Periode = "dag"): Kostenoverzicht {
     reeks.push(stroom(tijdvak(t, tot), uren, t <= MIDDERNACHT + 2 * UUR && tot > MIDDERNACHT + 2 * UUR ? 1 : 0));
     t = tot;
   }
+  if (periode === "dag") {
+    // Verschillende uurbedragen met dezelfde dagsom, ook tijdens de beide uren van 02.00 uur.
+    const uurbedragen = ["0.15", "0.20", "0.30", "0.35"];
+    for (let i = 4; i < 24; i++) reeks[i]!.stroomkosten.waarde = uurbedragen[i % 4]!;
+  }
   const gevraagd = tijdvak(begin, einde);
   const totaal = stroom(gevraagd, (einde - begin) / UUR, 1);
   const onbekend: Kostencijfer = { ...totaal.stroomkosten, waarde: null, eenheid: null, observed_at: null,

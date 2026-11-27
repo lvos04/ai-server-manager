@@ -41,7 +41,8 @@ function Kostengrafiek({ data, verouderd }: { data: Kostenoverzicht; verouderd: 
     return [verouderd && "Laatst bekend", waardeTekst(c), dekkingTekst(rij.meetdekking), "Bron: " + c.bron, c.aanname].filter(Boolean).join(" · ");
   }
   const titel = data.periode === "dag" ? "Stroomkosten per uur" : "Stroomkosten per dag";
-  return <LineChart titel={titel + " · " + periodeTekst(data.gevraagd)}
+  const eenheid = totaal.eenheid ? ` (${totaal.eenheid})` : "";
+  return <LineChart titel={titel + eenheid + " · " + periodeTekst(data.gevraagd)}
     reeksen={REEKSEN} punten={punten} eenheid={totaal.eenheid ?? ""} bron={totaal.bron}
     tijdlabel={(t) => datum.format(t)} punttekst={punttekst} bijgewerkt={totaal.observed_at}
     verouderdTot={data.gevraagd.tot_utc ? brontijd(data.gevraagd.tot_utc) : null}
