@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { bronKaart, Leesstand } from "@/components/Leesstand";
-import { Melding } from "@/components/Melding";
 import { PageHeader } from "@/components/PageHeader";
 import { Subnav } from "@/components/Subnav";
-import { hasRole, useRole } from "@/lib/session";
+import { hasRole, useRole, useSession } from "@/lib/session";
 import { useMeting } from "@/lib/use-meting";
 import { isUuid } from "@/lib/uuid";
+import { Aanbevelingen } from "./Aanbevelingen";
+import { Veiligheidsrapport } from "./Veiligheidsrapport";
+import { VrijeChat } from "./VrijeChat";
 import { Flowconcept } from "./Flowconcept";
 import { IncidentFeedback } from "./IncidentFeedback";
-import { IncidentAntwoord } from "./IncidentAntwoord";
+import { IncidentAntwoord, useIncidentKennis } from "./IncidentAntwoord";
 import { Tegoed, useTegoed } from "./Tegoed";
 
 const schermen = [
@@ -28,23 +30,18 @@ function VasteRegels() {
   </section>;
 }
 
-const ontbreekt = {
-  veiligheid: "De Hub heeft geen testrapport voor deze versie. De vrijgavestatus is onbekend.",
-  aanbevelingen: "De Hub heeft nog geen aanbevelingen met gemeten effect.",
-};
-
 function Chat({ incident }: { incident?: string }) {
   const rol = useRole();
   const tegoed = useTegoed();
+  const kennis = useIncidentKennis(incident);
+  const chatIncident = kennis.data && isUuid(incident) && kennis.data.incident?.ref === `/api/v1/incidents/${incident}` ? incident : undefined;
   return <>
-    <Melding soort="nogniet" titel="Vrije chat nog niet beschikbaar">
-      <p>De Hub kan een gekozen incident uitleggen met lokale bronnen.</p>
-    </Melding>
     <Tegoed bron={tegoed} />
-    {hasRole(rol, "viewer") && isUuid(incident) ? <IncidentAntwoord key={`${rol}-${incident}`} id={incident} operator={hasRole(rol, "operator")} opDiagnose={tegoed.reload} />
+    {hasRole(rol, "viewer") && isUuid(incident) ? <IncidentAntwoord key={`${rol}-${incident}`} id={incident} operator={hasRole(rol, "operator")} opDiagnose={tegoed.reload} lezing={kennis} />
       : <Link className="losse-link" href="/problemen">Kies een incident</Link>}
     {rol === "admin" && isUuid(incident) && <Link className="losse-link" href={`/ai/aanbevelingen?incident=${incident}`}>Beoordeel dit incidentadvies</Link>}
     <VasteRegels />
+    <VrijeChat key={chatIncident ?? "algemeen"} incident={chatIncident} />
   </>;
 }
 
@@ -53,14 +50,18 @@ function Overzicht() {
   return <><Tegoed bron={bron} /><VasteRegels /></>;
 }
 
-export function AiSchermen({ onderdeel, incident }: { onderdeel: "overzicht" | "chat" | "automatiseringsvoorstellen" | keyof typeof ontbreekt; incident?: string }) {
+export function AiSchermen({ onderdeel, incident }: { onderdeel: "overzicht" | "chat" | "automatiseringsvoorstellen" | "veiligheid" | "aanbevelingen"; incident?: string }) {
+  const { state } = useSession();
+  const gebruiker = state.status === "auth" ? state.me.user : null;
   const titel = schermen.find(s => s.href === `/ai/${onderdeel}`)?.label ?? "AI";
   return <><PageHeader title={titel} /><Subnav items={schermen} label="AI-onderdelen" />
     <div className="stack">
       {onderdeel === "overzicht" && <Overzicht />}
-      {onderdeel === "chat" && <Chat incident={incident} />}
-      {onderdeel === "automatiseringsvoorstellen" && <Flowconcept />}
-      {(onderdeel === "veiligheid" || onderdeel === "aanbevelingen") && <Melding soort="nogniet" titel="Nog niet beschikbaar"><p>{ontbreekt[onderdeel]}</p></Melding>}
+      {onderdeel === "chat" && gebruiker && hasRole(gebruiker.role, "viewer") && <Chat key={`${gebruiker.id}-${gebruiker.role}-${incident}`} incident={incident} />}
+      {onderdeel === "automatiseringsvoorstellen" && gebruiker && <Flowconcept key={`${gebruiker.id}-${gebruiker.role}`} />}
+      {onderdeel === "veiligheid" && hasRole(gebruiker?.role, "viewer") && <Veiligheidsrapport />}
+      {onderdeel === "aanbevelingen" && (gebruiker?.role === "admin" ? <Aanbevelingen key={gebruiker.id} />
+        : <p>Alleen een beheerder kan de runbookadviezen lezen.</p>)}
       {onderdeel === "aanbevelingen" && (isUuid(incident)
         ? <IncidentFeedback id={incident} /> : <Link className="losse-link" href="/problemen">Kies een incident voor feedback</Link>)}
     </div>

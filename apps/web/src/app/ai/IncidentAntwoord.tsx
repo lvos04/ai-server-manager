@@ -25,7 +25,9 @@ interface Kennis {
 }
 
 // Alleen de betekenis van de lokale regel komt in het antwoord. Vrije hypotheses, logtekst en links blijven bij de bron.
-const REGELS: Record<string, string> = {
+export const REGELS: Record<string, string> = {
+  opgelost: "Het bronincident staat op opgelost.",
+  gesnoozed: "Meldingen voor dit incident zijn tijdelijk gepauzeerd.",
   proces_gecrasht: "De bron meldt een gecrasht proces. Controleer de laatste gebeurtenissen.",
   av1_stilgevallen: "De verwerking maakt geen voortgang. Controleer de wachtrij.",
   opslag: "Controleer de beschikbare opslagruimte met het gekoppelde runbook.",
@@ -95,9 +97,14 @@ function DiagnoseVraag({ id, oud, opDiagnose }: { id: string; oud: boolean; opDi
   </div>;
 }
 
-export function IncidentAntwoord({ id, operator, opDiagnose }: { id: string; operator: boolean; opDiagnose: () => Promise<void> }) {
+export function useIncidentKennis(id: string | undefined) {
+  return useMeting<Kennis>(isUuid(id) ? `/api/v1/ai/kennis/${id}` : null);
+}
+
+export function IncidentAntwoord({ id, operator, opDiagnose, lezing }: {
+  id: string; operator: boolean; opDiagnose: () => Promise<void>; lezing: ReturnType<typeof useIncidentKennis>;
+}) {
   const router = useRouter();
-  const lezing = useMeting<Kennis>(`/api/v1/ai/kennis/${id}`);
   const k = lezing.data;
   const bron = useBronstand(lezing, k?.incident?.observed_at);
   const bewijs = useBronstand(lezing, k?.incident?.observed_at, k?.inventaris?.observed_at);

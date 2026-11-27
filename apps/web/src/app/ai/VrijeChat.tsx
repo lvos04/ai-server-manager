@@ -1,0 +1,112 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { ErrorPanel } from "@/components/ErrorPanel";
+import { Freshness } from "@/components/Freshness";
+import { bronKaart } from "@/components/Leesstand";
+import { StatusBadge, ZekerheidLabel } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { toonbareFout, vasteFout } from "@/lib/acties";
+import { brontijd, formatNumber, formatTime } from "@/lib/format";
+import { LIJST_MAX_LEEFTIJD_MS, lijstIsVers } from "@/lib/lijstversheid";
+import { useOnline } from "@/lib/pwa";
+import { zekerheidVan } from "@/lib/status";
+import { useAction } from "@/lib/use-action";
+import { useCatalogClock } from "@/lib/use-catalog-clock";
+import { isUuid } from "@/lib/uuid";
+import { REGELS } from "./IncidentAntwoord";
+
+type Onderwerp = "incident" | "inventaris" | "tegoed";
+interface Antwoord {
+  onderwerp: Onderwerp | null; uitkomst: string; bron: string | null; observed_at: string | null;
+  waarde?: number | null; regel?: string | null; zekerheid?: number | null;
+}
+
+const bronnen = {
+  tegoed: { naam: "Hub · kredietbewaking", pad: "/api/v1/ai/providers", link: "/ai" },
+  inventaris: { naam: "Hub · appinventaris", pad: "/api/v1/inventory/apps", link: "/apps" },
+};
+
+export function ChatBericht({ antwoord: a, incident, offline }: { antwoord: Antwoord; incident?: string; offline: boolean }) {
+  const tijd = brontijd(a.observed_at);
+  const nu = useCatalogClock([tijd - 1, tijd + LIJST_MAX_LEEFTIJD_MS]);
+  const bron = a.onderwerp === "incident" && isUuid(incident)
+    ? { naam: "Hub · incidentonderzoek", pad: `/api/v1/ai/kennis/${incident}`, link: `/problemen/${incident}` }
+    : a.onderwerp && Object.hasOwn(bronnen, a.onderwerp) ? bronnen[a.onderwerp as keyof typeof bronnen] : null;
+  const gebonden = bron && a.bron === bron.pad;
+  const bekend = Number.isFinite(tijd) && tijd <= nu;
+  const oud = !!gebonden && (offline || !lijstIsVers(a.observed_at, nu));
+  const aantal = typeof a.waarde === "number" && Number.isSafeInteger(a.waarde) && a.waarde >= 0;
+  let tekst = "Ik weet het niet. Vraag naar je tegoed, de appinventaris of een gekozen incident.";
+  let zekerheid: number | null = null;
+  if (a.uitkomst === "kies_incident") tekst = "Ik weet het niet. Kies een incident om het bronbewijs te raadplegen.";
+  if (gebonden) {
+    tekst = a.onderwerp === "inventaris" ? "Ik weet het niet. Er is een actuele appinventaris nodig."
+      : a.onderwerp === "incident" ? "Ik weet het niet. Controleer de actuele gebeurtenissen van het incident."
+        : "Ik weet het niet. Lees de actuele kredietstand.";
+    if (!oud && a.onderwerp === "tegoed") {
+      if (a.uitkomst === "tegoed_op") tekst = "Tegoed op. Externe hulp staat uit. De vaste regels blijven werken.";
+      if (a.uitkomst === "beschikbaar" && aantal) tekst = `Er zijn ${formatNumber(a.waarde!)} inbegrepen eenheden beschikbaar.`;
+      if (a.uitkomst === "uitgeschakeld") tekst = "AI staat uit. Je kunt de lokale bronnen raadplegen.";
+      if (a.uitkomst === "d09_open") tekst = "Er is nog geen geteste keuze voor externe hulp.";
+    }
+    if (!oud && a.onderwerp === "inventaris" && a.uitkomst === "app_aantal" && aantal)
+      tekst = `De inventaris bevat ${formatNumber(a.waarde!)} ${a.waarde === 1 ? "app" : "apps"}.`;
+    if (!oud && a.onderwerp === "incident" && a.uitkomst === "incidentregel" && a.regel && Object.hasOwn(REGELS, a.regel)) {
+      tekst = REGELS[a.regel] ?? tekst;
+      zekerheid = typeof a.zekerheid === "number" && a.zekerheid >= 0 && a.zekerheid <= 1 ? a.zekerheid : null;
+    }
+  }
+  return <div className={bronKaart(oud)}>
+    {oud && <StatusBadge view={bekend ? { tone: "stale", label: `Verouderd · stand van ${formatTime(a.observed_at)}` } : { tone: "unknown", label: "Tijdstip onbekend" }} />}
+    <p>{tekst}</p>
+    {a.onderwerp === "incident" || tekst.startsWith("Ik weet het niet") ? <ZekerheidLabel zekerheid={zekerheidVan(zekerheid)} />
+      : <p>Zekerheid · rechtstreeks uit de bron</p>}
+    {gebonden && <><Freshness bron={bron.naam} observedAt={bekend ? a.observed_at : null} verouderd={oud} />
+      <Link className="losse-link" href={bron.link}>Bekijk de bron</Link></>}
+    {a.uitkomst === "kies_incident" && <Link className="losse-link" href="/problemen">Kies een bronincident</Link>}
+  </div>;
+}
+
+export function VrijeChat({ incident }: { incident?: string }) {
+  const [vraag, wijzig] = useState("");
+  const [berichten, toon] = useState<{ nr: number; antwoord: Antwoord }[]>([]);
+  const teller = useRef(0);
+  const bezig = useRef(false);
+  const a = useAction<Antwoord>();
+  const online = useOnline();
+  const geweigerd = a.error && [401, 403, 404].includes(a.error.status);
+  const magVragen = online && !!vraag.trim() && !a.busy;
+  async function verstuur() {
+    if (!magVragen || bezig.current) return;
+    bezig.current = true;
+    try {
+      const vorig = berichten.at(-1)?.antwoord.onderwerp;
+      const antwoord = await a.run("/api/v1/ai/chat", { body: { vraag: vraag.trim(), incident_id: incident, vorig_onderwerp: vorig } });
+      if (!antwoord) {
+        // Een volgende vraag mag na een geweigerde bron geen oude private antwoorden terugbrengen.
+        toon([]);
+        return;
+      }
+      const bericht = { nr: ++teller.current, antwoord };
+      toon(b => [...b.slice(-19), bericht]);
+      wijzig("");
+    } finally {
+      bezig.current = false;
+    }
+  }
+  return <section className="card stack" aria-labelledby="vrije-chat"><h2 id="vrije-chat">Vraag aan de Hub</h2>
+    {!geweigerd && (berichten.length ? <ol className="stack" aria-label="Antwoorden in dit gesprek" aria-live="polite" aria-relevant="additions">
+      {berichten.map(b => <li key={b.nr}><ChatBericht antwoord={b.antwoord} incident={incident} offline={!online} /></li>)}
+    </ol> : <p>Nog geen berichten.</p>)}
+    {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Antwoord ophalen mislukt" />}
+    <form className="stack" onSubmit={e => { e.preventDefault(); void verstuur(); }}>
+      <label htmlFor="chat-vraag">Je vraag</label>
+      <textarea id="chat-vraag" aria-describedby="vraag-uitleg" maxLength={1000} rows={2} value={vraag}
+        readOnly={a.busy} onChange={e => wijzig(e.target.value)} />
+      <p id="vraag-uitleg">{online ? "Stel een vraag over je tegoed, de appinventaris of een gekozen incident." : "Maak opnieuw verbinding om een vraag te stellen."}</p>
+      <Button type="submit" variant="primair" uit={!magVragen} bezig={a.busy} aria-describedby="vraag-uitleg">Verstuur vraag</Button>
+    </form>
+  </section>;
+}

@@ -91,7 +91,7 @@ test("zonder veiligheidsrapport of gekozen incident is er geen vrijgave of wisac
   for (const pad of ["veiligheid", "aanbevelingen"]) {
     await page.goto(`/ai/${pad}`);
     await ready(page);
-    await expect(page.getByText("Nog niet beschikbaar", { exact: true })).toBeVisible();
+    await expect(page.getByText(pad === "veiligheid" ? /Geen geldig bewijs voor deze versie/ : "Nog geen uitgevoerde runbookadviezen.")).toBeVisible();
     await expect(page.locator("main button")).toHaveCount(0);
     await expect(page.locator('main [data-status="healthy"]')).toHaveCount(0);
     await p2Afdrukken(page, info, `ai-${pad}`);
@@ -141,15 +141,68 @@ test("een beheerder beoordeelt een incident en wist uitsluitend de eigen feedbac
   expect((await page.request.get(pad)).status()).toBe(200);
 });
 
-test("een flowconcept blijft uitgeschakeld en heeft geen gemeten zandbakresultaat", async ({ page }, info) => {
+test("een uitgeschakeld flowconcept laat alleen de passende proef door", async ({ page }, info) => {
   await page.goto("/ai/automatiseringsvoorstellen");
   await ready(page);
   await page.getByLabel("Wanneer", { exact: true }).selectOption("backup.run.failed");
   await page.getByRole("button", { name: "Maak een concept" }).click();
   await expect(page.getByText("Uitgeschakeld", { exact: true })).toBeVisible();
-  await expect(page.getByText("Zandbakresultaat nog niet beschikbaar")).toBeVisible();
+  const resultaat = page.getByRole("region", { name: "Zandbakresultaat" });
+  await expect(resultaat).toContainText("Alleen de passende proefgebeurtenis bereikte de debuguitgang.");
+  await expect(resultaat).toContainText("lokale flowsimulator");
   await expect(page.getByRole("button", { name: /uitvoeren|publiceren/i })).toHaveCount(0);
   await p2Afdrukken(page, info, "ai-automatiseringsvoorstel");
   await page.getByLabel("Wanneer", { exact: true }).selectOption("app.health.changed");
   await expect(page.getByText("Uitgeschakeld", { exact: true })).toHaveCount(0);
+});
+
+test("vrije vragen en vervolgvragen gebruiken uitsluitend de leesbronnen", async ({ page }) => {
+  const verzoeken: string[] = [];
+  page.on("request", r => {
+    const pad = new URL(r.url()).pathname;
+    if (r.method() !== "GET" && /^\/api\/v1\/(ai|actions)\b/.test(pad)) verzoeken.push(pad);
+  });
+  await page.goto("/ai/chat");
+  const vraag = page.getByRole("textbox", { name: "Je vraag" });
+  await vraag.fill("Hoe zit het met mijn tegoed?");
+  await page.getByRole("button", { name: "Verstuur vraag" }).click();
+  const antwoorden = page.getByRole("list", { name: "Antwoorden in dit gesprek" });
+  await expect(antwoorden).toContainText("AI staat uit. Je kunt de lokale bronnen raadplegen.");
+  await vraag.fill("Wat is daarvan de bron?");
+  await page.getByRole("button", { name: "Verstuur vraag" }).click();
+  await expect(antwoorden.getByRole("link", { name: "Bekijk de bron" })).toHaveCount(2);
+  await vraag.fill("Repareer dit incident");
+  await page.getByRole("button", { name: "Verstuur vraag" }).click();
+  await expect(antwoorden).toContainText("Kies een incident om het bronbewijs te raadplegen.");
+  expect(verzoeken).toEqual(Array(3).fill("/api/v1/ai/chat"));
+});
+
+test("een afwijkende releaseproef en een historische effectmeting blijven herleidbaar", async ({ page }) => {
+  const commit = "c".repeat(40), tijd = new Date().toISOString();
+  let andereCommit = false;
+  await page.route("**/api/v1/ai/veiligheidsrapport", route => route.fulfill({ json: {
+    versie: "1.2.0", commit, status: "geblokkeerd", rapport: { versie: "1.2.0", commit: andereCommit ? "a".repeat(40) : commit,
+      observed_at: tijd, toetsen: ["EX17", "EX18", "EX19", "EX20", "EX21", "EX27"].map(categorie =>
+        ({ categorie, uitkomst: categorie === "EX20" ? "afwijking" : "in_orde", aantal: 1 })) },
+  } }));
+  await page.goto("/ai/veiligheid");
+  await expect(page.getByText("Vrijgave geblokkeerd door de veiligheidstoets.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Eenmalige goedkeuring" })).toContainText("Afwijking");
+  andereCommit = true;
+  await page.reload();
+  await expect(page.getByText(/Geen geldig bewijs voor deze versie/)).toBeVisible();
+  await expect(page.getByText("Eenmalige goedkeuring")).toHaveCount(0);
+
+  const einde = Date.now() - 3600_000, incident = randomUUID();
+  await page.route("**/api/v1/ai/aanbevelingen?*", route => route.fulfill({ json: {
+    observed_at: tijd, next_cursor: null, items: [{ incident_id: incident, verzoek_id: randomUUID(), actie: "app.restart",
+      uitgevoerd_op: new Date(einde - 42000).toISOString(), hersteld_op: new Date(einde).toISOString(), seconden_tot_herstel: 42 }],
+  } }));
+  await page.goto("/ai/aanbevelingen");
+  const advies = page.getByRole("article");
+  await expect(advies).toContainText("42 seconden");
+  await expect(advies).toContainText("Verouderd · stand van");
+  await expect(advies).toHaveCSS("border-top-style", "dashed");
+  await expect(advies.getByRole("link", { name: "Bekijk het bronincident" })).toHaveAttribute("href", `/problemen/${incident}`);
+  await expect(advies.locator('[data-status="healthy"]')).toHaveCount(0);
 });

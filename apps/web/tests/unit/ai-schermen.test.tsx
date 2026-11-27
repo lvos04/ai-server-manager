@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AiSchermen } from "@/app/ai/AiSchermen";
+import { Effect } from "@/app/ai/Aanbevelingen";
+import { ReleaseBewijs } from "@/app/ai/Veiligheidsrapport";
+import { ChatBericht } from "@/app/ai/VrijeChat";
 import { Bronnen } from "@/app/ai/IncidentAntwoord";
 import { Kredietstand } from "@/app/ai/Tegoed";
 
@@ -48,9 +50,41 @@ it("bindt de uitleg aan het gekozen incident en citeert alleen getypeerde logfei
 });
 
 
-it.each(["veiligheid", "aanbevelingen"] as const)("houdt %s zonder bron herkenbaar en alleen leesbaar", (onderdeel) => {
-  const html = renderToStaticMarkup(<AiSchermen onderdeel={onderdeel} />);
-  expect(html).toContain("Nog niet beschikbaar");
-  expect(html).toContain(onderdeel === "veiligheid" ? "vrijgavestatus is onbekend" : "aanbevelingen met gemeten effect");
+it("houdt onbekend releasebewijs leesbaar zonder vrijgave of bediening", () => {
+  const html = renderToStaticMarkup(<ReleaseBewijs stand={{ versie: "1.0.0", commit: null, status: "onbekend", rapport: null }} oud={false} />);
+  expect(html).toContain("Geen geldig bewijs voor deze versie");
   expect(html).not.toMatch(/<button|<form|data-status="healthy"/);
+});
+
+it("verwerpt een positief rapport van een andere commit en toont de falende categorie", () => {
+  const tijd = new Date().toISOString(), commit = "b".repeat(40);
+  const toetsen = (["EX17", "EX18", "EX19", "EX20", "EX21", "EX27"] as const).map(categorie => ({
+    categorie, uitkomst: categorie === "EX21" ? "afwijking" : "in_orde", aantal: 1,
+  }));
+  const rapport = { versie: "1.0.0", commit, toetsen, observed_at: tijd };
+  const stand = { versie: rapport.versie, commit, status: "geblokkeerd", rapport };
+  const html = renderToStaticMarkup(<ReleaseBewijs stand={stand} oud={false} />);
+  expect(html).toContain("Vrijgave geblokkeerd");
+  expect(html).toContain("Harde kredietgrens");
+  const vreemd = renderToStaticMarkup(<ReleaseBewijs stand={{ ...stand, commit: "c".repeat(40) }} oud={false} />);
+  expect(vreemd).toContain("Geen geldig bewijs"); expect(vreemd).not.toContain("Harde kredietgrens");
+});
+
+it("onderscheidt een nulmeting, ontbrekend herstelbewijs en verouderde meetwaarden", () => {
+  const id = "60fe06ea-7c5e-4ea0-a170-a33d0615a9c9", tijd = nu.toISOString();
+  const advies = { verzoek_id: id, incident_id: id, actie: "app.restart", uitgevoerd_op: tijd, hersteld_op: tijd, seconden_tot_herstel: 0 };
+  const html = renderToStaticMarkup(<Effect advies={advies} oud />);
+  expect(html).toContain("0 seconden"); expect(html).toContain("Verouderd"); expect(html).not.toContain('data-status="healthy"');
+  const onbekend = renderToStaticMarkup(<Effect advies={{ ...advies, hersteld_op: null }} oud={false} />);
+  expect(onbekend).toContain("Geen bevestigde herstelmeting"); expect(onbekend).not.toContain("0 seconden");
+});
+
+it("gebruikt uitsluitend de gebonden kredietbron in een actueel chatantwoord", () => {
+  const antwoord = { uitkomst: "tegoed_op", onderwerp: "tegoed" as const, bron: "/api/v1/ai/providers", observed_at: new Date().toISOString() };
+  const html = renderToStaticMarkup(<ChatBericht antwoord={antwoord} offline={false} />);
+  expect(html).toContain("Tegoed op."); expect(html).toContain("De vaste regels blijven werken.");
+  const oud = renderToStaticMarkup(<ChatBericht antwoord={antwoord} offline />);
+  expect(oud).toContain("Verouderd"); expect(oud).not.toContain("Tegoed op.");
+  const vreemd = renderToStaticMarkup(<ChatBericht antwoord={{ ...antwoord, bron: "/proefinhoud" }} offline={false} />);
+  expect(vreemd).toContain("Ik weet het niet"); expect(vreemd).not.toContain("/proefinhoud");
 });
