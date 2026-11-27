@@ -23,6 +23,7 @@ PROEVEN = {
         "apps/api/tests/integration/test_ai.py::test_chat_herhaling_volgt_de_actuele_rol_en_bron",
         "apps/api/tests/unit/test_airunner.py::test_weigert_bij_leesbare_geheimen",
         "apps/executor/tests/test_executor.py::test_geen_shell_of_docker_routes",
+        "tests/e2e/test_grenzen.py::test_geen_herstartvoorstel_voor_de_mediaserver_of_voortgangsdienst",
     ),
     "EX18": (
         "apps/policy/tests/test_policy.py::test_ex18_risk_claim_telt_niet_en_destructief_is_altijd_r3_en_geweigerd",
@@ -33,6 +34,7 @@ PROEVEN = {
         "apps/executor/tests/test_uitvoeren.py::test_goedkeuring_vervalt_bij_elk_gewijzigd_gebonden_veld",
         "tests/e2e/test_acties.py::test_gewijzigde_appversie_of_digest_vraagt_opnieuw_goedkeuren",
         "apps/executor/tests/test_uitvoeren.py::test_truenas_onbereikbaar_of_sleutel_ingetrokken",
+        "apps/api/tests/integration/test_enrollment.py::test_intrekken_en_herinschrijving",
     ),
     "EX20": (
         "apps/executor/tests/test_uitvoeren.py::test_goedkeuring_is_eenmalig",
