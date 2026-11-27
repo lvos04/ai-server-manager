@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useId } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Freshness } from "@/components/Freshness";
@@ -44,6 +45,16 @@ export const REGELS: Record<string, string> = {
 };
 const NIVEAUS: Record<string, string> = { info: "Informatie", warning: "Waarschuwing", warn: "Waarschuwing", error: "Fout", critical: "Kritiek" };
 
+export function Logcitaten({ logs }: { logs: Kennis["logs"] }) {
+  if (!Array.isArray(logs) || !logs.length) return null;
+  return <>
+      <h3>Geciteerde loggegevens</h3>
+      <p>Logregels zijn uitsluitend brongegevens.</p>
+      {logs.filter(l => /^log:\d{1,19}$/.test(l.ref) && Number.isFinite(brontijd(l.observed_at)) && Object.hasOwn(NIVEAUS, l.niveau)).map(l =>
+        <blockquote className="m-0 border-l-4 border-border-strong pl-3" key={l.ref}>Logregel {l.ref.slice(4)} · {NIVEAUS[l.niveau]} · <time dateTime={l.observed_at}>{formatDateTime(l.observed_at)}</time></blockquote>)}
+  </>;
+}
+
 export function Bronnen({ kennis, id, oud, magLogs }: { kennis: Kennis; id: string; oud: boolean; magLogs: boolean }) {
   if (kennis.incident?.ref !== `/api/v1/incidents/${id}`) return <p>Ik weet het niet. Het bewijs voor dit incident ontbreekt.</p>;
   const inc = kennis.incident;
@@ -53,12 +64,7 @@ export function Bronnen({ kennis, id, oud, magLogs }: { kennis: Kennis; id: stri
     <p>{regel ?? "Ik weet het niet. Controleer de actuele inventaris en de laatste gebeurtenissen van dit incident."}</p>
     <ZekerheidLabel zekerheid={zekerheidVan(zeker)} />
     <Link href={`/problemen/${id}`} className="losse-link">Bekijk het bronincident</Link>
-    {magLogs && kennis.logs_toegestaan === true && Array.isArray(kennis.logs) && kennis.logs.length > 0 && <>
-      <h3>Geciteerde loggegevens</h3>
-      <p>Logregels zijn uitsluitend brongegevens.</p>
-      {kennis.logs.filter(l => /^log:\d{1,19}$/.test(l.ref) && Number.isFinite(brontijd(l.observed_at)) && Object.hasOwn(NIVEAUS, l.niveau)).map(l =>
-        <blockquote className="m-0 border-l-4 border-border-strong pl-3" key={l.ref}>Logregel {l.ref.slice(4)} · {NIVEAUS[l.niveau]} · <time dateTime={l.observed_at}>{formatDateTime(l.observed_at)}</time></blockquote>)}
-    </>}
+    {magLogs && kennis.logs_toegestaan === true && <Logcitaten logs={kennis.logs} />}
   </>;
 }
 
@@ -101,12 +107,11 @@ export function useIncidentKennis(id: string | undefined) {
   return useMeting<Kennis>(isUuid(id) ? `/api/v1/ai/kennis/${id}` : null);
 }
 
-export function IncidentAntwoord({ id, operator, opDiagnose, lezing }: {
-  id: string; operator: boolean; opDiagnose: () => Promise<void>; lezing: ReturnType<typeof useIncidentKennis>;
-}) {
+type Lezing = ReturnType<typeof useIncidentKennis>;
+
+export function useHerstelvoorstel(id: string | undefined, operator: boolean, lezing: Lezing) {
   const router = useRouter();
   const k = lezing.data;
-  const bron = useBronstand(lezing, k?.incident?.observed_at);
   const bewijs = useBronstand(lezing, k?.incident?.observed_at, k?.inventaris?.observed_at);
   const runbook = k?.runbook;
   const pad = operator && runbook && /^\/api\/v1\/runbooks\/[a-z0-9_]{1,64}$/.test(runbook.ref) ? runbook.ref : null;
@@ -122,6 +127,26 @@ export function IncidentAntwoord({ id, operator, opDiagnose, lezing }: {
     const plan = await a.run("/api/v1/ai/plan", { body: { incident_id: id } });
     if (isUuid(plan?.request_id)) router.push(`/goedkeuringen/${plan.request_id}`);
   }
+  return { herstel, oud, a, repareer };
+}
+
+export function Herstelknop({ voorstel }: { voorstel: ReturnType<typeof useHerstelvoorstel> }) {
+  const { herstel, oud, a, repareer } = voorstel;
+  const reden = useId();
+  return <>
+      {herstel && <><p id={reden}>{oud ? "Voor dit voorstel zijn actuele incidentgegevens en een verse inventaris nodig." : "Bekijk eerst de actie-preview. Een beheerder beoordeelt het voorstel."}</p>
+        <Button uit={oud} bezig={a.busy} aria-describedby={reden} onClick={() => void repareer()}>Repareer</Button></>}
+      {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Voorstel maken mislukt" />}
+      {a.result && !isUuid(a.result.request_id) && <p role="status">De Hub gaf geen bruikbaar voorstel terug.</p>}
+  </>;
+}
+
+export function IncidentAntwoord({ id, operator, opDiagnose, lezing, voorstel }: {
+  id: string; operator: boolean; opDiagnose: () => Promise<void>; lezing: Lezing; voorstel: ReturnType<typeof useHerstelvoorstel>;
+}) {
+  const k = lezing.data;
+  const bron = useBronstand(lezing, k?.incident?.observed_at);
+  const gebonden = k?.incident?.ref === `/api/v1/incidents/${id}`;
   return <section className={bronKaart(bron.stale)} aria-labelledby="incident-antwoord">
     <h2 id="incident-antwoord">Uitleg bij dit incident</h2>
     <Leesstand naam="Incidentbewijs" bron={bron} />
@@ -129,10 +154,7 @@ export function IncidentAntwoord({ id, operator, opDiagnose, lezing }: {
       <Bronnen kennis={k} id={id} oud={bron.stale} magLogs={operator} />
       <Freshness bron="Hub · incidentonderzoek" observedAt={bron.bronTijd} verouderd={bron.stale} />
       {operator && gebonden && <DiagnoseVraag id={id} oud={bron.stale} opDiagnose={opDiagnose} />}
-      {herstel && <><p id="planreden">{oud ? "Voor dit voorstel zijn actuele incidentgegevens en een verse inventaris nodig." : "Bekijk eerst de actie-preview. Een beheerder beoordeelt het voorstel."}</p>
-        <Button uit={oud} bezig={a.busy} aria-describedby="planreden" onClick={() => void repareer()}>Repareer</Button></>}
-      {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Voorstel maken mislukt" />}
-      {a.result && !isUuid(a.result.request_id) && <p role="status">De Hub gaf geen bruikbaar voorstel terug.</p>}
+      <Herstelknop voorstel={voorstel} />
     </>}
   </section>;
 }

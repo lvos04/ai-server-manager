@@ -88,3 +88,19 @@ it("gebruikt uitsluitend de gebonden kredietbron in een actueel chatantwoord", (
   const vreemd = renderToStaticMarkup(<ChatBericht antwoord={{ ...antwoord, bron: "/proefinhoud" }} offline={false} />);
   expect(vreemd).toContain("Ik weet het niet"); expect(vreemd).not.toContain("/proefinhoud");
 });
+
+it("citeert alleen logfeiten die nog bij het zichtbare incident en antwoord horen", () => {
+  const id = "60fe06ea-7c5e-4ea0-a170-a33d0615a9c9", tijd = new Date().toISOString();
+  const logs = [{ ref: "log:4", niveau: "warning", observed_at: tijd, bericht: "vrije_proefinhoud" }];
+  const kennis = { incident: { ref: `/api/v1/incidents/${id}`, status: "open", regel: "reden_bron", zekerheid: 0.8, observed_at: tijd },
+    inventaris: { status: "ok", verouderd: false, observed_at: tijd }, logs_toegestaan: true, logs, runbook: null };
+  const antwoord = { onderwerp: "incident" as const, uitkomst: "incidentregel", regel: "reden_bron", bron: `/api/v1/ai/kennis/${id}`,
+    observed_at: tijd, logverwijzingen: [{ ref: "log:4", observed_at: tijd }] };
+  const html = renderToStaticMarkup(<ChatBericht antwoord={antwoord} kennis={kennis} incident={id} magLogs offline={false} />);
+  expect(html).toContain("Logregel 4 · Waarschuwing"); expect(html).not.toContain("vrije_proefinhoud");
+  const zonder = renderToStaticMarkup(<ChatBericht antwoord={antwoord} kennis={kennis} incident={id} magLogs={false} offline={false} />);
+  expect(zonder).not.toContain("<blockquote");
+  const vreemd = renderToStaticMarkup(<ChatBericht antwoord={{ ...antwoord, logverwijzingen: [{ ref: "log:4", observed_at: nu.toISOString() }] }}
+    kennis={kennis} incident={id} magLogs offline={false} />);
+  expect(vreemd).not.toContain("<blockquote");
+});

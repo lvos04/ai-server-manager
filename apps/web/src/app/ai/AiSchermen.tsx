@@ -12,7 +12,7 @@ import { Veiligheidsrapport } from "./Veiligheidsrapport";
 import { VrijeChat } from "./VrijeChat";
 import { Flowconcept } from "./Flowconcept";
 import { IncidentFeedback } from "./IncidentFeedback";
-import { IncidentAntwoord, useIncidentKennis } from "./IncidentAntwoord";
+import { IncidentAntwoord, useHerstelvoorstel, useIncidentKennis } from "./IncidentAntwoord";
 import { Tegoed, useTegoed } from "./Tegoed";
 
 const schermen = [
@@ -35,13 +35,15 @@ function Chat({ incident }: { incident?: string }) {
   const tegoed = useTegoed();
   const kennis = useIncidentKennis(incident);
   const chatIncident = kennis.data && isUuid(incident) && kennis.data.incident?.ref === `/api/v1/incidents/${incident}` ? incident : undefined;
+  const operator = hasRole(rol, "operator");
+  const voorstel = useHerstelvoorstel(chatIncident, operator, kennis);
   return <>
     <Tegoed bron={tegoed} />
-    {hasRole(rol, "viewer") && isUuid(incident) ? <IncidentAntwoord key={`${rol}-${incident}`} id={incident} operator={hasRole(rol, "operator")} opDiagnose={tegoed.reload} lezing={kennis} />
+    {hasRole(rol, "viewer") && isUuid(incident) ? <IncidentAntwoord key={`${rol}-${incident}`} id={incident} operator={operator} opDiagnose={tegoed.reload} lezing={kennis} voorstel={voorstel} />
       : <Link className="losse-link" href="/problemen">Kies een incident</Link>}
     {rol === "admin" && isUuid(incident) && <Link className="losse-link" href={`/ai/aanbevelingen?incident=${incident}`}>Beoordeel dit incidentadvies</Link>}
     <VasteRegels />
-    <VrijeChat key={chatIncident ?? "algemeen"} incident={chatIncident} />
+    <VrijeChat key={chatIncident ?? "algemeen"} incident={chatIncident} kennis={kennis.data} magLogs={operator} voorstel={voorstel} />
   </>;
 }
 

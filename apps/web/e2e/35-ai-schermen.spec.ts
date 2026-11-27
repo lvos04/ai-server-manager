@@ -41,6 +41,12 @@ test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ 
     return r.fulfill({ json: { incident_id: incident, bron: `/api/v1/ai/kennis/${incident}`, status: "vaste_regel",
       regel: "proces_gecrasht", zekerheid_regel: 0.8, observed_at: tijd, advies: "vrije_proefinhoud" } });
   });
+  await page.route("**/api/v1/ai/chat", r => {
+    expect(r.request().postDataJSON().incident_id).toBe(incident);
+    return r.fulfill({ json: { onderwerp: "incident", uitkomst: "incidentregel", regel: "proces_gecrasht",
+      bron: `/api/v1/ai/kennis/${incident}`, observed_at: tijd, logverwijzingen: [{ ref: "log:2", observed_at: tijd }],
+      runbook_ref: `/api/v1/runbooks/${boek}`, planverzoek: { pad: "/api/v1/ai/plan", incident_id: incident } } });
+  });
   await page.route("**/api/v1/ai/plan", r => {
     expect(r.request().postDataJSON()).toEqual({ incident_id: incident });
     return r.fulfill({ status: 201, json: { request_id: voorstel } });
@@ -56,9 +62,15 @@ test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ 
   await expect(page.locator("main")).not.toContainText("vrije_proefinhoud");
   expect(mutaties).toEqual(["/api/v1/ai/diagnose"]);
   await p2Afdrukken(page, info, "ai-incidentdiagnose", page.getByRole("region", { name: "Uitleg bij dit incident" }));
-  await page.getByRole("button", { name: "Repareer" }).click();
+  await page.getByRole("textbox", { name: "Je vraag" }).fill("Repareer dit incident");
+  await page.getByRole("button", { name: "Verstuur vraag" }).click();
+  const gesprek = page.getByRole("list", { name: "Antwoorden in dit gesprek" });
+  await expect(gesprek.locator("blockquote")).toContainText("Logregel 2 · Waarschuwing");
+  await expect(gesprek).not.toContainText("ongestructureerde_proefinhoud");
+  expect(mutaties).toEqual(["/api/v1/ai/diagnose", "/api/v1/ai/chat"]);
+  await gesprek.getByRole("button", { name: "Repareer" }).click();
   await expect(page).toHaveURL(new RegExp(`/goedkeuringen/${voorstel}$`));
-  expect(mutaties).toEqual(["/api/v1/ai/diagnose", "/api/v1/ai/plan"]);
+  expect(mutaties).toEqual(["/api/v1/ai/diagnose", "/api/v1/ai/chat", "/api/v1/ai/plan"]);
 });
 
 test("een oud incident houdt de herstelknop dicht bij een verse inventaris", async ({ page }) => {

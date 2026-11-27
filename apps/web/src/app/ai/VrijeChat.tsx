@@ -15,12 +15,14 @@ import { zekerheidVan } from "@/lib/status";
 import { useAction } from "@/lib/use-action";
 import { useCatalogClock } from "@/lib/use-catalog-clock";
 import { isUuid } from "@/lib/uuid";
-import { REGELS } from "./IncidentAntwoord";
+import { Herstelknop, Logcitaten, REGELS, type useHerstelvoorstel, type useIncidentKennis } from "./IncidentAntwoord";
 
 type Onderwerp = "incident" | "inventaris" | "tegoed";
 interface Antwoord {
   onderwerp: Onderwerp | null; uitkomst: string; bron: string | null; observed_at: string | null;
   waarde?: number | null; regel?: string | null; zekerheid?: number | null;
+  logverwijzingen?: { ref: string; observed_at: string }[]; runbook_ref?: string | null;
+  planverzoek?: { pad: string; incident_id: string } | null;
 }
 
 const bronnen = {
@@ -28,7 +30,14 @@ const bronnen = {
   inventaris: { naam: "Hub · appinventaris", pad: "/api/v1/inventory/apps", link: "/apps" },
 };
 
-export function ChatBericht({ antwoord: a, incident, offline }: { antwoord: Antwoord; incident?: string; offline: boolean }) {
+interface IncidentContext {
+  incident?: string; kennis?: ReturnType<typeof useIncidentKennis>["data"]; magLogs?: boolean;
+  voorstel?: ReturnType<typeof useHerstelvoorstel>;
+}
+
+export function ChatBericht({ antwoord: a, incident, offline, kennis, magLogs, voorstel }: IncidentContext & {
+  antwoord: Antwoord; offline: boolean;
+}) {
   const tijd = brontijd(a.observed_at);
   const nu = useCatalogClock([tijd - 1, tijd + LIJST_MAX_LEEFTIJD_MS]);
   const bron = a.onderwerp === "incident" && isUuid(incident)
@@ -58,6 +67,12 @@ export function ChatBericht({ antwoord: a, incident, offline }: { antwoord: Antw
       zekerheid = typeof a.zekerheid === "number" && a.zekerheid >= 0 && a.zekerheid <= 1 ? a.zekerheid : null;
     }
   }
+  const inc = gebonden && a.onderwerp === "incident" && kennis?.incident?.ref === `/api/v1/incidents/${incident}`;
+  const citaten = inc && magLogs && kennis?.logs_toegestaan && Array.isArray(kennis.logs) && Array.isArray(a.logverwijzingen)
+    ? kennis.logs.filter(l => a.logverwijzingen!.some(r => r?.ref === l.ref && r.observed_at === l.observed_at)) : [];
+  const runbook = inc && !!a.runbook_ref && /^\/api\/v1\/runbooks\/[a-z0-9_]{1,64}$/.test(a.runbook_ref) && a.runbook_ref === kennis?.runbook?.ref;
+  const plan = runbook && !oud && a.observed_at === kennis?.incident.observed_at && a.planverzoek?.pad === "/api/v1/ai/plan"
+    && a.planverzoek.incident_id === incident && voorstel?.herstel;
   return <div className={bronKaart(oud)}>
     {oud && <StatusBadge view={bekend ? { tone: "stale", label: `Verouderd · stand van ${formatTime(a.observed_at)}` } : { tone: "unknown", label: "Tijdstip onbekend" }} />}
     <p>{tekst}</p>
@@ -65,11 +80,15 @@ export function ChatBericht({ antwoord: a, incident, offline }: { antwoord: Antw
       : <p>Zekerheid · rechtstreeks uit de bron</p>}
     {gebonden && <><Freshness bron={bron.naam} observedAt={bekend ? a.observed_at : null} verouderd={oud} />
       <Link className="losse-link" href={bron.link}>Bekijk de bron</Link></>}
+    <Logcitaten logs={citaten} />
+    {runbook && <Link className="losse-link" href={`/problemen/${incident}`}>Lees het gekoppelde runbook bij dit incident</Link>}
+    {plan && voorstel && <Herstelknop voorstel={voorstel} />}
     {a.uitkomst === "kies_incident" && <Link className="losse-link" href="/problemen">Kies een bronincident</Link>}
   </div>;
 }
 
-export function VrijeChat({ incident }: { incident?: string }) {
+export function VrijeChat(context: IncidentContext) {
+  const { incident } = context;
   const [vraag, wijzig] = useState("");
   const [berichten, toon] = useState<{ nr: number; antwoord: Antwoord }[]>([]);
   const teller = useRef(0);
@@ -98,7 +117,7 @@ export function VrijeChat({ incident }: { incident?: string }) {
   }
   return <section className="card stack" aria-labelledby="vrije-chat"><h2 id="vrije-chat">Vraag aan de Hub</h2>
     {!geweigerd && (berichten.length ? <ol className="stack" aria-label="Antwoorden in dit gesprek" aria-live="polite" aria-relevant="additions">
-      {berichten.map(b => <li key={b.nr}><ChatBericht antwoord={b.antwoord} incident={incident} offline={!online} /></li>)}
+      {berichten.map(b => <li key={b.nr}><ChatBericht antwoord={b.antwoord} {...context} offline={!online} /></li>)}
     </ol> : <p>Nog geen berichten.</p>)}
     {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Antwoord ophalen mislukt" />}
     <form className="stack" onSubmit={e => { e.preventDefault(); void verstuur(); }}>
