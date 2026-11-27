@@ -6,6 +6,8 @@
  */
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import type { CatalogDetail } from "../src/lib/catalog";
+import { appMetProefeigenaar } from "./afdruk-apps";
 import { control, expectAccessible, expectNoHorizontalScroll, expectTouchTargets, leesToegestaneBackupGate, p2Afdrukken, ready } from "./helpers";
 
 async function csrf(ctx: BrowserContext): Promise<string> {
@@ -32,7 +34,8 @@ async function appId(page: Page, runtime: string): Promise<string> {
 
 /** Vervang alleen het detail van deze app door het echte detail met aanpassingen. */
 async function detailMet(page: Page, id: string, extra: Record<string, unknown>): Promise<void> {
-  const echt = (await (await page.request.get(`/api/v1/apps/${id}`)).json()) as Record<string, unknown>;
+  const bron = (await (await page.request.get(`/api/v1/apps/${id}`)).json()) as CatalogDetail;
+  const echt = process.env.HUB_E2E_SHOTS === "p2" ? appMetProefeigenaar(bron) : bron;
   await page.route(`**/api/v1/apps/${id}`, (r) => r.fulfill({ json: { ...echt, ...extra } }));
 }
 
@@ -112,6 +115,7 @@ test("bijwerken zonder herstelpunt: voorstel met preview, blokkade van de back-u
 
 test("verwijderen: eerst ‘Controleer wat blijft’ met focus op Annuleren en de datazin, daarna het R2-voorstel", async ({ page }, info) => {
   const id = await appId(page, "media-source-optimizer");
+  if (process.env.HUB_E2E_SHOTS === "p2") await detailMet(page, id, {});
   await page.goto(`/apps/${id}?tab=acties`);
   await ready(page);
   await expect(page.getByTestId("rij-app.uninstall")).toContainText("Goedkeuring nodig");

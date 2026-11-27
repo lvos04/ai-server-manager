@@ -179,6 +179,10 @@ export async function shot(page: Page, info: TestInfo, name: string, fullPage = 
 /** P2 in beide thema's. Een uitsnede kan een enkel paneel tonen zonder verbindingsgegevens elders op de pagina. */
 export async function p2Afdrukken(page: Page, info: TestInfo, naam: string, paneel?: Locator): Promise<void> {
   if (process.env.HUB_E2E_SHOTS !== "p2") return;
+  if (["appcatalogus", "app-acties", "app-versies", "app-verwijderen"].includes(naam)) {
+    await expect(page.locator("main")).toContainText("proefteam/");
+    await expect(page.locator("main")).not.toContainText(/\b(?:ghcr\.io|docker\.io)\//i);
+  }
   const voorkeur = await page.evaluate(() => localStorage.getItem("hub-thema"));
   try {
     for (const thema of ["licht", "donker"] as const) {

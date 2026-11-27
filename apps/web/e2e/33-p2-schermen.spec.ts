@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import type { CatalogList } from "../src/lib/catalog";
+import { appMetProefeigenaar } from "./afdruk-apps";
 import { p2Afdrukken, ready } from "./helpers";
 
 // De overige P2-afdrukken worden in de bestaande handelingsproeven gemaakt, zodra de getoonde toestand vaststaat.
@@ -14,6 +16,13 @@ if (process.env.HUB_E2E_SHOTS === "p2") {
     ["/ai", "ai", "AI"],
   ] as const) {
     test(`P2-afdruk van ${naam}`, async ({ page }, info) => {
+      if (naam === "appcatalogus") {
+        await page.route("**/api/v1/apps?*", async (route) => {
+          const antwoord = await route.fetch();
+          const lijst = (await antwoord.json()) as CatalogList;
+          await route.fulfill({ response: antwoord, json: { ...lijst, items: lijst.items.map(appMetProefeigenaar) } });
+        });
+      }
       await page.goto(pad);
       await ready(page);
       await expect(page.getByRole("heading", { name: kop, exact: true })).toBeVisible();
