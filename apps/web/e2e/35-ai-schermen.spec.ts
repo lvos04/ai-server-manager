@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { ready } from "./helpers";
+import { p2Afdrukken, ready } from "./helpers";
 
-test("AI-overzicht leest de standaard en chat houdt de vaste regels beschikbaar bij uitgeput tegoed", async ({ page }) => {
+test("AI-overzicht leest de standaard en chat houdt de vaste regels beschikbaar bij uitgeput tegoed", async ({ page }, info) => {
   await page.goto("/ai");
   await ready(page);
   await expect(page.getByText("AI staat uit.", { exact: true })).toBeVisible();
@@ -16,9 +16,10 @@ test("AI-overzicht leest de standaard en chat houdt de vaste regels beschikbaar 
   await expect(page.getByText("Tegoed op. Externe hulp staat uit.", { exact: true })).toBeVisible();
   await expect(page.getByText("Dienst offline of crasht", { exact: true })).toBeVisible();
   await expect(page.getByRole("meter")).toHaveCount(0);
+  await p2Afdrukken(page, info, "ai-chat-tegoed-op");
 });
 
-test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ page }) => {
+test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ page }, info) => {
   const incident = randomUUID(), voorstel = randomUUID();
   const tijd = new Date().toISOString();
   const boek = "service_offline";
@@ -54,9 +55,36 @@ test("een incident opent alleen op verzoek de gebonden actie-preview", async ({ 
   await expect(page.getByText(/De bron meldt een gecrasht proces/)).toBeVisible();
   await expect(page.locator("main")).not.toContainText("vrije_proefinhoud");
   expect(mutaties).toEqual(["/api/v1/ai/diagnose"]);
+  await p2Afdrukken(page, info, "ai-incidentdiagnose", page.getByRole("region", { name: "Uitleg bij dit incident" }));
   await page.getByRole("button", { name: "Repareer" }).click();
   await expect(page).toHaveURL(new RegExp(`/goedkeuringen/${voorstel}$`));
   expect(mutaties).toEqual(["/api/v1/ai/diagnose", "/api/v1/ai/plan"]);
+});
+
+test("een oud incident houdt de herstelknop dicht bij een verse inventaris", async ({ page }) => {
+  const incident = randomUUID(), nu = new Date(), tijd = new Date(nu.getTime() - 60 * 60_000).toISOString();
+  const runbook = { ref: "/api/v1/runbooks/service_offline", runbook_hash: "a".repeat(64) };
+  await page.route(`**/api/v1/ai/kennis/${incident}`, r => r.fulfill({ json: {
+    incident: { ref: `/api/v1/incidents/${incident}`, status: "open", regel: "proces_gecrasht", zekerheid: 0.9, observed_at: tijd },
+    inventaris: { status: "ok", verouderd: false, observed_at: nu.toISOString() }, logs_toegestaan: false, logs: [], runbook,
+  } }));
+  await page.route("**/api/v1/runbooks/service_offline", r => r.fulfill({ json: {
+    id: "service_offline", runbook_hash: runbook.runbook_hash, herstel_voorstel: "app.restart",
+  } }));
+  const mutaties: string[] = [];
+  page.on("request", r => { if (r.method() === "POST" && new URL(r.url()).pathname.startsWith("/api/v1/ai/")) mutaties.push(r.url()); });
+  await page.goto(`/ai/chat?incident=${incident}`);
+  await ready(page);
+  const kaart = page.getByRole("region", { name: "Uitleg bij dit incident" });
+  await expect(kaart).toHaveCSS("border-top-style", "dashed");
+  await expect(kaart.getByText(/Verouderd · stand van/)).toBeVisible();
+  await expect(kaart.locator('[data-status="healthy"]')).toHaveCount(0);
+  const knop = kaart.getByRole("button", { name: "Repareer" });
+  await expect(knop).toHaveAttribute("aria-disabled", "true");
+  await knop.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(incident + "$"));
+  expect(mutaties).toEqual([]);
 });
 
 test("ontbrekende rapport- en feedbackbronnen bieden geen vrijgave of wisactie", async ({ page }) => {

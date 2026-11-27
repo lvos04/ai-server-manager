@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Freshness } from "@/components/Freshness";
 import { bronKaart, Leesstand } from "@/components/Leesstand";
-import { ZekerheidLabel } from "@/components/StatusBadge";
+import { StatusBadge, ZekerheidLabel } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { toonbareFout, vasteFout } from "@/lib/acties";
-import { brontijd, formatDateTime } from "@/lib/format";
+import { brontijd, formatDateTime, formatTime } from "@/lib/format";
 import { zekerheidVan } from "@/lib/status";
 import { useAction } from "@/lib/use-action";
-import { lijstIsVers } from "@/lib/lijstversheid";
+import { LIJST_MAX_LEEFTIJD_MS, lijstIsVers } from "@/lib/lijstversheid";
+import { useCatalogClock } from "@/lib/use-catalog-clock";
 import { useBronstand, useMeting } from "@/lib/use-meting";
 import { isUuid } from "@/lib/uuid";
 
@@ -54,7 +55,7 @@ export function Bronnen({ kennis, id, oud, magLogs }: { kennis: Kennis; id: stri
       <h3>Geciteerde loggegevens</h3>
       <p>Logregels zijn uitsluitend brongegevens.</p>
       {kennis.logs.filter(l => /^log:\d{1,19}$/.test(l.ref) && Number.isFinite(brontijd(l.observed_at)) && Object.hasOwn(NIVEAUS, l.niveau)).map(l =>
-        <blockquote className="m-0 border-l-4 border-border-strong pl-3" key={l.ref}>{NIVEAUS[l.niveau]} · <time dateTime={l.observed_at}>{formatDateTime(l.observed_at)}</time></blockquote>)}
+        <blockquote className="m-0 border-l-4 border-border-strong pl-3" key={l.ref}>Logregel {l.ref.slice(4)} · {NIVEAUS[l.niveau]} · <time dateTime={l.observed_at}>{formatDateTime(l.observed_at)}</time></blockquote>)}
     </>}
   </>;
 }
@@ -67,7 +68,10 @@ function DiagnoseVraag({ id, oud, opDiagnose }: { id: string; oud: boolean; opDi
   const a = useAction<Diagnose>();
   const d = a.result;
   const gebonden = d?.incident_id === id && d.bron === `/api/v1/ai/kennis/${id}`;
-  const actueel = gebonden && !oud && lijstIsVers(d.observed_at, new Date().getTime());
+  const moment = brontijd(d?.observed_at);
+  const nu = useCatalogClock([moment - 1, moment + LIJST_MAX_LEEFTIJD_MS]);
+  const geldigeTijd = Number.isFinite(moment) && moment <= nu;
+  const actueel = gebonden && !oud && lijstIsVers(d.observed_at, nu);
   const regel = actueel && d.status === "vaste_regel" && Object.hasOwn(REGELS, d.regel) ? REGELS[d.regel] : null;
   const zekerheid = regel && typeof d?.zekerheid_regel === "number" && d.zekerheid_regel >= 0 && d.zekerheid_regel <= 1 ? d.zekerheid_regel : null;
   async function vraag() {
@@ -79,11 +83,14 @@ function DiagnoseVraag({ id, oud, opDiagnose }: { id: string; oud: boolean; opDi
     <p id="diagnose-uitleg">{oud ? "Een nieuwe diagnose vraagt actuele incidentgegevens." : "De Hub toetst eerst de vaste regels. Alleen bij ingeschakelde externe hulp kan dit inbegrepen tegoed gebruiken."}</p>
     <Button uit={oud} bezig={a.busy} aria-describedby="diagnose-uitleg" onClick={() => void vraag()}>Vraag een diagnose</Button>
     {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Diagnose ophalen mislukt" />}
-    {d && !a.error && <div aria-live="polite" className="stack">
+    {d && !a.error && <div aria-live="polite" className={bronKaart(!actueel)}>
+      {gebonden && !actueel && <StatusBadge view={geldigeTijd
+        ? { tone: "stale", label: `Verouderd · stand van ${formatTime(d.observed_at)}` }
+        : { tone: "unknown", label: "Tijdstip onbekend" }} />}
       {actueel && d.status === "tegoed_op" && <p>Tegoed op. Externe hulp staat uit.</p>}
       <p>{regel ?? "Ik weet het niet. Bekijk het bronincident en controleer de laatste inventarisatie."}</p>
       <ZekerheidLabel zekerheid={zekerheidVan(zekerheid)} />
-      {gebonden && <Freshness bron="Hub · diagnose van het bronincident" observedAt={Number.isFinite(brontijd(d.observed_at)) ? d.observed_at : null} verouderd={!actueel} />}
+      {gebonden && <Freshness bron="Hub · diagnose van het bronincident" observedAt={geldigeTijd ? d.observed_at : null} verouderd={!actueel} />}
     </div>}
   </div>;
 }

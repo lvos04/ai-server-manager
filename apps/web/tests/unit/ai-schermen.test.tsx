@@ -40,6 +40,7 @@ it("bindt de uitleg aan het gekozen incident en citeert alleen getypeerde logfei
   const html = renderToStaticMarkup(<Bronnen kennis={k} id={id} oud={false} magLogs />);
   expect(html).toContain("monitoringbron");
   expect(html).toContain("<blockquote");
+  expect(html).toContain("Logregel 3 · Fout");
   expect(html).not.toContain("vrije_proeftekst");
   expect(renderToStaticMarkup(<Bronnen kennis={k} id={id} oud={false} magLogs={false} />)).not.toContain("<blockquote");
   expect(renderToStaticMarkup(<Bronnen kennis={k} id="ander" oud={false} magLogs />)).not.toContain("<blockquote");
