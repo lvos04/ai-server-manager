@@ -167,6 +167,32 @@ jobs:
           JLP_SOURCE: .jlp-interop
         run: python -m pytest -q tests/interop/test_catalog_availability.py
 
+  mso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services: *postgres_service
+    steps:
+      - *bron
+      - name: Gepinde MSO-kern voor de eigenaarproeven
+        uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          github-server-url: https://git.medialeon.nl
+          token: ${{ secrets.BRON_LEESTOKEN }}
+          repository: leon/media-source-optimizer
+          ref: 6dcb377c89f46b97b01511f6a59e1cdcf643c5b0
+          path: .mso-interop
+          persist-credentials: false
+      - *python312
+      - *hub_installatie
+      - *testdatabase
+      - name: Geldige, ontbrekende en vreemde handtekening op de MSO-simulator
+        env:
+          PYTHONPATH: .mso-interop/apps/core
+          HUB_TEST_REQUIRE_PG: "1"
+        run: |
+          python -m pip install --only-binary=:all: --no-deps psycopg-pool==3.3.3
+          python -m pytest -v tests/interop/test_mso_eigenaar.py
+
   keten:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -323,7 +349,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: [python, woning, planner, keten, web]
+    needs: [python, woning, planner, mso, keten, web]
     steps:
       - *bron
       - name: Hub en executor bouwen en de volledige rooktest uitvoeren
