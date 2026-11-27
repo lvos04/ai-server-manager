@@ -85,6 +85,26 @@ it("een hersteltest levert geen oefendatum op en de instructies komen uit de vas
   expect(html).not.toContain("interne proefnotitie");
 });
 
+it("toont de gebonden samenvatting uit het flowvoorstel van de eigenaar", async () => {
+  const { FLOWHERSTEL, flowDiff } = await import("@/lib/flowherstel");
+  const wijziging = { soort: FLOWHERSTEL, eigenaar: "home-control-hub", requires_backup: false, preview_hash_eigenaar: "sha256:" + "3".repeat(64) };
+  const rij = {
+    object: "node_red", operation: "terugzetten", key: id,
+    changes: [{ field: "checksum_sha256", before: "1".repeat(64), after: "2".repeat(64) }],
+    aantallen: { toegevoegd: 1, verwijderd: 2, gewijzigd: 3, ongewijzigd: 4 }, credentials_terugzetten: true,
+  };
+  const lees = (diff: unknown) => flowDiff({ wijziging: { ...wijziging, diff } });
+  const veilig = lees([rij]);
+  expect(veilig.onveilig).toBe(false);
+  const tekst = JSON.stringify(veilig.regels);
+  for (const veld of [id, rij.changes[0]!.before, rij.changes[0]!.after, "Gewijzigde nodes", "Inloggegevens", "terugzetten"]) expect(tekst).toContain(veld);
+  for (const diff of [
+    [rij, rij], [{ ...rij, key: "vrije-tekst" }], [{ ...rij, changes: [{ ...rij.changes[0], after: "ongeldig" }] }],
+    [{ ...rij, aantallen: { ...rij.aantallen, gewijzigd: -1 } }], [{ ...rij, extra: "proef" }],
+    [{ ...rij, credentials_terugzetten: undefined }], [{ ...rij, changes: [{ ...rij.changes[0], extra: true }] }],
+  ]) expect(lees(diff)).toEqual({ regels: [], onveilig: true });
+});
+
 it("zonder flowbron blijven de flowstatus en het editoradres onbekend", () => {
   const html = renderToStaticMarkup(<Automatisering onderdeel="flows" />);
   expect(html).toContain("Flowstatus onbekend");

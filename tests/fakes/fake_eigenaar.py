@@ -114,6 +114,8 @@ class FakeEigenaar(FakeHTTP):
                     "object": "node_red",
                     "operation": "terugzetten",
                     "key": body["parameters"].get("snapshot_id"),
+                    "aantallen": {"toegevoegd": 1, "verwijderd": 2, "gewijzigd": 3, "ongewijzigd": 4},
+                    "credentials_terugzetten": True,
                     "changes": [
                         {
                             "field": "checksum_sha256",

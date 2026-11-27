@@ -32,14 +32,50 @@ const TYPES = new Set(["tab", "subflow", "inject", "debug", "change", "switch", 
   "catch", "status", "comment", "function", "delay", "trigger", "junction", "hub-events", "hub-action"]);
 const VELDEN = new Set(["name", "label", "x", "y", "z", "wires", "type", "disabled", "d", "info", "rules", "outputs", "props", "repeat", "topic", "payload", "func", "links"]);
 
-/** Een eigenaar levert een diff per node met veldnamen. Alleen volledig verklaarbare rijen mogen naar de preview. */
+const AANTALLEN = {
+  toegevoegd: "Toegevoegde nodes", verwijderd: "Verwijderde nodes", gewijzigd: "Gewijzigde nodes", ongewijzigd: "Ongewijzigde nodes",
+};
+
+/** De eigenaarsroute bindt de volledige vervanging aan één momentopname en twee controlesommen. */
+function eigenaarsSamenvatting(diff: unknown[]): DiffRegel[] | null {
+  const rij = record(diff[0]);
+  if (diff.length !== 1 || rij.object !== "node_red" || rij.operation !== "terugzetten"
+    || typeof rij.key !== "string" || !UUID.test(rij.key) || typeof rij.credentials_terugzetten !== "boolean"
+    || !Object.keys(rij).every(k => ["object", "operation", "key", "changes", "aantallen", "credentials_terugzetten"].includes(k))
+    || !Array.isArray(rij.changes) || rij.changes.length !== 1) return null;
+  const wijziging = record(rij.changes[0]);
+  const sha = /^[a-f0-9]{64}$/;
+  if (wijziging.field !== "checksum_sha256" || typeof wijziging.before !== "string" || !sha.test(wijziging.before)
+    || typeof wijziging.after !== "string" || !sha.test(wijziging.after)
+    || !Object.keys(wijziging).every(k => ["field", "before", "after"].includes(k))) return null;
+  const aantallen = record(rij.aantallen);
+  if (!Object.keys(aantallen).every(k => Object.hasOwn(AANTALLEN, k))) return null;
+  const regels: DiffRegel[] = [
+    { soort: "gewijzigd", veld: "Doelmomentopname", wordt: rij.key },
+    { soort: "gewijzigd", veld: "Controlesom van de volledige flowset", was: wijziging.before, wordt: wijziging.after },
+    { soort: "gewijzigd", veld: "Inloggegevens bij het herstel", wordt: rij.credentials_terugzetten ? "terugzetten" : "huidige behouden" },
+  ];
+  for (const [sleutel, veld] of Object.entries(AANTALLEN)) {
+    const aantal = aantallen[sleutel];
+    if (typeof aantal !== "number" || !Number.isSafeInteger(aantal) || aantal < 0) return null;
+    regels.push({ soort: "gewijzigd", veld, wordt: String(aantal) });
+  }
+  return regels;
+}
+
+/** Het voorstel kan een gebonden samenvatting of een eerder opgeslagen vergelijking per node bevatten. */
 export function flowDiff(preview: Preview | null | undefined): { regels: DiffRegel[]; onveilig: boolean } {
   const onveilig = { regels: [], onveilig: true };
   const w = record(preview?.wijziging);
+  if (!Object.keys(w).every(k => ["soort", "eigenaar", "preview_hash_eigenaar", "requires_backup", "diff"].includes(k))) return onveilig;
+  if (w.soort !== FLOWHERSTEL || w.eigenaar !== "home-control-hub") return onveilig;
+  if (Array.isArray(w.diff)) {
+    const regels = eigenaarsSamenvatting(w.diff);
+    return regels ? { regels, onveilig: false } : onveilig;
+  }
   const diff = record(w.diff);
   const aantallen = record(diff.aantallen);
-  if (!Object.keys(w).every(k => ["soort", "eigenaar", "preview_hash_eigenaar", "requires_backup", "diff"].includes(k))) return onveilig;
-  if (w.soort !== FLOWHERSTEL || w.eigenaar !== "home-control-hub" || diff.afgekapt !== false || diff.waarden_getoond !== false
+  if (diff.afgekapt !== false || diff.waarden_getoond !== false
     || !Object.keys(diff).every(k => ["aantallen", "afgekapt", "waarden_getoond", "gelijk", "toegevoegd", "verwijderd", "gewijzigd"].includes(k))) return onveilig;
   const regels: DiffRegel[] = [];
   for (const soort of ["toegevoegd", "verwijderd", "gewijzigd"] as const) {

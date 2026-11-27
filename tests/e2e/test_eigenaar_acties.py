@@ -540,6 +540,10 @@ def test_flowherstel_voorstel_goedkeuring_ondertekend_verzoek_met_de_juiste_vorm
     v = r.json()
     assert v["risk_class"] == "R2" and v["status"] == "wacht_op_goedkeuring" and v["blokkades"] == [], v
     assert v["preview"]["requires_backup"] is False
+    regel = v["preview"]["wijziging"]["diff"][0]
+    assert regel["key"] == MOMENTOPNAME["snapshot_id"] and regel["operation"] == "terugzetten"
+    assert regel["aantallen"] == {"toegevoegd": 1, "verwijderd": 2, "gewijzigd": 3, "ongewijzigd": 4}
+    assert regel["credentials_terugzetten"] is True
     assert voer_uit(admin, v).json()["code"] == "goedkeuring_nodig"
     assert keur_goed(admin, v).status_code == 200
     keten.eigenaar.apply_reply = Reply(200, _herstelbewijs(v))
