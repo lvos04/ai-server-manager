@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AiSchermen } from "@/app/ai/AiSchermen";
 import { Bronnen } from "@/app/ai/IncidentAntwoord";
 import { Kredietstand } from "@/app/ai/Tegoed";
 
@@ -43,4 +44,12 @@ it("bindt de uitleg aan het gekozen incident en citeert alleen getypeerde logfei
   expect(renderToStaticMarkup(<Bronnen kennis={k} id={id} oud={false} magLogs={false} />)).not.toContain("<blockquote");
   expect(renderToStaticMarkup(<Bronnen kennis={k} id="ander" oud={false} magLogs />)).not.toContain("<blockquote");
   expect(renderToStaticMarkup(<Bronnen kennis={k} id={id} oud magLogs />)).toContain("Ik weet het niet");
+});
+
+
+it.each(["veiligheid", "aanbevelingen"] as const)("houdt %s zonder bron herkenbaar en alleen leesbaar", (onderdeel) => {
+  const html = renderToStaticMarkup(<AiSchermen onderdeel={onderdeel} />);
+  expect(html).toContain("Nog niet beschikbaar");
+  expect(html).toContain(onderdeel === "veiligheid" ? "vrijgavestatus is onbekend" : "afzonderlijk wisbare feedbackdata");
+  expect(html).not.toMatch(/<button|<form|data-status="healthy"/);
 });

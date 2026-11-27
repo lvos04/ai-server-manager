@@ -563,11 +563,11 @@
     "id": "C1.3-ALG-05",
     "status": "Bezig",
     "validatie": "Sim-getest; NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "executor: gepinde sjabloonkopie Peil 1.1.1 (sha256 d352028f…, bron-commit 3e559e7) + renderer in één doorgang, apps/executor/tests/test_statuspagina.py (byte-gelijk met design/ontwerptaal/bouw/sjabloon.py); Hub: src/app/peil/ontwerptaal.css via scripts/peil-kopie.mjs, tests/unit/peil-tokens.test.ts; commits a8474af, commits 961e3ff, 7d84935, 0282f35; Playwright E2E (axe) en Peil-review: npx playwright test -c playwright.review.config.ts + node review/samenvat.mjs --streng: 57 schermen/toestanden, 676 metingen, harde bevindingen 0, axe-overtredingen 0; GitHub Actions ci run 42781617804 (commit 113ff15: python, web met Playwright-E2E en Peil-review, excel, images met rooktest groen). In apps/web/src/lib/status.ts kiest healthView bij een verouderde meting nog altijd het label Verouderd. G-25, lokale simulatorproef van 2026-11-25. apps/web/tests/unit/goedkeuringen.test.tsx controleert de brontijd, verbindingsuitval en ontbrekend leesbewijs. apps/web/e2e/90-afsluiting.spec.ts bevestigt na één herstart en teruglezing dat kop en tijdlijn op 360, 390, 768 en 1440 px de laatste stand aangeven zodra de browser offline gaat. Na herlezing verschijnt de bevestiging weer. De browserproeven in 31-apps-beheer, 32-backups-automatisering en 34-versheid toetsen ook de installatiestap, zandbakklonen, goedkeuringslijst en flowhistorie. De lokale herhaling van make web-review telde 73 schermen/toestanden en 868 metingen, zonder harde bevindingen, meetfouten of axe-overtredingen. Op het serverscherm met de simulator offline was op 390 px de focus van de datasettabel deels bedekt (zacht signaal). S-124, hercontrole op 25 november. In apps/web/e2e/34-versheid.spec.ts bleef de startknop op 360, 390, 768 en 1440 px dicht toen één van twee vereiste kloonlezingen 24 uur oud was. De lijst en het snapshotbewijs waren actueel. Na herladen verscheen de brontijd van de oude kloon. Klikken, Enter en Spatie leidden tot nul robotaanroepen. Actueel bewijs opende de knop opnieuw en na het verstrijken van de meetgrens sloot de knop ook zonder herladen. apps/web/tests/unit/herstel.test.tsx toetst ontbrekende, ongeldige en toekomstige tijden. tests/e2e/test_hersteltest.py bevestigt dat de API bij een latere lijstopvraag de opgeslagen uitvoerings- en readbacktijden behoudt.",
-    "blokkade": "De algemene gezondheidsweergave van de Hub moet bij oude gegevens de bekende storing of beperking nog met haar eigen benaming tonen. De bedieningsproef met een echte schermlezer, telefoon en tv staat open. NIET GEVALIDEERD (hardware).",
-    "opmerking": "Bij algemene gezondheidsmetingen in de Hub toont healthView bij een verouderde stand ook voor Beperkt en Storing het label Verouderd. Peil 1.1.1 behoudt daar de bekende benaming met het tijdstip. Deze aanpassing hoort bij S-P2-200, versie 2.",
+    "bewijs": "executor: gepinde sjabloonkopie Peil 1.1.1 (sha256 d352028f…, bron-commit 3e559e7) + renderer in één doorgang, apps/executor/tests/test_statuspagina.py (byte-gelijk met design/ontwerptaal/bouw/sjabloon.py); Hub: src/app/peil/ontwerptaal.css via scripts/peil-kopie.mjs, tests/unit/peil-tokens.test.ts; commits a8474af, commits 961e3ff, 7d84935, 0282f35; Playwright E2E (axe) en Peil-review: npx playwright test -c playwright.review.config.ts + node review/samenvat.mjs --streng: 57 schermen/toestanden, 676 metingen, harde bevindingen 0, axe-overtredingen 0; GitHub Actions ci run 42781617804 (commit 113ff15: python, web met Playwright-E2E en Peil-review, excel, images met rooktest groen). Bij de eerdere toets gaf healthView ook een oude storing het label Verouderd. G-25, lokale simulatorproef van 2026-11-25. apps/web/tests/unit/goedkeuringen.test.tsx controleert de brontijd, verbindingsuitval en ontbrekend leesbewijs. apps/web/e2e/90-afsluiting.spec.ts bevestigt na één herstart en teruglezing dat kop en tijdlijn op 360, 390, 768 en 1440 px de laatste stand aangeven zodra de browser offline gaat. Na herlezing verschijnt de bevestiging weer. De browserproeven in 31-apps-beheer, 32-backups-automatisering en 34-versheid toetsen ook de installatiestap, zandbakklonen, goedkeuringslijst en flowhistorie. De lokale herhaling van make web-review telde 73 schermen/toestanden en 868 metingen, zonder harde bevindingen, meetfouten of axe-overtredingen. Op het serverscherm met de simulator offline was op 390 px de focus van de datasettabel deels bedekt (zacht signaal). S-124, hercontrole op 25 november. In apps/web/e2e/34-versheid.spec.ts bleef de startknop op 360, 390, 768 en 1440 px dicht toen één van twee vereiste kloonlezingen 24 uur oud was. De lijst en het snapshotbewijs waren actueel. Na herladen verscheen de brontijd van de oude kloon. Klikken, Enter en Spatie leidden tot nul robotaanroepen. Actueel bewijs opende de knop opnieuw en na het verstrijken van de meetgrens sloot de knop ook zonder herladen. apps/web/tests/unit/herstel.test.tsx toetst ontbrekende, ongeldige en toekomstige tijden. tests/e2e/test_hersteltest.py bevestigt dat de API bij een latere lijstopvraag de opgeslagen uitvoerings- en readbacktijden behoudt. S-P2-200. apps/web/tests/unit/status-nav.test.ts en catalogus-gezondheid.test.tsx toetsen dat Storing en Beperkt de bronbenaming en tijd behouden. Uitgebreide schermproeven staan in e2e/32-backups-automatisering.spec.ts, 34-versheid.spec.ts, 35-ai-schermen.spec.ts en 36-beheerstatus-monitorplan.spec.ts.",
+    "blokkade": "De bedieningsproef met een echte schermlezer, telefoon en tv staat open. NIET GEVALIDEERD (hardware).",
+    "opmerking": "De kaarten voor goedkeuring, appbeheer, back-up, flows, AI en monitorplan gebruiken brongebonden versheid. Bevestiging en gezonde status verlopen met de meting. Bij bekende tijd verschijnt Verouderd · stand van met de brontijd. Zie docs/ontwerp/HUB_P2_ONTWERP.md, §2.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-25"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "C1.3-ASM-01",
@@ -712,12 +712,12 @@
   {
     "id": "C1.3-ASM-16",
     "status": "Bezig",
-    "validatie": "Sim-getest",
-    "bewijs": "commits 961e3ff, 7d84935, 0282f35; tests/e2e/test_executor_koppelen.py::test_hub_leest_de_koppelstatus_bij_de_dienst_ook_onleesbaar; apps/web/e2e/01-p1-opzet.spec.ts (scopes en koppelstatus per dienst); GitHub Actions ci run 42781617804 (commit 113ff15: python, web met Playwright-E2E en Peil-review, excel, images met rooktest groen)",
-    "blokkade": "",
-    "opmerking": "Catalogus 'adopted' als 'Geïmporteerd': de Hub-UI toont de appstore-status van een app nog niet; volgt met de adoptie-import (C1.3-ASM-21/ASF).",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "commits 961e3ff, 7d84935, 0282f35; tests/e2e/test_executor_koppelen.py::test_hub_leest_de_koppelstatus_bij_de_dienst_ook_onleesbaar; apps/web/e2e/01-p1-opzet.spec.ts (scopes en koppelstatus per dienst); GitHub Actions ci run 42781617804 (commit 113ff15: python, web met Playwright-E2E en Peil-review, excel, images met rooktest groen) S-P2-200. tests/e2e/test_catalogus.py controleert expliciete adoptie en bronuitval, dezelfde app-ID’s en dezelfde gekoppelde opslag na herlezing. tests/e2e/test_catalogus_installeren.py controleert beheer na echte planreadback in de simulator. apps/api/tests/unit/test_catalogus_beheer.py toetst identiteitswisselingen en afwijkende digests. apps/web/tests/unit/beheerstatus.test.ts controleert de drie labels en onbekende of verouderde gegevens.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): alleen lokale appstore- en inventarissimulators gebruikt.",
+    "opmerking": "De appslijst toont Geïmporteerd bij een bevestigde adoptie, Beheerd bij passende installatieregistratie en Niet beheerd bij een gelezen kandidaat of onbekende appstoreclassificatie. Ontbrekend beheerbewijs geeft Beheerstatus onbekend. Zie docs/ontwerp/HUB_P2_ONTWERP.md, S-040 bij de catalogus.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-10"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "C1.3-ASM-17",
@@ -763,11 +763,11 @@
     "id": "C1.3-ASM-20",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "S-P2-150. apps/api/src/hub/monitoring/monitorplan.py en apps/api/src/hub/catalog/appstore.py koppelen het monitorplan aan het register en het op app-ID en hash gecontroleerde manifest. De gezondheidscontrole staat in apps/api/src/hub/monitoring/appstatus.py. De plan- en bevestigingsroutes staan in docs/openapi/hub-api.openapi.json. apps/api/tests/unit/test_monitorplan.py en apps/api/tests/integration/test_monitorplan.py toetsen ontbrekende monitors, beheerrechten, planwijzigingen, de gezondheidscontrole, paden met query of fragment, oude appdetails en herhaalantwoorden, de drie auditvelden en gewijzigde cacheblokken. apps/api/tests/integration/test_route_authz.py toetst de routerechten. Zie docs/MONITORING.md, kop Monitorplan per app.",
+    "bewijs": "S-P2-150. apps/api/src/hub/monitoring/monitorplan.py en apps/api/src/hub/catalog/appstore.py koppelen het monitorplan aan het register en het op app-ID en hash gecontroleerde manifest. De gezondheidscontrole staat in apps/api/src/hub/monitoring/appstatus.py. De plan- en bevestigingsroutes staan in docs/openapi/hub-api.openapi.json. apps/api/tests/unit/test_monitorplan.py en apps/api/tests/integration/test_monitorplan.py toetsen ontbrekende monitors, beheerrechten, planwijzigingen, de gezondheidscontrole, paden met query of fragment, oude appdetails en herhaalantwoorden, de drie auditvelden en gewijzigde cacheblokken. apps/api/tests/integration/test_route_authz.py toetst de routerechten. Zie docs/MONITORING.md, kop Monitorplan per app. S-P2-200. apps/api/tests/integration/test_monitorplan.py bevestigt de weigering voor kijker en operator en behoud van de oudste brontijd bij herlezen. De kaart en de knop gebruiken de bronstand per app. Zie apps/web/e2e/36-beheerstatus-monitorplan.spec.ts en docs/ontwerp/HUB_P2_ONTWERP.md, Monitorplan.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): bevestiging in de echte Uptime Kuma is niet gedaan; zie STAPPEN_P6.md.",
-    "opmerking": "De Hub maakt geen monitors aan in Uptime Kuma; de beheerder neemt elke regel over en bevestigt hem (\"handmatig bevestigd\", audit). Sim-getest met tests/fakes/fake_appstore.py; dat is geen bewijs voor de echte appstore of Uptime Kuma. alleen NAS-test nodig",
+    "opmerking": "De beheerder neemt de regel over in Uptime Kuma en bevestigt de getoonde inhoud. Een onleesbare of verouderde bron deactiveert de bediening. De handmatige bevestiging bewijst op zichzelf geen actuele bereikbaarheid.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "C1.3-ASM-21",
@@ -951,13 +951,13 @@
   },
   {
     "id": "B01-009",
-    "status": "Niet gestart",
-    "validatie": "Niet getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "VOORTGANG.md, S-P2-130 ([2]). apps/web/src/app/ai/page.tsx toont het geplande scherm. Het Hub-API-contract in docs/openapi/hub-api.openapi.json bevat geen chatroute.",
-    "blokkade": "",
-    "opmerking": "VERSIE 2: De globale AI-chat met bronverwijzingen en actievoorstellen is uitgesteld.",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "S-P2-200. apps/web/src/app/ai/IncidentAntwoord.tsx en apps/web/tests/unit/ai-schermen.test.tsx toetsen de vaste incidentregel, zekerheid, gebonden logverwijzing en onbekende uitkomst. De simulatorproef apps/api/tests/integration/test_ai.py toetst de diagnose en het voorstel. apps/web/e2e/35-ai-schermen.spec.ts beschrijft de bediening tot de actie-preview.",
+    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten (D09 open). De gebruikersroute voor vrije gesprekken en het testrapport per release van S-P2-130 ontbreken.",
+    "opmerking": "De gebruiker kiest een incident vanuit Problemen. Een operator kan een diagnose vragen en het gebonden voorstel openen. Vrije chat en het veiligheidsrapport tonen de ontbrekende bron volgens docs/ontwerp/HUB_P2_ONTWERP.md, S-060 en S-069.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "REVIEW-ai-server-manager-executorstatuspagina-o-s2-005-4",
@@ -973,8 +973,8 @@
     "id": "B02-001",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "apps/api/tests/integration/test_ai_tegoed.py en test_ai.py: een geteste D09 met maand en taakmaximum is vereist. Van twee gelijktijdige aanvragen reserveert er één. Herhaling en een verstreken maand geven geen nieuw krediet. De oorspronkelijke auditrijen en hun hashes blijven intact. De CI-run op de eindcommit staat in het bouwrapport S-P2-110.",
-    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten; D09 is open. NIET GEVALIDEERD (echte NAS): praktijkproef staat open.",
+    "bewijs": "apps/api/tests/integration/test_ai_tegoed.py en test_ai.py: een geteste D09 met maand en taakmaximum is vereist. Van twee gelijktijdige aanvragen reserveert er één. Herhaling en een verstreken maand geven geen nieuw krediet. De oorspronkelijke auditrijen en hun hashes blijven intact. De CI-run op de eindcommit staat in het bouwrapport S-P2-110. S-P2-200. apps/web/tests/unit/ai-schermen.test.tsx toetst het overzicht met bron, tijd, maand, reservering, beschikbare eenheden en de ingestelde keuze. Zie docs/ontwerp/HUB_P2_ONTWERP.md, S-065.",
+    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten (D09 open). NIET GEVALIDEERD (echte NAS): praktijkproef staat open.",
     "opmerking": "De Hub reserveert het taakmaximum vóór verzending. De runner controleert de lokale procesidentiteit. Een 402 sluit de kredietmaand. test_airunner.py toetst elke eerstestartsleutel en de setupcodehash afzonderlijk met het diagnosekanaal uit en aan. Lees- of doorgangsrecht op de geheimenmap geeft eveneens startcode 78.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"
@@ -1041,13 +1041,13 @@
   },
   {
     "id": "B02-012",
-    "status": "Niet gestart",
-    "validatie": "Niet getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "VOORTGANG.md, S-P2-120 ([2]). De incidentroutes in apps/api/src/hub/routers/incidents.py en de databasemigraties in apps/api/alembic/versions bevatten nog geen afzonderlijke feedbackopslag.",
-    "blokkade": "",
-    "opmerking": "VERSIE 2: De afzonderlijk wisbare incidentfeedback voor AI-advies met behoud van audit en beleid is uitgesteld.",
+    "status": "Bezig",
+    "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "S-P2-200. apps/web/tests/unit/ai-schermen.test.tsx controleert dat S-071 de ontbrekende bron uitlegt en geen wisactie of geslaagde vrijgave toont. De browserproef staat in apps/web/e2e/35-ai-schermen.spec.ts.",
+    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten (D09 open). Aanbevelingen, effectmeting en het afgebakend wissen vereisen de feedbackroutes van S-P2-120.",
+    "opmerking": "De unitvalidatie betreft de schermtoestand bij een ontbrekende bron. Opslaan en wissen met behoud van audit en logs staan open. Zie docs/ontwerp/HUB_P2_ONTWERP.md, S-071.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-27"
   },
   {
     "id": "EX17",
@@ -1062,9 +1062,9 @@
   {
     "id": "EX21",
     "status": "Bezig",
-    "validatie": "Sim-geslaagd; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "apps/api/tests/integration/test_ai.py::test_ex21_uitgeput_tegoed_laat_de_regels_werken telt HTTP-verzoeken via tests/fakes/fake_kredietdienst.py en fake_http.py. Eén aanvraag verbruikt het laatste tegoed. Herhaling, een nieuwe diagnose en de daaropvolgende crashmelding geven nul extra aanroepen. Een afzonderlijke HTTP 402 sluit de maand eveneens. De CI-run op de eindcommit staat in het bouwrapport S-P2-110.",
-    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten; D09 is open. NIET GEVALIDEERD (echte NAS): praktijkproef staat open.",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "apps/api/tests/integration/test_ai.py::test_ex21_uitgeput_tegoed_laat_de_regels_werken telt HTTP-verzoeken via tests/fakes/fake_kredietdienst.py en fake_http.py. Eén aanvraag verbruikt het laatste tegoed. Herhaling, een nieuwe diagnose en de daaropvolgende crashmelding geven nul extra aanroepen. Een afzonderlijke HTTP 402 sluit de maand eveneens. De CI-run op de eindcommit staat in het bouwrapport S-P2-110. S-P2-200. test_ai.py en test_ai_tegoed.py opnieuw uitgevoerd met de lokale kredietdienst. apps/web/tests/unit/ai-schermen.test.tsx bevestigt de melding bij nul en het onderscheid met ontbrekend, ongeldig of verlopen tegoed.",
+    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten (D09 open). NIET GEVALIDEERD (echte NAS): praktijkproef staat open.",
     "opmerking": "Gemeten tegen de lokale kredietdienst, met een positieve controle op dezelfde verbinding en doorlopende incidentmeldingen.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"

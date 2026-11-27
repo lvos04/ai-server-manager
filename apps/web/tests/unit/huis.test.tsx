@@ -89,7 +89,9 @@ describe("Huis", () => {
     scenario.lijst = { ...scenario.lijst, error: new HubApiError(status, "geweigerd", "Lezen geweigerd."), stale: true };
     scenario.bron = { ...scenario.bron, error: new HubApiError(0, "network_error", "Geen verbinding."), stale: true };
     const html = renderToStaticMarkup(<Page />);
-    expect(html).toContain("Lezen geweigerd.");
+    expect(html).toContain("De Hub meldde een onbekende fout.");
+    expect(html).toContain(`HTTP ${status}`);
+    expect(html).not.toContain("Lezen geweigerd.");
     expect(html).not.toMatch(/Proefwoning|20,5|Veilige modus|Plafondlamp|Open in my_house|Laatst bekend/);
   });
 

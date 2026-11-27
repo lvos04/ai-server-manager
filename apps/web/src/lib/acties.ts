@@ -349,6 +349,10 @@ function verwijderen(w: Record<string, unknown>): { regels: DiffRegel[]; onveili
  * executor) komen nooit in beeld; een onbekende code krijgt één vaste tekst.
  */
 const ACTIE_FOUT: Record<string, string> = {
+  invalid_setup_code: "Setupcode onjuist of verlopen. Herstart de app voor een nieuwe code.",
+  invalid_credentials: "Gebruikersnaam of wachtwoord onjuist.",
+  service_unreachable: "De gekoppelde dienst is niet bereikbaar. Controleer de verbinding.",
+  unlink_refused: "De dienst heeft het ontkoppelen geweigerd.",
   unauthorized: "Meld je opnieuw aan.",
   forbidden: "Je hebt geen recht voor deze handeling.",
   validation_error: "De Hub kan deze invoer niet verwerken.",
