@@ -3,7 +3,7 @@
 - Per aanroep een **nieuwe** dienst-JWT (``token_use: "hub_service"``); nooit het service-token van de dienst.
 - Nooit een redirect volgen (3xx = storing) en nooit proxy-omgevingsvariabelen gebruiken: ``http.client`` doet geen
   van beide. Tijdlimieten 5 s connect / 15 s read; antwoord hooguit 1 MiB.
-- Alleen ``http://`` naar het gemeten registeradres (D03 + hostpoort); HTTPS op het LAN volgt met B10/B13.
+- HTTP naar het bestaande dienstregister. HTTPS voor leesadapters gebruikt de bevestigde bestemming uit ADR-0034.
 """
 
 from __future__ import annotations
@@ -11,8 +11,13 @@ from __future__ import annotations
 import http.client
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+
+from hub import outbound
+from hub.adapters import basis
+from hub.models import AdapterLink
 
 MAX_RESPONSE_BYTES = 1024 * 1024
 
@@ -49,7 +54,35 @@ def call(
     body: dict[str, Any] | None = None,
     connect_timeout: float = 5.0,
     read_timeout: float = 15.0,
+    adapter_link: AdapterLink | None = None,
+    extra_ca_file: Path | None = None,
 ) -> CallResult:
+    if adapter_link is not None or base_url.lower().startswith("https:"):
+        if adapter_link is None or not adapter_link.bevestigde_installatie:
+            raise ServiceCallError("doelbinding_ontbreekt")
+        if method != "GET" or body is not None or idempotency_key is not None:
+            raise ServiceCallError("methode_niet_toegestaan")
+        if not path.startswith("/") or path.startswith("//"):
+            raise ServiceCallError("pad_ongeldig")
+        try:
+            base = basis.validate_base_url(base_url)
+            if base != adapter_link.basis_url:
+                raise ServiceCallError("doelbinding_gewijzigd")
+            policy = outbound.OutboundPolicy(
+                connect_timeout=connect_timeout, read_timeout=read_timeout, extra_ca_file=extra_ca_file
+            )
+            response = outbound.request(
+                base,
+                "GET",
+                path,
+                policy=basis.bound_policy(adapter_link, policy),
+                headers={"Authorization": f"Bearer {bearer}"},
+                max_bytes=MAX_RESPONSE_BYTES,
+            )
+        except outbound.OutboundError as exc:
+            raise ServiceCallError(exc.reason) from None
+        value = response.json()
+        return CallResult(response.status, value if isinstance(value, dict) else None, response.headers)
     parts = urlsplit(base_url)
     if parts.scheme != "http" or not parts.hostname or parts.username or parts.password or parts.query:
         raise ServiceCallError("adres_ongeldig")

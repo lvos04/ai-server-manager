@@ -852,3 +852,15 @@ toegewezen cloudbudget hebben elk hun eigen herkomst en tellen niet mee in het s
 grafiekselectie. De beheerder kan het bedrag, de valuta en de periode instellen of de waarschuwing
 uitzetten. Een kijker kan de instelling lezen. Bij een gelijktijdige wijziging vraagt het formulier
 de actuele instelling opnieuw op voordat de beheerder verder kan.
+
+### Jelly Leon-plugin op het scherm Diensten (S-G4-31)
+
+In het sleutelsetpaneel C-57 krijgt de beheerder een uitklapbaar blok **Jelly Leon-plugin**.
+Na het bevestigen van een installatie in **Bestaande apps** toont het blok voor die installatie drie
+KopieerVelden (C-15): de publieke sleutelset als JSON, de dienst-ID uit het adapterregister en de
+vingerafdruk. De beheerder plakt de set en de dienst-ID in het Jellyfin-dashboard en vergelijkt de
+daar berekende vingerafdruk. Iedere installatie heeft een eigen ID. Bij een ontbrekende koppeling
+verwijst het blok naar Bestaande apps, bij een verlopen inventaris naar de inventarisvernieuwing.
+Een leesfout krijgt een herhaalactie. Tijdens het laden worden geen oude kopieerwaarden getoond.
+De velden volgen de lees- en tabvolgorde van het dashboard. Op smalle schermen kan de kopieerknop
+onder de waarde vallen. In beide thema's gebruikt het blok de bestaande Peil-tokens.

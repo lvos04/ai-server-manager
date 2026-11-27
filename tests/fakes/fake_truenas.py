@@ -146,7 +146,7 @@ def _ms(days_ago: float = 0, hours_ago: float = 0) -> dict[str, int]:
     return {"$date": int(t.timestamp() * 1000)}
 
 
-def _make_tls(tmp: Path) -> tuple[Path, Path, Path]:
+def _make_tls(tmp: Path, *, dns_name: str = "localhost") -> tuple[Path, Path, Path]:
     """Test-CA + servercertificaat voor 127.0.0.1/localhost. Geeft (ca.pem, cert.pem, key.pem)."""
     now = dt.datetime.now(dt.UTC)
     ca_key = ec.generate_private_key(ec.SECP256R1())
@@ -187,7 +187,7 @@ def _make_tls(tmp: Path) -> tuple[Path, Path, Path]:
         .not_valid_before(now - dt.timedelta(days=1))
         .not_valid_after(now + dt.timedelta(days=30))
         .add_extension(
-            x509.SubjectAlternativeName([x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
+            x509.SubjectAlternativeName([x509.DNSName(dns_name), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
             critical=False,
         )
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
