@@ -157,9 +157,10 @@ def test_geen_herhaling_na_verlopen_of_intrekken(admin: Any, app: Any, clean_db:
 @pytest.mark.parametrize(
     ("change", "veld"),
     [
-        ({"extra": 1}, "extra"),
-        ({"kind": "token"}, "kind"),
-        ({"capabilities": []}, "capabilities"),
+        ({"extra": 1}, "onbekend"),
+        ({"kind": "token"}, "onbekend"),
+        ({"capabilities": []}, "onbekend"),
+        ({"public_key_jwk": {"vrije_veldnaam": "vrije proefwaarde"}}, "onbekend"),
         ({"version": ""}, "version"),
         ({"version": "-1"}, "version"),
         ({"version": "1" * 65}, "version"),
@@ -180,7 +181,12 @@ def test_verzoek_met_fout_veld_geeft_422(admin: Any, app: Any, change: dict[str,
     r = _anon(app).post("/api/v1/services/enroll", json=body)
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "validation_error"
-    assert any(veld in f["veld"] for f in r.json()["details"]["fouten"]), r.json()
+    fouten = r.json()["details"]["fouten"]
+    if veld == "onbekend":
+        assert fouten == [{"veld": "onbekend", "fout": "Onbekend veld.", "type": "extra_forbidden"}]
+        assert "vrije_veldnaam" not in r.text and "vrije proefwaarde" not in r.text
+    else:
+        assert any(f["veld"] == f"body.{veld}" for f in fouten), r.json()
 
 
 @pytest.mark.parametrize("missing", ["version", "base_url", "public_key_jwk", "app_id"])

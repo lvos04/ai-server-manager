@@ -87,10 +87,14 @@ def install_error_handlers(app: FastAPI) -> None:
                 error_body(request, "idempotency_key_required", "Header Idempotency-Key (UUID) is verplicht."),
                 status_code=400,
             )
-        fouten = [
-            {"veld": ".".join(str(p) for p in err.get("loc", ())), "fout": err.get("msg", ""), "type": err.get("type")}
-            for err in exc.errors()
-        ]
+        fouten = []
+        for err in exc.errors():
+            if err["type"] == "extra_forbidden":
+                # De locatie kan ook boven het laatste paddeel vrij gekozen sleutels bevatten.
+                fouten.append({"veld": "onbekend", "fout": "Onbekend veld.", "type": "extra_forbidden"})
+            else:
+                veld = ".".join(str(p) for p in err.get("loc", ()))
+                fouten.append({"veld": veld, "fout": err.get("msg", ""), "type": err["type"]})
         return JSONResponse(
             error_body(request, "validation_error", "De invoer is ongeldig.", {"fouten": fouten}), status_code=422
         )

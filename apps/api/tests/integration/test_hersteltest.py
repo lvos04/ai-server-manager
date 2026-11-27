@@ -19,11 +19,23 @@ from typing import Any
 
 import psycopg
 import pytest
-from conftest import ADMIN_URL
+from conftest import ADMIN_URL, idem
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
 pytestmark = pytest.mark.integration
+
+
+def test_onbekend_herstelveld_geeft_vaste_fout_zonder_invoer(admin: Any) -> None:
+    veld, waarde = "vrije_toelichting_proef", "alleen voor deze proef"
+    r = admin.post(
+        f"/api/v1/backups/herstelpunten/{uuid.uuid4()}/hersteltest",
+        json={"klonen": [str(uuid.uuid4())], veld: waarde},
+        headers=idem(),
+    )
+    assert r.status_code == 422 and r.json()["code"] == "validation_error"
+    assert veld not in r.text and waarde not in r.text
+    assert r.json()["details"]["fouten"] == [{"veld": "onbekend", "fout": "Onbekend veld.", "type": "extra_forbidden"}]
 
 
 def _export(settings: Any, app: Any) -> Any:

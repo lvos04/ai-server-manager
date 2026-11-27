@@ -25,6 +25,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -119,9 +120,8 @@ class EnrollIn(Strict):
     @field_validator("public_key_jwk")
     @classmethod
     def _jwk(cls, v: dict[str, Any]) -> dict[str, Any]:
-        extra = sorted(set(v) - JWK_FIELDS)
-        if extra:
-            raise ValueError(f"niet toegestane JWK-velden: {', '.join(extra)} (alleen kty, crv, x en kid)")
+        if v.keys() - JWK_FIELDS:
+            raise PydanticCustomError("extra_forbidden", "Onbekend veld.")
         if not all(isinstance(value, str) for value in v.values()):
             raise ValueError("JWK-waarden moeten tekst zijn")
         if len(v.get("x", "")) != 43:
