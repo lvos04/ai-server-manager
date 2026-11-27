@@ -14,7 +14,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, select, text
+from sqlalchemy import String, cast, false, func, select, text
 
 from hub import APP_ID, __version__, audit
 from hub.actions import flows
@@ -39,6 +39,7 @@ from hub.deps import (
 )
 from hub.errors import HubError
 from hub.events.envelope import EventEnvelope, accept, inbox_to_dict, outbox_to_envelope
+from hub.incidents.sporen import gevoelige_sporen
 from hub.keys import KeyRing
 from hub.models import (
     AuditEvent,
@@ -118,21 +119,22 @@ def list_events(
     event_type: str | None = Query(default=None, max_length=128),
 ) -> dict[str, Any]:
     before = decode_cursor(cursor)
-    q = select(InboxEvent)
+    # Het spoor kan een gevoelige bron hebben die buiten de filters of deze pagina valt.
+    verborgen = false() if principal.role == Role.admin else cast(InboxEvent.trace_id, String).in_(gevoelige_sporen())
+    q = select(InboxEvent, verborgen)
     if before is not None:
         q = q.where(InboxEvent.seq < before)
     if source_app:
         q = q.where(InboxEvent.source_app == source_app)
     if event_type:
         q = q.where(InboxEvent.event_type == event_type)
-    rows = list(db.scalars(q.order_by(InboxEvent.seq.desc()).limit(limit + 1)))
+    rows = db.execute(q.order_by(InboxEvent.seq.desc()).limit(limit + 1)).all()
     more = len(rows) > limit
     rows = rows[:limit]
-    show = principal.role == Role.admin
     return {
         "observed_at": iso(utcnow()),
-        "items": [inbox_to_dict(r, show_sensitive=show) for r in rows],
-        "next_cursor": encode_cursor(rows[-1].seq) if more and rows else None,
+        "items": [inbox_to_dict(r, hidden=hidden) for r, hidden in rows],
+        "next_cursor": encode_cursor(rows[-1][0].seq) if more and rows else None,
     }
 
 

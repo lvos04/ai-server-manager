@@ -158,8 +158,7 @@ def accept(db: Session, env: EventEnvelope, *, service_id: uuid.UUID | None) -> 
     return ("duplicate" if _inhoud(existing) == _inhoud(row) else "conflict"), existing
 
 
-def inbox_to_dict(row: InboxEvent, *, show_sensitive: bool) -> dict[str, Any]:
-    hidden = row.classification not in ("public", "internal") and not show_sensitive
+def inbox_to_dict(row: InboxEvent, *, hidden: bool) -> dict[str, Any]:
     return {
         "seq": row.seq,
         "schema_version": "1.0",
@@ -175,7 +174,7 @@ def inbox_to_dict(row: InboxEvent, *, show_sensitive: bool) -> dict[str, Any]:
         "classification": row.classification,
         "payload": None if hidden else (flow_metadata(row.payload) if row.event_type == FLOW_EVENT else row.payload),
         "payload_verborgen": hidden,
-        "payload_ref": row.payload_ref,
+        "payload_ref": None if hidden else row.payload_ref,
         "received_at": iso(row.received_at),
     }
 

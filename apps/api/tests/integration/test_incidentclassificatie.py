@@ -21,7 +21,17 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize(
-    "route", ["herhaling", "heropening", "correlatie", "herstel", "volle-tijdlijn", "historisch", "historisch-vol"]
+    "route",
+    [
+        "herhaling",
+        "heropening",
+        "correlatie",
+        "tijdlijnspoor",
+        "herstel",
+        "volle-tijdlijn",
+        "historisch",
+        "historisch-vol",
+    ],
 )
 def test_strengste_bron_blijft_lokaal_en_afgeschermd(admin, app, settings, periodic_run, monkeypatch, route):
     dienst = service(admin)
@@ -54,6 +64,8 @@ def test_strengste_bron_blijft_lokaal_en_afgeschermd(admin, app, settings, perio
     werkwoord = {"correlatie": "diagnosed", "herstel": "recovered"}.get(route, "failed")
     spoor = meld(werkwoord, "sensitive")
     meld("failed", "internal")
+    if route == "tijdlijnspoor":
+        spoor = meld("diagnosed", "public")
     with app.state.sessionmaker() as db:
         db.add(
             LogEntry(op=utcnow(), bron="home-control-hub", niveau="warning", bericht="Lokale meetregel", trace_id=spoor)
@@ -65,6 +77,9 @@ def test_strengste_bron_blijft_lokaal_en_afgeschermd(admin, app, settings, perio
             .order_by(IncidentEvent.id)
         )
         rijen = db.execute(bronrijen).all()
+        if route == "tijdlijnspoor":
+            assert spoor not in db.get(Incident, uuid.UUID(iid)).trace_ids
+            assert any(r.trace_id == spoor and r.classificatie == "public" for r in rijen)
     assert rijen
     if route in ("volle-tijdlijn", "historisch-vol"):
         assert len(rijen) == settings.incident_max_events and all(r.trace_id != spoor for r in rijen)
@@ -84,10 +99,6 @@ def test_strengste_bron_blijft_lokaal_en_afgeschermd(admin, app, settings, perio
     if route == "heropening":
         assert admin.get(f"/api/v1/incidents/{iid}").json()["heropend"] == 1
     _controleer_afscherming(admin, app, monkeypatch, iid, spoor)
-    for rol in ("viewer", "operator"):
-        with login_as(app, rol) as lezer:
-            events = lezer.get("/api/v1/events")
-            assert events.status_code == 200 and spoor not in events.text
 
 
 def _controleer_afscherming(admin, app, monkeypatch, iid, spoor):
@@ -106,6 +117,8 @@ def _controleer_afscherming(admin, app, monkeypatch, iid, spoor):
         make_user(admin, rol, rol)
         with login_as(app, rol) as lezer:
             assert lezer.get(kennis).status_code == 403
+            events = lezer.get("/api/v1/events")
+            assert events.status_code == 200 and spoor not in events.text
             for pad in (diagnose, "/api/v1/ai/plan"):
                 assert lezer.post(pad, json={"incident_id": iid}, headers=idem()).status_code == 403
             for pad in ("/api/v1/incidents", basis, basis + "/bewijs", basis + "/events"):
@@ -121,6 +134,50 @@ def _controleer_afscherming(admin, app, monkeypatch, iid, spoor):
     reservering.assert_not_called()
     verzending.assert_not_called()
     assert admin.get("/api/v1/logs", params={"trace_id": spoor}).json()["items"][0]["bericht"] == "Lokale meetregel"
+
+
+@pytest.mark.parametrize("rol", ["viewer", "operator"])
+def test_gebeurtenissenlijst_weegt_het_hele_spoor(admin, app, rol):
+    vrij, gemengd, uitgaand = (str(uuid.uuid4()) for _ in range(3))
+    type_info = "automation.proef.diagnosed"
+    with app.state.sessionmaker.begin() as db:
+        for spoor, klasse, bron, soort in (
+            (vrij, "internal", "home-control-hub", type_info),
+            (gemengd, "sensitive", "media-guard-ultimate", "media.proef.failed"),
+            (uitgaand, "public", "home-control-hub", type_info),
+            (gemengd, "public", "home-control-hub", type_info),
+        ):
+            melding = event(bron, soort, ("app", "proef"), classification=klasse, correlation_id=spoor)
+            melding.update(trace_id=spoor, payload_ref="bewijs/proef")
+            assert accept(db, EventEnvelope.model_validate(melding), service_id=None)[0] == "accepted"
+        emit(
+            db, "monitoring.proef.failed", "app", "proef", {}, classification="sensitive", trace_id=uuid.UUID(uitgaand)
+        )
+
+    def pagina(lezer, **params):
+        antwoord = lezer.get("/api/v1/events", params=params)
+        assert antwoord.status_code == 200
+        return antwoord.json()
+
+    beheer = pagina(admin)["items"]
+    assert [r["trace_id"] for r in beheer] == [gemengd, uitgaand, gemengd, vrij]
+    assert all(r["correlation_id"] == r["trace_id"] and r["payload_ref"] == "bewijs/proef" for r in beheer)
+    make_user(admin, rol, rol)
+    with login_as(app, rol) as lezer:
+        regels = pagina(lezer)["items"]
+        assert [r["event_id"] for r in regels] == [r["event_id"] for r in beheer]
+        assert [r["trace_id"] for r in regels] == [None, None, None, vrij]
+        assert regels[-1] == beheer[-1]
+        for r in regels[:-1]:
+            assert r["correlation_id"] is None and r["payload_ref"] is None
+            assert r["payload"] is None and r["payload_verborgen"]
+
+        # De gevoelige inboxbron valt buiten beide filters én buiten de eerste pagina.
+        for selectie in ({"event_type": type_info}, {"source_app": "home-control-hub"}):
+            eerste = pagina(lezer, limit=1, **selectie)
+            assert eerste["items"] == regels[:1] and eerste["next_cursor"]
+            rest = pagina(lezer, cursor=eerste["next_cursor"], **selectie)
+            assert rest["items"] == [regels[1], regels[3]] and rest["next_cursor"] is None
 
 
 @pytest.mark.parametrize(
