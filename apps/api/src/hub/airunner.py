@@ -19,15 +19,11 @@ from psycopg.conninfo import conninfo_to_dict
 
 from hub import config
 from hub.ai import runner
+from hub.firststart import ED25519_KEYS, SETUP_HASH, VAULT_KEY, WEB_KEY
 
 log = logging.getLogger("hub.ai-runner")
 
-FORBIDDEN = (
-    "vault.key",
-    "jwt-signing.ed25519",
-    "policy-signing.ed25519",
-    "hub-identity.ed25519",
-)
+FORBIDDEN = (VAULT_KEY, *ED25519_KEYS, WEB_KEY, SETUP_HASH)
 
 
 def can_read_secrets(secrets_dir: Path) -> list[str]:
@@ -83,8 +79,13 @@ def _database_isolated(data_dir: Path) -> bool:
 
 
 def main(data_dir: Path, ai_enabled: bool, *, once: bool = False) -> int:
+    secrets_dir = data_dir / "secrets"
     try:
-        isolated = not can_read_secrets(data_dir / "secrets") and _database_isolated(data_dir)
+        isolated = (
+            not can_read_secrets(secrets_dir)
+            and not _directory_accessible(secrets_dir)
+            and _database_isolated(data_dir)
+        )
     except (OSError, ProgrammingError, ValueError):
         isolated = False
     if not isolated:

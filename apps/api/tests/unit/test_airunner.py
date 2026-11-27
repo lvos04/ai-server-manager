@@ -12,7 +12,7 @@ from typing import Never
 import pytest
 
 from hub import airunner, config
-from hub.firststart import ensure_secrets
+from hub.firststart import ED25519_KEYS, SETUP_HASH, VAULT_KEY, WEB_KEY, ensure_secrets
 
 
 def _leesfout(*args: object, **kwargs: object) -> Never:
@@ -25,9 +25,36 @@ def test_weigert_bij_leesbare_geheimen(tmp_path: Path) -> None:
 
 
 def test_start_zonder_toegang(tmp_path: Path) -> None:
-    (tmp_path / "secrets").mkdir()
     assert airunner.can_read_secrets(tmp_path / "secrets") == []
     assert airunner.main(tmp_path, ai_enabled=False, once=True) == 0
+
+
+@pytest.mark.parametrize("ingeschakeld", [False, True])
+@pytest.mark.parametrize("naam", [*ED25519_KEYS, VAULT_KEY, WEB_KEY, SETUP_HASH])
+def test_iedere_privesleutel_afzonderlijk_weigert_start(tmp_path, monkeypatch, ingeschakeld, naam):
+    mapnaam = tmp_path / "secrets"
+    mapnaam.mkdir()
+    (mapnaam / naam).touch()
+    # Isoleer de bestandscontrole van het onafhankelijke oordeel over mappen en procesidentiteit.
+    monkeypatch.setattr(airunner, "_directory_accessible", lambda _: False)
+    monkeypatch.setattr(os, "getuid", lambda: airunner.runner.RUNNER_UID)
+    monkeypatch.setattr(os, "geteuid", lambda: airunner.runner.RUNNER_UID)
+    assert airunner.main(tmp_path, ai_enabled=ingeschakeld, once=True) == 78
+    assert airunner.can_read_secrets(mapnaam) == [naam]
+
+
+@pytest.mark.parametrize("ingeschakeld", [False, True])
+@pytest.mark.parametrize("rechten", [0o400, 0o100])
+def test_lege_geheimenmap_weigert_bij_lezen_of_doorgang(tmp_path, monkeypatch, ingeschakeld, rechten):
+    mapnaam = tmp_path / "secrets"
+    mapnaam.mkdir()
+    mapnaam.chmod(rechten)
+    monkeypatch.setattr(os, "getuid", lambda: airunner.runner.RUNNER_UID)
+    monkeypatch.setattr(os, "geteuid", lambda: airunner.runner.RUNNER_UID)
+    try:
+        assert airunner.main(tmp_path, ai_enabled=ingeschakeld, once=True) == 78
+    finally:
+        mapnaam.chmod(0o700)
 
 
 @pytest.mark.parametrize("ingeschakeld", [False, True])

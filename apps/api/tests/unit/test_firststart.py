@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import stat
+import struct
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -23,6 +26,26 @@ from hub.firststart import (
 
 def _mode(p: Path) -> int:
     return stat.S_IMODE(p.stat().st_mode)
+
+
+def _proef_acl(attribuut, *regels):
+    """Een toegangslijst in het ZFS-formaat of in het NFSv4-protocolformaat."""
+    if attribuut == "system.nfs4_acl_xdr":
+        return struct.pack(">II", 0, len(regels)) + b"".join(
+            struct.pack(">5I", soort, vlag, 1, masker, wie) for soort, vlag, masker, wie in regels
+        )
+    namen = {1: b"OWNER@", 2: b"GROUP@", 3: b"EVERYONE@"}
+    return struct.pack(">I", len(regels)) + b"".join(
+        struct.pack(">4I", soort, vlag, masker, len(namen[wie])) + namen[wie].ljust((len(namen[wie]) + 3) & ~3, b"\0")
+        for soort, vlag, masker, wie in regels
+    )
+
+
+def _eigen_acl(fd, naam):
+    assert isinstance(fd, int)
+    if naam == "system.nfs4_acl_xdr":
+        return _proef_acl(naam, (0, 0, 0x1F01FF, 1))
+    raise OSError(errno.ENODATA, "geen attribuut")
 
 
 def test_maakt_alle_geheimen_met_strikte_rechten(tmp_path: Path) -> None:
@@ -125,8 +148,8 @@ def test_beperkte_acl_eerste_start_en_herstart(tmp_path, monkeypatch, attribuut)
     def lees_acl(fd, naam):
         assert isinstance(fd, int)
         if naam == attribuut:
-            return b"acl"
-        raise OSError("onbekend attribuut")
+            return _proef_acl(naam, (0, 0, 0x1F01FF, 1), (0, 0, 0x20080, 3))
+        raise OSError(errno.ENODATA, "geen attribuut")
 
     with monkeypatch.context() as proef:
         proef.setattr(os, "getxattr", lees_acl)
@@ -144,6 +167,66 @@ def test_beperkte_acl_eerste_start_en_herstart(tmp_path, monkeypatch, attribuut)
     assert bestand.read_bytes() == inhoud
     assert VAULT_KEY not in tweede.tightened
     assert verify_setup_code(d, tweede.setup_code or "")
+
+
+@pytest.mark.parametrize("attribuut", ["system.nfs4_acl_xdr", "system.nfs4_acl"])
+@pytest.mark.parametrize("chmod_geweigerd", [False, True], ids=["zonder-effect", "geweigerd"])
+@pytest.mark.parametrize("bewijs", ["onbekend", "afgekapt", "groepslezen", "rechtenwijziging", "geen-attribuut"])
+def test_priverechten_vergen_bewijs_op_dezelfde_inode(tmp_path, monkeypatch, attribuut, chmod_geweigerd, bewijs):
+    from hub.bestandsrechten import prive_rechten
+
+    bestand = tmp_path / "proef"
+    bestand.touch()
+    bestand.chmod(0o644)
+    with bestand.open("rb") as stroom:
+        fd = stroom.fileno()
+
+        def chmod(proef_fd, mode):
+            assert proef_fd == fd and mode == 0o600
+            if chmod_geweigerd:
+                raise PermissionError
+
+        def acl(proef_fd, naam):
+            assert proef_fd == fd
+            if naam != attribuut or bewijs == "geen-attribuut":
+                raise OSError(errno.ENODATA, "geen attribuut")
+            eigenaar = (0, 0, 0x1F01FF, 1)
+            return {
+                "onbekend": b"acl",
+                "afgekapt": _proef_acl(naam, eigenaar)[:-1],
+                "groepslezen": _proef_acl(naam, eigenaar, (0, 0x40, 1, 2)),
+                "rechtenwijziging": _proef_acl(naam, eigenaar, (0, 0, 0x40000, 3)),
+            }[bewijs]
+
+        monkeypatch.setattr(os, "fchmod", chmod)
+        monkeypatch.setattr(os, "getxattr", acl)
+        with pytest.raises(PermissionError):
+            prive_rechten(fd, 0o600, os.geteuid())
+        assert _mode(bestand) == 0o644
+
+
+@pytest.mark.parametrize("attribuut", ["system.nfs4_acl_xdr", "system.nfs4_acl"])
+@pytest.mark.parametrize("eerst_weigeren", [False, True])
+def test_volgorde_van_effectieve_acl_rechten(tmp_path, monkeypatch, attribuut, eerst_weigeren):
+    from hub.bestandsrechten import prive_rechten
+
+    bestand = tmp_path / "proef"
+    bestand.touch(mode=0o600)
+    lezen, weigeren = (0, 0, 1, 3), (1, 0, 1, 3)
+    regels = (weigeren, lezen) if eerst_weigeren else (lezen, weigeren)
+
+    def acl(_fd, naam):
+        if naam != attribuut:
+            raise OSError(errno.ENODATA, "geen attribuut")
+        return _proef_acl(naam, (0, 0, 0x1F01FF, 1), *regels)
+
+    monkeypatch.setattr(os, "getxattr", acl)
+    with bestand.open("rb") as stroom:
+        if eerst_weigeren:
+            assert not prive_rechten(stroom.fileno(), 0o600, os.geteuid())
+        else:
+            with pytest.raises(PermissionError):
+                prive_rechten(stroom.fileno(), 0o600, os.geteuid())
 
 
 def test_zonder_nfs4_acl_blijft_geweigerde_chmod_een_fout(tmp_path, monkeypatch):
@@ -175,7 +258,7 @@ def test_acl_versoepelt_type_en_wereldschrijfrechten_niet(tmp_path, monkeypatch,
         bestand.symlink_to(tmp_path / "origineel")
     else:
         bestand.chmod(0o666)
-    monkeypatch.setattr(os, "getxattr", lambda *_: b"acl")
+    monkeypatch.setattr(os, "getxattr", _eigen_acl)
     with pytest.raises(FirstStartError, match="kan niet veilig worden gelezen") as fout:
         ensure_secrets(d)
     assert isinstance(fout.value.__cause__, OSError)
@@ -188,7 +271,7 @@ def test_acl_vervangt_eigenaar_of_postgresrechten_niet(tmp_path, monkeypatch):
     from hub.bestandsrechten import prive_map
 
     tmp_path.chmod(0o770)
-    monkeypatch.setattr(os, "getxattr", lambda *_: b"acl")
+    monkeypatch.setattr(os, "getxattr", _eigen_acl)
 
     def geweigerd(*args):
         raise PermissionError("beperkte ACL")
@@ -238,7 +321,7 @@ def test_supervisor_bereidt_dataset_met_beperkte_acl_voor(tmp_path, monkeypatch)
         "fail": geweigerd,
     }.items():
         monkeypatch.setattr(supervisor, naam, waarde)
-    monkeypatch.setattr(os, "getxattr", lambda *_: b"acl")
+    monkeypatch.setattr(os, "getxattr", _eigen_acl)
     monkeypatch.setattr(os, "fchmod", geweigerd)
     monkeypatch.setattr(os, "chmod", chmod_op_pad)
     supervisor.prepare_dirs()

@@ -8,13 +8,14 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hub.airunner import FORBIDDEN
+from hub.airunner import can_read_secrets
+from hub.firststart import ensure_secrets
 
 
-def controleer_start(data: Path, verwacht: int) -> None:
+def controleer_start(data: Path, verwacht: int, *, ingeschakeld: bool = False) -> None:
     start = subprocess.run(
         [sys.executable, "-m", "hub", "ai-runner", "--once"],
-        env={**os.environ, "HUB_DATA_DIR": str(data)},
+        env={**os.environ, "HUB_DATA_DIR": str(data), "HUB_AI_ENABLED": str(ingeschakeld).lower()},
         check=False,
         timeout=15,
     )
@@ -41,27 +42,41 @@ def main() -> None:
         raise SystemExit("FOUT: geen draaiende AI-runner gevonden")
 
     data = Path("/appdata")
-    for naam in FORBIDDEN:
-        try:
-            with (data / "secrets" / naam).open("rb"):
-                raise SystemExit("FOUT: UID 569 kan een afgeschermde sleutel openen")
-        except PermissionError:
-            pass
-    controleer_start(data, 0)
     with TemporaryDirectory() as mapnaam:
         proef = Path(mapnaam)
-        kluis = proef / "secrets" / "vault.key"
-        kluis.parent.mkdir()
-        kluis.write_bytes(b"210")
+        # De inventaris komt uit een echte eerste start met privétestgegevens en staat los van de runnerlijst.
+        inventaris = proef / "eerste-start"
+        ensure_secrets(inventaris)
+        namen = sorted(p.name for p in inventaris.iterdir())
+        if "hub-web.key" not in namen:
+            raise SystemExit("FOUT: de websleutel ontbreekt in de eerste-startproef")
+        for ingeschakeld in (False, True):
+            controleer_start(data, 0, ingeschakeld=ingeschakeld)
+        geheimen = proef / "secrets"
+        geheimen.mkdir()
+        for naam in namen:
+            try:
+                with (data / "secrets" / naam).open("rb"):
+                    raise SystemExit("FOUT: UID 569 kan een afgeschermd bestand openen")
+            except PermissionError:
+                pass
+            bestand = geheimen / naam
+            bestand.touch()
+            if can_read_secrets(geheimen) != [naam]:
+                raise SystemExit("FOUT: de runner herkent het leesbare proefbestand niet")
+            for ingeschakeld in (False, True):
+                controleer_start(proef, 78, ingeschakeld=ingeschakeld)
+            bestand.unlink()
         controleer_start(proef, 78)
-        kluis.unlink()
+        geheimen.rmdir()
+        controleer_start(proef, 0)
         database = proef / "postgres"
         database.mkdir()
         (database / "PG_VERSION").write_text("16\n", encoding="ascii")
         controleer_start(proef, 78)
     print(
-        "ok: AI-runner draait als 569, kluis en ondertekensleutel ontoegankelijk, "
-        "leesbare proefsleutel en databasemap elk geweigerd (78)"
+        "ok: AI-runner draait als 569, alle eerstestartgeheimen ontoegankelijk, "
+        "elk leesbaar proefbestand met diagnose uit en aan geweigerd (78), evenals de toegankelijke mappen"
     )
 
 

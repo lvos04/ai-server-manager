@@ -975,7 +975,7 @@
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
     "bewijs": "apps/api/tests/integration/test_ai_tegoed.py en test_ai.py: een geteste D09 met maand en taakmaximum is vereist. Van twee gelijktijdige aanvragen reserveert er één. Herhaling en een verstreken maand geven geen nieuw krediet. De oorspronkelijke auditrijen en hun hashes blijven intact. De CI-run op de eindcommit staat in het bouwrapport S-P2-110.",
     "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten; D09 is open. NIET GEVALIDEERD (echte NAS): praktijkproef staat open.",
-    "opmerking": "De Hub reserveert het taakmaximum vóór verzending. De runner controleert de lokale procesidentiteit. Een 402 sluit de kredietmaand.",
+    "opmerking": "De Hub reserveert het taakmaximum vóór verzending. De runner controleert de lokale procesidentiteit. Een 402 sluit de kredietmaand. test_airunner.py toetst elke eerstestartsleutel en de setupcodehash afzonderlijk met het diagnosekanaal uit en aan. Lees- of doorgangsrecht op de geheimenmap geeft eveneens startcode 78.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"
   },

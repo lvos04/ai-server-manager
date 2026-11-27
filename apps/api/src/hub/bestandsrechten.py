@@ -2,36 +2,116 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
+import struct
+from collections.abc import Iterator
 from pathlib import Path
 
+_ZFS_ACL = "system.nfs4_acl_xdr"
+_NFS_ACL = "system.nfs4_acl"
+_SPECIAAL = {1: b"OWNER@", 2: b"GROUP@", 3: b"EVERYONE@"}
+_GROEP = 0x40
+_ALLEEN_OVERERVEN = 0x08
+_METADATA = 0x00120080  # READ_ATTRIBUTES, READ_ACL, SYNCHRONIZE
+_BEKENDE_RECHTEN = 0x001F01FF
 
-def _nfs4_acl(fd: int) -> bool:
-    for naam in ("system.nfs4_acl_xdr", "system.nfs4_acl"):
+
+def _acl_regels(data: bytes, naam: str, eigenaar: int) -> Iterator[tuple[int, int, int, bytes]]:
+    """ZFS bewaart vijf gehele getallen per ACE. De NFS-client gebruikt een naam van variabele lengte."""
+    if naam == _ZFS_ACL:
+        aclvlaggen, aantal = struct.unpack_from(">II", data)
+        if not aantal or aclvlaggen & ~0x30007 or len(data) != 8 + aantal * 20:
+            raise ValueError("Onbekende ACL-kop of lengte.")
+        for soort, vlag, speciaal, masker, nummer in struct.iter_unpack(">5I", data[8:]):
+            if speciaal == 1 and nummer in _SPECIAAL:
+                wie = _SPECIAAL[nummer]
+            elif speciaal == 0:
+                wie = b"OWNER@" if nummer == eigenaar and not vlag & _GROEP else str(nummer).encode("ascii")
+            else:
+                raise ValueError("Onbekende ACL-partij.")
+            yield soort, vlag, masker, wie
+        return
+
+    (aantal,) = struct.unpack_from(">I", data)
+    positie = 4
+    for _ in range(aantal):
+        soort, vlag, masker, lengte = struct.unpack_from(">4I", data, positie)
+        positie += 16
+        wie = data[positie : positie + lengte]
+        einde = positie + ((lengte + 3) & ~3)
+        if not lengte or einde > len(data) or any(data[positie + lengte : einde]) or b"\0" in wie:
+            raise ValueError("Ongeldige partijnaam of XDR-opvulling.")
+        wie.decode("utf-8")
+        positie = einde
+        yield soort, vlag, masker, wie
+    if not aantal or positie != len(data):
+        raise ValueError("Onvolledige of extra ACL-gegevens.")
+
+
+def _acl_is_prive(data: bytes, naam: str, eigenaar: int) -> bool:
+    """Alleen de eigenaar mag meer dan metadata lezen. Eerdere DENY-regels blijven per recht gelden."""
+    geweigerd: dict[tuple[bool, bytes], int] = {}
+    try:
+        for soort, vlag, masker, wie in _acl_regels(data, naam, eigenaar):
+            if soort not in (0, 1) or vlag & ~0xCF or masker & ~_BEKENDE_RECHTEN:
+                return False
+            groep = bool(vlag & _GROEP)
+            if groep and wie in (b"OWNER@", b"EVERYONE@"):
+                return False
+            if vlag & _ALLEEN_OVERERVEN or wie == b"OWNER@":
+                continue
+            partij = (groep, wie)
+            if soort == 1:
+                geweigerd[partij] = geweigerd.get(partij, 0) | masker
+            elif masker & ~(_METADATA | geweigerd.get(partij, 0) | geweigerd.get((False, b"EVERYONE@"), 0)):
+                return False
+    except (struct.error, ValueError):
+        return False
+    return True
+
+
+def _nfs4_acl(fd: int, eigenaar: int) -> bool:
+    gevonden = False
+    for naam in (_ZFS_ACL, _NFS_ACL):
         try:
-            if os.getxattr(fd, naam):
-                return True
-        except OSError:
-            continue
-    return False
+            data = os.getxattr(fd, naam)
+        except OSError as exc:
+            if exc.errno in (errno.ENODATA, errno.ENOTSUP):
+                continue
+            raise PermissionError("De NFSv4-ACL is niet leesbaar.") from exc
+        if not _acl_is_prive(data, naam, eigenaar):
+            raise PermissionError("De NFSv4-ACL bewijst geen afgeschermde toegang.")
+        gevonden = True
+    return gevonden
 
 
-def prive_rechten(fd: int, mode: int, eigenaar: int, *, nieuw: bool = False) -> bool:
-    """Controleer dezelfde inode die gelezen of beschreven wordt. Geeft aan of chmod is uitgevoerd."""
+def _modus(fd: int, mode: int, eigenaar: int) -> int:
     st = os.fstat(fd)
     juist_type = stat.S_ISDIR(st.st_mode) if mode == 0o700 else stat.S_ISREG(st.st_mode)
     if not juist_type or st.st_uid != eigenaar or st.st_mode & stat.S_IWOTH:
         raise PermissionError("Onveilig bestandstype, eigenaar of schrijfrecht voor anderen.")
-    if not nieuw and stat.S_IMODE(st.st_mode) == mode:
+    return stat.S_IMODE(st.st_mode)
+
+
+def prive_rechten(fd: int, mode: int, eigenaar: int, *, nieuw: bool = False) -> bool:
+    """Controleer de geopende inode en meld alleen een waargenomen aanscherping naar de gevraagde modus."""
+    voor = _modus(fd, mode, eigenaar)
+    if not nieuw and voor == mode:
+        _nfs4_acl(fd, eigenaar)  # Ook een benoemde gebruiker kan rechten hebben die de modus niet toont.
         return False
     try:
         os.fchmod(fd, mode)
     except PermissionError:
-        if not _nfs4_acl(fd):
+        _modus(fd, mode, eigenaar)
+        if not _nfs4_acl(fd, eigenaar):
             raise
         return False
-    return True
+    na = _modus(fd, mode, eigenaar)
+    if not _nfs4_acl(fd, eigenaar) and na != mode:
+        raise PermissionError("De gevraagde privérechten zijn na chmod niet bevestigd.")
+    return na == mode and voor != na
 
 
 def prive_map(path: Path, eigenaar: int, *, postgres: bool = False) -> None:
