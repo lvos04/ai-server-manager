@@ -37,7 +37,7 @@ from typing import Any, NoReturn
 from asm_policy import Policy, execreq
 from asm_policy.canonical import CanonicalError, canonical_json
 from asm_policy.engine import Classification, class_at_least, classify
-from asm_policy.loader import ActieDef
+from asm_policy.loader import RISK_CLASSES, ActieDef
 from asm_policy.params import HOST_IDS, validate_parameters, validate_target, vault_refs
 from asm_policy.verify import check_decision, check_envelope
 from sqlalchemy import select, text, update
@@ -1438,6 +1438,14 @@ def _envelope(
     huisdoel = doel.eigenaar is not None and "my_house" in doel.eigenaar
     if huisdoel:
         proposal["target"] = huis.doelvelden(req.action_id, req.target)
+    msodoel = cls.uitvoerder == f"eigenaar:{mso.APP_ID}"
+    if msodoel:
+        # Maskeer ook de tekst van eerder opgeslagen voorstellen voordat de Hub voor MSO tekent.
+        proposal.update(
+            reason=redact_text(req.reden),
+            evidence_ids=redact(req.evidence_ids),
+            risk_claim=req.risk_claim if req.risk_claim in RISK_CLASSES else None,
+        )
     approval = None
     if ap is not None:
         approval = {
@@ -1464,7 +1472,7 @@ def _envelope(
         "issued_at": execreq.iso(now),
         "expires_at": execreq.iso(
             min(req.geldig_tot, now + timedelta(seconds=REQUEST_TTL))
-            if huisdoel or req.uitvoerder == f"eigenaar:{mso.APP_ID}"
+            if huisdoel or msodoel
             else now + timedelta(seconds=REQUEST_TTL)
         ),
         "nonce": str(nonce),

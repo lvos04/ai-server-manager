@@ -5,6 +5,7 @@ Beide HTTP-API's lopen in het testproces. De beheerder pint vooraf de beleidssle
 """
 
 import json
+import uuid
 
 import pytest
 from actiehelpers import haal, keur_goed, stel_voor
@@ -72,6 +73,7 @@ def test_mso_verifieert_voor_de_bronwijziging(admin, bron, eigenaar, monkeypatch
         [{"path": "pref:dl_limit", "before": 1024, "after": 2048}],
         risk="toestemming_nodig",
     )
+    markering = uuid.uuid4().hex
     toepassingen = []
 
     def naar_mso(base, method, path, *, headers, query, json_body, **opties):
@@ -82,7 +84,7 @@ def test_mso_verifieert_voor_de_bronwijziging(admin, bron, eigenaar, monkeypatch
                 json_body = execreq.sign(json_body, Ed25519PrivateKey.generate())
         antwoord = eigenaar.request(method, path, headers=headers, params=query, json=json_body)
         if path.endswith("/apply"):
-            toepassingen.append((path, antwoord.status_code))
+            toepassingen.append((path, antwoord.status_code, markering.encode() in antwoord.request.content))
         return outbound.Response(antwoord.status_code, antwoord.content, dict(antwoord.headers))
 
     monkeypatch.setattr(outbound, "request", naar_mso)
@@ -93,6 +95,8 @@ def test_mso_verifieert_voor_de_bronwijziging(admin, bron, eigenaar, monkeypatch
         item["action_id"],
         doelwit,
         {"expected_preview_hash": item["preview_hash"]},
+        reason=f"Testlimiet voor Bearer {markering}",
+        evidence_ids=[f"https://bewijs.invalid/meting?token={markering}"],
         adapter_link_id=bron.koppeling,
     )
     assert voorstel.status_code == 201
@@ -103,7 +107,7 @@ def test_mso_verifieert_voor_de_bronwijziging(admin, bron, eigenaar, monkeypatch
     antwoord = admin.post(pad, headers=headers)
     geldig = handtekening == "geldig"
     assert toepassingen == [
-        ("/connector/v1/apply", {"geldig": 200, "ontbreekt": 422, "vreemde_sleutel": 401}[handtekening])
+        ("/connector/v1/apply", {"geldig": 200, "ontbreekt": 422, "vreemde_sleutel": 401}[handtekening], False)
     ]
     assert antwoord.status_code == (200 if geldig else 403)
     assert haal(admin, v)["status"] == ("uitgevoerd" if geldig else "mislukt")

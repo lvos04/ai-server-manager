@@ -130,7 +130,7 @@ class MsoBron:
                     body = self.wijziging()
         return outbound.Response(status, json.dumps(body).encode(), {"x-correlation-id": cid})
 
-    def voorstel(self, admin):
+    def voorstel(self, admin, *, risk_claim="R0", **velden):
         lijst = admin.get(f"{ROUTE}/{self.koppeling}/mso-wijzigingen")
         assert lijst.status_code == 200
         assert len(lijst.json()["items"]) == 1
@@ -140,8 +140,9 @@ class MsoBron:
             w["action_id"],
             TARGET,
             {"expected_preview_hash": w["preview_hash"]},
-            risk_claim="R0",
+            risk_claim=risk_claim,
             adapter_link_id=self.koppeling,
+            **velden,
         )
         assert r.status_code == 201, r.text
         assert r.json()["risk_class"] == "R2"
@@ -212,6 +213,34 @@ def test_gebonden_uitvoering_readback_en_herhaling(admin, app, bron, actie):
     assert journaal["mso_correlation_ids"] == audit["mso_correlation_ids"]
     assert set(audit["mso_correlation_ids"]) == {"approve", "apply", "readback"}
     assert bron.key not in repr((audit, v, r.json()))
+
+
+@pytest.mark.parametrize(("claim", "claim_voor_mso"), [("R0", "R0"), ("onbekend", None)])
+def test_mso_ondertekent_getoonde_voorsteltekst_en_herkende_claim(admin, app, bron, claim, claim_voor_mso):
+    markering = uuid.uuid4().hex
+    v = bron.voorstel(
+        admin,
+        risk_claim=claim,
+        reason=f"Limiet bijstellen voor Bearer {markering}",
+        evidence_ids=["meting-voor", f"https://bewijs.invalid/meting?token={markering}", "meting-na"],
+    )
+    assert v["reason"] == "Limiet bijstellen voor Bearer ***"
+    assert v["evidence_ids"] == ["meting-voor", "https://bewijs.invalid/meting?token=***", "meting-na"]
+    assert v["risk_claim"] == claim and v["risk_claim_genegeerd"]
+    assert voer_uit(admin, v).json()["code"] == "goedkeuring_nodig" and not bron.postkeys
+    assert keur_goed(admin, v).status_code == 200
+    assert voer_uit(admin, v).status_code == 200
+
+    (verzoek,) = bron.getekend
+    voorstel = verzoek["proposal"]
+    assert verzoek["policy_decision"]["risk_class"] == verzoek["approval"]["risk_class"] == "R2"
+    assert voorstel["risk_claim"] == claim_voor_mso
+    bevat_markering = markering in json.dumps(verzoek)
+    assert not bevat_markering
+    assert (voorstel["reason"], voorstel["evidence_ids"]) == (v["reason"], v["evidence_ids"])
+    with app.state.sessionmaker() as db:
+        audit = db.scalars(select(AuditEvent.details).where(AuditEvent.action == "action.proposal.created")).one()
+    assert audit["risk_claim"] == claim
 
 
 @pytest.mark.parametrize("moment", ["voor_uitvoeren", "approve", "apply"])
