@@ -530,6 +530,16 @@
     "bijgewerkt": "2026-11-27"
   },
   {
+    "id": "C1.4-ASM-02",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "Forgejo-run 117 op 56ebc41, tests op eigen PostgreSQL en met de nagebootste MediaGuard-connector. De Python-suite meldde 4276 passed. De drie integratietests met werklast in de naam staan in test_route_authz.py, test_tijdreeksen.py en test_adapterkoppelingen.py. Ze toetsen de vier GET-routes, de witte lijst bij paginering en directe reeks-ID's, de exacte AV1-velden, audit, geweigerde diensten en schrijfmethoden, en intrekking. De Playwright-suite met de scopecontrole op Instellingen → Diensten meldde 433 passed.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS). De dagplanner in de afnemende dienst en de praktijkproef met een actieve stream horen bij S-P3-320 en N-P6-05.",
+    "opmerking": "Vaste scope werklast.lezen op een actieve inschrijving van home-control-hub. Het beheer gebruikt de bestaande dienstregistratie en MediaGuard-koppeling.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-11-27"
+  },
+  {
     "id": "C1.3-ALG-01",
     "status": "Bezig",
     "validatie": "Unit-getest",
