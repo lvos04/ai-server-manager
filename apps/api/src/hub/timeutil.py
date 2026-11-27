@@ -20,6 +20,16 @@ def iso(dt: datetime | None) -> str | None:
     return dt.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def parse_brondatum(waarde: object) -> datetime | None:
+    if not isinstance(waarde, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(waarde)
+        return moment.astimezone(UTC) if moment.tzinfo is not None else None
+    except (ValueError, OverflowError):
+        return None
+
+
 def age_seconds(dt: datetime | None, now: datetime | None = None) -> float | None:
     if dt is None:
         return None

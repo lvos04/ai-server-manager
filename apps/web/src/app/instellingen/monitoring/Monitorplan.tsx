@@ -11,9 +11,10 @@ import { appNaam, UUID } from "@/lib/backups";
 import { formatTime } from "@/lib/format";
 import type { StatusView } from "@/lib/status";
 import { useAction } from "@/lib/use-action";
-import { useBronlijst } from "@/lib/use-meting";
+import { useBronlijst, useBronstand } from "@/lib/use-meting";
 
 interface Regel {
+  observed_at: string | null; bron_verouderd: boolean;
   app: { id: string; naam: string }; stand: string; reden: string | null; bewaakt: boolean;
   plan_sha256: string | null; bevestiging: { plan_sha256: string } | null; bevestiging_verouderd: boolean;
   controle: { soort: string; adres: string; verwachte_status: number; timeout_s: number; interval_s: number } | null;
@@ -41,7 +42,13 @@ function juisteControle(c: Regel["controle"]) {
     && Number.isInteger(c.interval_s) && c.interval_s >= 10 && c.interval_s <= 86400;
 }
 
-function Planregel({ r, oud, tijd, admin, opnieuw }: { r: Regel; oud: boolean; tijd: string | null; admin: boolean; opnieuw: () => Promise<void> }) {
+type Planlijst = { items: Regel[]; observed_at: string };
+type Planbron = ReturnType<typeof useBronlijst<Planlijst>>;
+function Planregel({ r, bron, admin }: { r: Regel; bron: Planbron; admin: boolean }) {
+  const lezing = useBronstand(bron, bron.bronTijd, r.observed_at);
+  const oud = lezing.stale || r.bron_verouderd;
+  const tijd = lezing.bronTijd;
+  const opnieuw = bron.reload;
   const a = useAction();
   const [gewijzigd, setGewijzigd] = useState(false);
   const c = juisteControle(r.controle) ? r.controle : null;
@@ -53,10 +60,11 @@ function Planregel({ r, oud, tijd, admin, opnieuw }: { r: Regel; oud: boolean; t
     if (!antwoord) setGewijzigd(true);
     await opnieuw();
   };
-  const uitleg = gewijzigd || r.bevestiging_verouderd ? "Lees het actuele plan en neem de nieuwe regel over."
+  const uitleg = a.error?.code === "plan_gewijzigd" || r.bevestiging_verouderd ? "Plan gewijzigd. Neem de nieuwe regel over."
+    : gewijzigd ? "Lees het actuele plan voordat je de regel bevestigt."
     : c ? "Neem deze regel over in Uptime Kuma." : r.reden && Object.hasOwn(REDEN, r.reden) ? REDEN[r.reden] : "Er is geen volledige monitorregel.";
   return <li className={bronKaart(oud)}><h3>{appNaam(r.app.naam)}</h3><StatusBadge view={stand} />
-    {oud && tijd && <StatusBadge view={{ tone: "stale", label: `Verouderd · stand van ${formatTime(tijd)}` }} />}
+    {oud && <StatusBadge view={tijd ? { tone: "stale", label: `Verouderd · stand van ${formatTime(tijd)}` } : { tone: "unknown", label: "Tijdstip onbekend" }} />}
     {c && <dl className="kv"><dt>HTTP-controle</dt><dd className="break-all">{c.adres}</dd><dt>Verwachte HTTP-status</dt><dd>{c.verwachte_status}</dd>
       <dt>Time-out</dt><dd>{c.timeout_s} s</dd><dt>Interval</dt><dd>{c.interval_s} s</dd></dl>}
     {stand.tone !== "neutral" && <p id={`reden-${r.app.id}`}>{uitleg}</p>}
@@ -66,7 +74,7 @@ function Planregel({ r, oud, tijd, admin, opnieuw }: { r: Regel; oud: boolean; t
 }
 
 export function Monitorplan({ admin }: { admin: boolean }) {
-  const bron = useBronlijst<{ items: Regel[]; observed_at: string }>("/api/v1/monitoring/monitorplan");
+  const bron = useBronlijst<Planlijst>("/api/v1/monitoring/monitorplan");
   return <section id="monitorplan" className="stack" aria-labelledby="monitorplan-titel">
     <h2 id="monitorplan-titel">Monitorplan per app</h2>
     <p>De bevestiging legt vast welke regel de beheerder heeft overgenomen in Uptime Kuma. De appstatus komt uit de eigen meting.</p>
@@ -74,7 +82,7 @@ export function Monitorplan({ admin }: { admin: boolean }) {
     {bron.data && <>
       {!bron.data.items.length && !bron.stale && <p>Geen apps voor dit monitorplan.</p>}
       <ul className="plain-list stack">{bron.data.items.filter(r => UUID.test(r.app.id)).map(r =>
-        <Planregel key={`${r.app.id}-${r.plan_sha256}`} r={r} oud={bron.stale} tijd={bron.bronTijd} admin={admin} opnieuw={bron.reload} />)}</ul>
+        <Planregel key={`${r.app.id}-${r.plan_sha256}`} r={r} bron={bron} admin={admin} />)}</ul>
       <Freshness bron="Hub · monitorplan" observedAt={bron.bronTijd} verouderd={bron.stale} />
     </>}
   </section>;

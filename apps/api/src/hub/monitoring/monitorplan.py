@@ -27,7 +27,7 @@ from hub.config import Settings
 from hub.keys import load_private
 from hub.models import AuditEvent, CatalogApp
 from hub.registry import nas_address
-from hub.timeutil import iso
+from hub.timeutil import iso, parse_brondatum, utcnow
 
 BEVESTIGING_ACTIE = "monitoring.monitorplan.bevestigd"
 STAND_BEVESTIGD = "handmatig bevestigd"
@@ -331,4 +331,19 @@ def bewaakt(db: Session, row: CatalogApp, settings: Settings) -> bool:
 def plan(db: Session, settings: Settings) -> list[dict[str, Any]]:
     nas = nas_address(db) or ""
     rows = db.scalars(select(CatalogApp).where(CatalogApp.aanwezig.is_(True)).order_by(CatalogApp.naam))
-    return [regel(db, r, settings, nas) for r in rows]
+    nu = utcnow()
+    resultaat = []
+    for row in rows:
+        appstore = row.appstore or {}
+        manifesttijd = parse_brondatum(monitorbron(appstore).get("observed_at"))
+        oudste = None
+        if manifesttijd is not None and manifesttijd <= nu and row.laatst_gezien <= nu:
+            oudste = min(row.laatst_gezien, manifesttijd)
+        resultaat.append(
+            {
+                **regel(db, row, settings, nas),
+                "observed_at": iso(oudste),
+                "bron_verouderd": appstore.get("status") == "unknown",
+            }
+        )
+    return resultaat

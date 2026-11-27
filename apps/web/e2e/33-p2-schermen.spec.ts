@@ -28,10 +28,10 @@ if (process.env.HUB_E2E_SHOTS === "p2") {
     await page.route("**/api/v1/monitoring/monitorplan", route => route.fulfill({ json: {
       observed_at: new Date().toISOString(),
       items: [
-        { app: { id: randomUUID(), naam: "proef-app" }, stand: "handmatig bevestigd", bewaakt: true,
+        { app: { id: randomUUID(), naam: "proef-app" }, observed_at: new Date().toISOString(), stand: "handmatig bevestigd", bewaakt: true,
           plan_sha256: hash, bevestiging: { plan_sha256: hash }, bevestiging_verouderd: false,
           controle: { soort: "http", adres: "http://proef-app.invalid:8080/health", verwachte_status: 200, timeout_s: 5, interval_s: 60 } },
-        { app: { id: randomUUID(), naam: "tweede-app" }, stand: "onvolledig", bewaakt: false,
+        { app: { id: randomUUID(), naam: "tweede-app" }, observed_at: new Date().toISOString(), stand: "onvolledig", bewaakt: false,
           reden: "hostpoort_onbekend", plan_sha256: null, bevestiging: null, bevestiging_verouderd: false, controle: null },
       ],
     } }));

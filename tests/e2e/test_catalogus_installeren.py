@@ -35,6 +35,7 @@ from executorhelpers import write_nas
 from fakes.fake_appstore import FakeAppstore
 from fakes.fake_planner import FakePlanner
 from fakes.fake_truenas import FakeTrueNAS
+from nashelpers import refresh
 from policyhelpers import (
     DIGEST,
     catalogus_regel,
@@ -306,7 +307,7 @@ def _stel_voor(admin: Any, plan: dict[str, Any]) -> Any:
     )
 
 
-def test_installeren_via_eigen_plan_met_readback_en_registratie(keten: Keten) -> None:
+def test_installeren_via_eigen_plan_met_readback_en_registratie(keten: Keten, worker_once: Any) -> None:
     admin, nas = keten.stack.admin, keten.stack.nas
     r = _plan(admin)
     assert r.status_code == 201, r.text
@@ -343,6 +344,11 @@ def test_installeren_via_eigen_plan_met_readback_en_registratie(keten: Keten) ->
     r = _stel_voor(admin, plan)
     assert r.status_code == 409 and r.json()["code"] == "plan_status_past_niet", r.text
 
+    # De eigen installatieregistratie en de nieuwe inventaris wijzen op dezelfde image.
+    refresh(admin, worker_once)
+    lijst = admin.get("/api/v1/apps", params={"q": "demo-app"}).json()["items"]
+    assert len(lijst) == 1 and lijst[0]["beheer"]["status"] == "managed", lijst
+
     # Verwijderen blijft alleen de containers: datasets en snapshots staan er daarna nog.
     datasets, snapshots = sorted(nas.datasets()), copy.deepcopy(nas.data["snapshots"])
     u = stel_voor(admin, "app.uninstall", app_target("demo-app")).json()
@@ -350,6 +356,8 @@ def test_installeren_via_eigen_plan_met_readback_en_registratie(keten: Keten) ->
     assert voer_uit(admin, u).status_code == 200
     assert sorted(nas.datasets()) == datasets and nas.data["snapshots"] == snapshots
     assert "pool.dataset.delete" not in nas.mutations
+    # De nog gecachte inventaris kan na de bevestigde verwijdering geen beheer meer bewijzen.
+    assert admin.get(f"/api/v1/apps/{lijst[0]['id']}").json()["beheer"] is None
 
 
 def test_eigen_binding_via_de_gewone_actieweg_wordt_geweigerd(keten: Keten) -> None:

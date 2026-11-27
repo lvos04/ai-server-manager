@@ -12,8 +12,9 @@ import { ResponsiveList } from "@/components/ResponsiveList";
 import { StatusBadge } from "@/components/StatusBadge";
 import { SERVER_SUBNAV, Subnav } from "@/components/Subnav";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { actueleMeting, appHealth, catalogusTellingen, EIGENAAR, INSTALLATIE, meetToelichting, sortApps, vervalgrens, type CatalogApp, type CatalogList } from "@/lib/catalog";
-import { formatDate, formatTime } from "@/lib/format";
+import { actueleMeting, appHealth, beheerweergave, catalogusTellingen, EIGENAAR, INSTALLATIE, meetToelichting, sortApps, vervalgrens, type CatalogApp, type CatalogList } from "@/lib/catalog";
+import { LIJST_MAX_LEEFTIJD_MS } from "@/lib/lijstversheid";
+import { brontijd, formatDate, formatTime } from "@/lib/format";
 import { hasRole, useRole } from "@/lib/session";
 import { useAction } from "@/lib/use-action";
 import { useBronstand, useMeting } from "@/lib/use-meting";
@@ -61,10 +62,20 @@ function Versie({ app }: { app: CatalogApp }) {
   );
 }
 
+function Beheer({ app, oud, nu }: { app: CatalogApp; oud: boolean; nu: number }) {
+  const stand = beheerweergave(app.beheer, oud, nu);
+  return <span className={stand.tone === "stale" ? "inline-flex w-fit rounded-sm border-2 border-dashed border-stale p-1" : undefined}>
+    <StatusBadge view={stand} />
+  </span>;
+}
+
 function Gezondheid({ app }: { app: CatalogApp }) {
+  const stand = appHealth(app.gezondheid);
+  const vorig = app.gezondheid.status === "unknown" && (stand.tone === "down" || stand.tone === "degraded");
   return (
     <span className="flex flex-col gap-1">
-      <StatusBadge view={appHealth(app.gezondheid)} />
+      <StatusBadge view={stand} />
+      {vorig && <StatusBadge view={{ tone: "stale", label: `Verouderd · stand van ${formatTime(app.gezondheid.observed_at)}` }} />}
       <span className="text-sm">{meetToelichting(app.gezondheid)}</span>
       {!app.aanwezig && app.verdwenen_sinds ? (
         <span className="w-fit rounded-sm border border-border-strong px-1.5 text-sm font-semibold">Verdwenen sinds {formatDate(app.verdwenen_sinds)}</span>
@@ -82,7 +93,7 @@ export function AppsScreen() {
   const [filter, setFilter] = useState<Filter>("alle");
   const [q, setQ] = useState("");
   const d = list.data;
-  const nu = useCatalogClock([...(d?.items ?? []).map((a) => vervalgrens(a.gezondheid)), Date.parse(d?.overige_geldig_tot ?? "")]);
+  const nu = useCatalogClock([...(d?.items ?? []).flatMap((a) => [vervalgrens(a.gezondheid), brontijd(a.beheer?.observed_at) + LIJST_MAX_LEEFTIJD_MS]), Date.parse(d?.overige_geldig_tot ?? "")]);
   const inventaris = useBronstand(list, d?.inventaris.observed_at);
   const invStale = Boolean(d && (inventaris.stale || d.inventaris.verouderd || d.inventaris.status !== "ok"));
   const stand = (d?.items ?? []).map((a) => ({
@@ -188,6 +199,7 @@ export function AppsScreen() {
             testId="app-lijst"
             sleutel={(a) => a.id}
             rijTestId={(a) => `app-${a.runtime_id}`}
+            rijKlasse={a => invStale || a.gezondheid.verouderd || a.gezondheid.laatste_status ? "arcering border-2 border-dashed border-stale" : undefined}
             kolommen={[
               {
                 kop: "App",
@@ -201,6 +213,7 @@ export function AppsScreen() {
                 ),
               },
               { kop: "Gezondheid", cel: (a) => <Gezondheid app={a} /> },
+              { kop: "Beheerstatus", cel: a => <Beheer app={a} oud={invStale} nu={nu} /> },
               { kop: "Versie", cel: (a) => <Versie app={a} /> },
               {
                 kop: "Installatie en eigenaar",
@@ -226,6 +239,7 @@ export function AppsScreen() {
                 </div>
                 <Gezondheid app={a} />
                 <dl className="meta">
+                  <div><dt>Beheerstatus</dt><dd><Beheer app={a} oud={invStale} nu={nu} /></dd></div>
                   <div>
                     <dt>Versie</dt>
                     <dd>

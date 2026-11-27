@@ -35,11 +35,11 @@ type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = { status: "Status", metrieken: "Metrieken", logs: "Logs", versies: "Versies", acties: "Acties" };
 
 function componentView(c: Component): StatusView {
-  if (c.status === "unknown") return appHealth(c);
+  if (c.status === "unknown" || c.verouderd) return appHealth(c);
   if (c.soort === "truenas" && c.status !== "down") {
     return appState(c.staat ?? undefined);
   }
-  return healthView(c.status, Boolean(c.verouderd));
+  return healthView(c.status);
 }
 
 function Onderdelen({ app }: { app: CatalogDetail }) {

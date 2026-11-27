@@ -130,6 +130,12 @@ describe("statussen in Peil: groen alleen voor gemeten en goed", () => {
     expect(healthView("healthy", true).tone).toBe("stale");
     expect(healthView("degraded").label).toBe("Beperkt");
     expect(healthView("down").label).toBe("Storing");
+    const tijd = new Date().toISOString();
+    for (const [stand, woord] of [["down", "Storing"], ["degraded", "Beperkt"]]) {
+      const historisch = healthView(stand, true, tijd);
+      expect(historisch.tone).toBe(stand);
+      expect(historisch.label).toContain(woord + " · stand van ");
+    }
     expect(healthView("iets").tone).toBe("unknown");
   });
 

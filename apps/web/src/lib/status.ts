@@ -6,6 +6,8 @@
  * - elke status heeft een woord + icoon (niet alleen kleur).
  */
 
+import { brontijd, formatTime } from "./format";
+
 /** Assen: gezondheid (healthy…not_yet) en de neutrale vormen voor toestanden die geen gezondheid zijn. */
 export type Tone =
   | "healthy"
@@ -57,8 +59,12 @@ export const WORD: Record<Exclude<Tone, "neutral" | "info" | "gate">, string> = 
 const UNKNOWN: StatusView = { tone: "unknown", label: "Onbekend" };
 
 /** API-status (healthy/degraded/down/unknown) → weergave. Alles wat geen bekende status is, is Onbekend. */
-export function healthView(status: string | null | undefined, verouderd = false): StatusView {
-  if (verouderd) return { tone: "stale", label: "Verouderd" };
+export function healthView(status: string | null | undefined, verouderd = false, observedAt?: string | null): StatusView {
+  if (verouderd) {
+    const tijd = Number.isFinite(brontijd(observedAt)) ? ` · stand van ${formatTime(observedAt)}` : "";
+    if (status === "down" || status === "degraded") return { tone: status, label: (status === "down" ? "Storing" : "Beperkt") + (tijd || " · tijdstip onbekend") };
+    return { tone: "stale", label: "Verouderd" + tijd };
+  }
   switch (status) {
     case "healthy":
       return { tone: "healthy", label: "Gezond" };

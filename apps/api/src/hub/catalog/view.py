@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from hub.actions.beleid import appbeleid
 from hub.catalog.appstore import openbaar_detail
+from hub.catalog.beheer import beheerstand, registraties
 from hub.catalog.discovery import deep_link
 from hub.catalog.profiles import profile_for
 from hub.config import Settings
@@ -65,6 +66,7 @@ def summary(
     nas: str | None,
     now: datetime,
     health: dict[str, Any] | None = None,
+    registratie: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     prof = profile_for(row.app_id)
     health = health or app_health(db, settings, row, inv_state, now)
@@ -90,6 +92,7 @@ def summary(
         "laatst_gezien": iso(row.laatst_gezien),
         "verdwenen_sinds": iso(row.verdwenen_sinds),
         "laatst_getest": health.get("laatst_getest"),
+        "beheer": beheerstand(row, registratie, now),
         "appstore_status": (row.appstore or {}).get("status", "unknown"),
         "versie_etag": row.version,
     }
@@ -106,7 +109,7 @@ def detail(
 ) -> dict[str, Any]:
     prof = profile_for(row.app_id)
     health = app_health(db, settings, row, inv_state, now)
-    out = summary(db, settings, row, inv_state, nas, now, health)
+    out = summary(db, settings, row, inv_state, nas, now, health, registraties(db, row.runtime_id).get(row.runtime_id))
     link = deep_link(row, nas)
     svc = db.get(Service, row.service_id) if row.service_id else None
     out.update(

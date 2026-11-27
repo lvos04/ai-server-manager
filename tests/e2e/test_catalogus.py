@@ -16,6 +16,8 @@ from fakes.fake_appstore import FakeAppstore, entry
 from fakes.fake_truenas import FakeTrueNAS, _app
 from nashelpers import connect, refresh
 
+from hub.timeutil import iso, utcnow
+
 pytestmark = [pytest.mark.e2e, pytest.mark.integration]
 
 
@@ -193,11 +195,43 @@ def test_appstore_koppeling_via_dienstenregister(admin: Any, app: Any, fake_nas:
         own = admin.get(f"/api/v1/apps/{apps['appstore-en-fork']['id']}").json()
         assert own["dienst"]["id"] == service_id and own["adaptertype"] == "eigen_dienst"
 
+        # Voor en na het lezen van adopties: dezelfde catalogusinstanties, opslag en nul mutaties op de simulator.
+        assert apps["jellyfin"]["beheer"] is None
+        ids_voor = {k: v["id"] for k, v in apps.items()}
+        opslag_voor = mg["opslag"]
+        moment = iso(utcnow())
+        store.routes["/catalog/v1/existing-apps"] = {
+            "items": [
+                {
+                    "runtime_name": "jellyfin",
+                    "status": "adopted",
+                    "adopted_at": moment,
+                    "present": True,
+                    "observed_at": moment,
+                },
+                {
+                    "runtime_name": "my-house",
+                    "status": "kandidaat",
+                    "present": True,
+                    "observed_at": moment,
+                },
+            ],
+            "next_cursor": None,
+        }
+        refresh(admin, worker_once)
+        na = _apps(admin)
+        assert {k: v["id"] for k, v in na.items()} == ids_voor
+        assert admin.get(f"/api/v1/apps/{mg['id']}").json()["opslag"] == opslag_voor
+        assert na["jellyfin"]["beheer"] == {"status": "adopted", "observed_at": moment}
+        assert na["my-house"]["beheer"]["status"] == "unmanaged"
+        assert na["mediaguard"]["beheer"] is None
+
         # Appstore weg: koppeling onbekend, laatst bekende entry blijft zichtbaar als 'laatst_bekend'.
         store.offline()
         done = refresh(admin, worker_once)
         assert done["appstore"]["reden"] == "appstore_onbereikbaar"
         mg = admin.get(f"/api/v1/apps/{apps['mediaguard']['id']}").json()
+        assert _apps(admin)["jellyfin"]["beheer"] is None
         assert mg["appstore"]["status"] == "unknown" and mg["appstore"]["laatst_bekend"]["status"] == "gekoppeld"
     finally:
         store.stop()

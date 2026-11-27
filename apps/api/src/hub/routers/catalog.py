@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from hub import audit
+from hub.catalog.beheer import registraties
 from hub.catalog.discovery import discover, is_inventory_fresh
 from hub.catalog.profiles import ADAPTER_TYPES, SOORTEN
 from hub.catalog.view import detail, summary
@@ -47,7 +48,7 @@ def _snapshot_id(inv: dict[str, Any], params: dict[str, Any], items: list[dict[s
     basis = {
         "meting": inv.get("observed_at"),
         "filters": params,
-        "apps": [(i["id"], i["versie_etag"], i["gezondheid"]["status"]) for i in items],
+        "apps": [(i["id"], i["versie_etag"], i["gezondheid"]["status"], i.get("beheer")) for i in items],
     }
     return hashlib.sha256(json.dumps(basis, sort_keys=True, default=str).encode()).hexdigest()[:20]
 
@@ -107,13 +108,14 @@ def list_apps(
     if soort:
         stmt = stmt.where(CatalogApp.soort == soort)
     items = []
+    beheerd = registraties(db)
     needle = (q or "").strip().lower()
     for row in db.scalars(stmt):
         if needle and not any(
             needle in str(v or "").lower() for v in (row.naam, row.app_id, row.runtime_id, row.image_repository)
         ):
             continue
-        item = summary(db, settings, row, inv, nas, now)
+        item = summary(db, settings, row, inv, nas, now, registratie=beheerd.get(row.runtime_id))
         if status and item["gezondheid"]["status"] != status:
             continue
         items.append(item)

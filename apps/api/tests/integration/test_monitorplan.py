@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -19,6 +20,7 @@ from sqlalchemy import select
 
 from hub.monitoring import monitorplan
 from hub.monitoring.monitorplan import uit_manifest
+from hub.timeutil import iso, utcnow
 
 pytestmark = pytest.mark.integration
 
@@ -116,7 +118,9 @@ def test_plan_bevestigen_en_inhoudsbinding(admin: Any, app: Any) -> None:
     op = login_as(app, "op-mp")
     assert op.post(pad, json={"plan_sha256": sha, "bevestigd": True}, headers=idem()).status_code == 403
     assert _plan(op)["gotify"]["stand"] == "voorgesteld"
-    assert login_as(app, "kijker-mp").get(PLAN).status_code == 403
+    kijker = login_as(app, "kijker-mp")
+    assert kijker.get(PLAN).status_code == 403
+    assert kijker.post(pad, json={"plan_sha256": sha, "bevestigd": True}, headers=idem()).status_code == 403
 
     for fout in ({"plan_sha256": sha, "bevestigd": False}, {"plan_sha256": sha, "bevestigd": "true"},
                  {"plan_sha256": sha, "bevestigd": 1}, {"plan_sha256": sha}, {"plan_sha256": "x", "bevestigd": True},
@@ -156,6 +160,17 @@ def test_plan_bevestigen_en_inhoudsbinding(admin: Any, app: Any) -> None:
     # Terug naar de oude poort: alleen de laatste bevestiging telt, en die hoort bij dit plan.
     _poort(app, gotify, 30080)
     assert _plan(admin)["gotify"]["stand"] == "handmatig bevestigd"
+
+
+def test_planlijst_houdt_de_tijd_van_de_oudste_bron_bij_herlezing(app: Any, admin: Any) -> None:
+    tijd = iso(utcnow() - timedelta(hours=1))
+    bron = {"status": "gekoppeld", "monitor": _bronblok(app), "observed_at": tijd}
+    _app(app, "gotify", {"status": "unknown", "laatst_bekend": bron})
+    _app(app, "zonder", {"status": "niet_in_appstore"})
+    for _ in range(2):
+        plan = _plan(admin)
+        assert plan["gotify"]["observed_at"] == tijd and plan["gotify"]["bron_verouderd"] is True
+        assert plan["zonder"]["observed_at"] is None
 
 
 def test_gezondheid_zonder_bevestigde_monitor_is_niet_gezond(

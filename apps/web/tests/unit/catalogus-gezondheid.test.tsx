@@ -118,6 +118,7 @@ it("toont een verlopen storing met haar oorspronkelijke meettijd", () => {
   vi.setSystemTime(new Date("2026-11-18T12:20:00Z"));
   const html = weergave("detail");
   expect(html).toContain("Laatst bekend: Storing.");
+  expect(html).toContain(`Storing · stand van ${formatTime(meettijd)}`);
   expect(html).toContain(formatTime(meettijd));
   expect(html).not.toContain('data-status="healthy"');
 });

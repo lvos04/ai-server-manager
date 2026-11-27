@@ -9,6 +9,7 @@ nooit een gegokte entry. Er wordt niets in de appstore gewijzigd.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
 from datetime import datetime
 from typing import Any
 from urllib.parse import quote
@@ -22,7 +23,7 @@ from hub.models import CatalogApp, Service
 from hub.monitoring import monitorplan
 from hub.registry import service_base_url
 from hub.servicecalls import ServiceCallError, call
-from hub.timeutil import iso, utcnow
+from hub.timeutil import iso, parse_brondatum, utcnow
 
 APPSTORE_APP_ID = "appstore-en-fork"
 MAX_PAGES = 10
@@ -80,7 +81,10 @@ def _entry(e: dict[str, Any], now: datetime) -> dict[str, Any]:
 
 def _set(row: CatalogApp, value: dict[str, Any], now: datetime) -> None:
     def comparable(v: dict[str, Any]) -> dict[str, Any]:
-        return {k: x for k, x in v.items() if k not in ("observed_at", "laatste_poging")}
+        velden = {k: x for k, x in v.items() if k not in ("observed_at", "laatste_poging")}
+        if isinstance(adoptie := velden.get("adoptie"), dict):
+            velden["adoptie"] = {k: x for k, x in adoptie.items() if k != "observed_at"}
+        return velden
 
     if comparable(row.appstore or {}) != comparable(value):
         row.version += 1
@@ -88,12 +92,12 @@ def _set(row: CatalogApp, value: dict[str, Any], now: datetime) -> None:
     row.appstore = value
 
 
-def fetch_entries(base: str, keyring: KeyRing, svc: Service, settings: Settings) -> dict[str, dict[str, Any]]:
-    entries: dict[str, dict[str, Any]] = {}
+def _cataloguspaginas(base: str, keyring: KeyRing, svc: Service, settings: Settings, pad: str) -> Iterator[list[Any]]:
     cursor: str | None = None
+    vervolg: set[str] = set()
     for _ in range(MAX_PAGES):
         bearer, _jti = keyring.issue_hub_service_jwt(audience=APPSTORE_APP_ID, service_id=str(svc.id))
-        path = "/catalog/v1/entries?limit=200" + (f"&cursor={quote(cursor, safe='')}" if cursor else "")
+        path = f"/catalog/v1/{pad}?limit=200" + (f"&cursor={quote(cursor, safe='')}" if cursor else "")
         res = call(
             base,
             "GET",
@@ -104,14 +108,50 @@ def fetch_entries(base: str, keyring: KeyRing, svc: Service, settings: Settings)
         )
         if res.status != 200 or not isinstance(res.body, dict) or not isinstance(res.body.get("items"), list):
             raise ServiceCallError(f"http_{res.status}" if res.status != 200 else "antwoord_ongeldig")
-        for e in res.body["items"]:
-            if isinstance(e, dict) and isinstance(e.get("app_id"), str):
-                entries[e["app_id"]] = e
+        yield res.body["items"]
         nxt = res.body.get("next_cursor")
-        if not isinstance(nxt, str) or not nxt:
-            break
+        if nxt is None:
+            return
+        if not isinstance(nxt, str) or not nxt or nxt in vervolg:
+            if pad == "existing-apps":
+                raise ServiceCallError("antwoord_ongeldig")
+            return
+        vervolg.add(nxt)
         cursor = nxt
-    return entries
+    if pad == "existing-apps":
+        raise ServiceCallError("bron_onvolledig")
+
+
+def fetch_entries(base: str, keyring: KeyRing, svc: Service, settings: Settings) -> dict[str, dict[str, Any]]:
+    return {
+        e["app_id"]: e
+        for pagina in _cataloguspaginas(base, keyring, svc, settings, "entries")
+        for e in pagina
+        if isinstance(e, dict) and isinstance(e.get("app_id"), str)
+    }
+
+
+def _adopties(base: str, keyring: KeyRing, svc: Service, settings: Settings) -> dict[str, dict[str, Any]]:
+    # De appstore bindt de beheerbeslissing aan de unieke runtime_name uit de Hub-inventaris.
+    # Bewaar alleen de beslissing en bijbehorende tijden, nooit gebruikersnamen of vrije tekst.
+    resultaat: dict[str, dict[str, Any]] = {}
+    try:
+        for pagina in _cataloguspaginas(base, keyring, svc, settings, "existing-apps"):
+            for item in pagina:
+                if not isinstance(item, dict) or item.get("present") is not True:
+                    continue
+                naam = item.get("runtime_name")
+                if not isinstance(naam, str) or naam in resultaat:
+                    return {}
+                if item.get("status") in ("adopted", "kandidaat", "onbekend"):
+                    resultaat[naam] = {
+                        "status": item["status"],
+                        "adopted_at": iso(parse_brondatum(item.get("adopted_at"))),
+                        "observed_at": iso(parse_brondatum(item.get("observed_at"))),
+                    }
+    except ServiceCallError:
+        return {}
+    return resultaat
 
 
 def fetch_monitor(
@@ -172,18 +212,18 @@ def sync_appstore(db: Session, settings: Settings, keyring: KeyRing, *, now: dat
             _set(row, _unknown("appstore_onbereikbaar", now, row, settings, exc.reason), now)
         db.flush()
         return {"status": "unknown", "reden": "appstore_onbereikbaar", "detail": exc.reason}
+    adopties = _adopties(base, keyring, svc, settings)
     linked = 0
     for row in rows:
         key = row.app_id or row.runtime_id
         e = entries.get(key)
         if e is not None:
-            _set(row, {**_entry(e, now), "monitor": fetch_monitor(base, keyring, svc, settings, e, row.appstore)}, now)
+            waarde = {**_entry(e, now), "monitor": fetch_monitor(base, keyring, svc, settings, e, row.appstore)}
             linked += 1
         else:
-            _set(
-                row,
-                {"status": "niet_in_appstore", "app_id": key, "observed_at": iso(now), "bron": "appstore-en-fork"},
-                now,
-            )
+            waarde = {"status": "niet_in_appstore", "app_id": key, "observed_at": iso(now), "bron": "appstore-en-fork"}
+        if row.runtime_id in adopties:
+            waarde["adoptie"] = adopties[row.runtime_id]
+        _set(row, waarde, now)
     db.flush()
     return {"status": "ok", "gekoppeld": linked, "entries": len(entries)}

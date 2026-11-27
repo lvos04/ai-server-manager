@@ -36,6 +36,7 @@ export function ResponsiveList<T>({
   tabelVanaf = 1024,
   testId,
   rijTestId,
+  rijKlasse,
 }: {
   items: T[];
   kolommen: Kolom<T>[];
@@ -45,6 +46,7 @@ export function ResponsiveList<T>({
   tabelVanaf?: number;
   testId?: string;
   rijTestId?: (item: T) => string;
+  rijKlasse?: (item: T) => string | undefined;
 }) {
   const breed = useMinWidth(tabelVanaf);
   if (breed) {
@@ -61,7 +63,7 @@ export function ResponsiveList<T>({
         </thead>
         <tbody>
           {items.map((it) => (
-            <tr key={sleutel(it)} data-testid={rijTestId?.(it)}>
+            <tr key={sleutel(it)} className={rijKlasse?.(it)} data-testid={rijTestId?.(it)}>
               {kolommen.map((k) => (
                 <td key={k.kop} className={k.className}>
                   {k.cel(it)}
@@ -76,7 +78,7 @@ export function ResponsiveList<T>({
   return (
     <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={label} data-testid={testId}>
       {items.map((it) => (
-        <li key={sleutel(it)} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-testid={rijTestId?.(it)}>
+        <li key={sleutel(it)} className={cn("flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3", rijKlasse?.(it))} data-testid={rijTestId?.(it)}>
           {kaart ? (
             kaart(it)
           ) : (

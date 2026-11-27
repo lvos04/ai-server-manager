@@ -1,4 +1,5 @@
 /** Appcatalogus (B01-002): typen en weergavehulpen. */
+import { lijstIsVers } from "./lijstversheid";
 import type { Blokkade } from "./acties";
 import type { StatusView } from "./status";
 import { healthView } from "./status";
@@ -39,6 +40,7 @@ export interface CatalogApp {
   adaptertype: string;
   soort: string;
   installatiewijze: string;
+  beheer?: { status: string; observed_at: string | null } | null;
   image: { repository: string | null; tag: string | null; digest: string | null };
   versie: string | null;
   runtime_staat: string | null;
@@ -90,6 +92,18 @@ export const INSTALLATIE: Record<string, string> = {
   onbekend: "Onbekend",
 };
 
+const BEHEER: Record<string, string> = { managed: "Beheerd", adopted: "Geïmporteerd", unmanaged: "Niet beheerd" };
+
+export function beheerweergave(beheer: CatalogApp["beheer"], oud: boolean, nu: number): StatusView {
+  if (!beheer || !Object.hasOwn(BEHEER, beheer.status) || !(brontijd(beheer.observed_at) <= nu)) {
+    return { tone: "unknown", label: "Beheerstatus onbekend" };
+  }
+  if (oud || !lijstIsVers(beheer.observed_at, nu)) {
+    return { tone: "stale", label: `Verouderd · stand van ${formatTime(beheer.observed_at, new Date(nu))}` };
+  }
+  return { tone: "neutral", label: BEHEER[beheer.status]! };
+}
+
 export const EIGENAAR: Record<string, string> = {
   hub: "Hub (deze app)",
   eigen: "Eigen dienst",
@@ -131,15 +145,16 @@ export function actueleMeting<T extends Meting>(m: T, ophaalfout: boolean, nu: n
 export function appHealth(g: Meting): StatusView {
   const historisch = g.verouderd || g.laatste_status || g.reason_code === "meting_verouderd" || g.reason_code === "inventaris_verouderd";
   if (g.status === "unknown" && g.observed_at && historisch) {
-    return { tone: "stale", label: `Laatst bekend · ${formatTime(g.observed_at)}` };
+    return healthView(g.laatste_status ?? g.status, true, g.observed_at);
   }
-  return healthView(g.status);
+  return healthView(g.status, g.verouderd, g.observed_at);
 }
 
 export function meetToelichting(m: Meting): string {
   if (m.status === "unknown" && (m.laatste_status === "down" || m.laatste_status === "degraded")) {
     return `${m.melding} Laatst bekend: ${healthView(m.laatste_status).label}.`.trim();
   }
+  if (m.status === "unknown" && (m.verouderd || m.laatste_status) && m.observed_at) return `Laatst bekend · ${m.melding}`;
   return m.melding;
 }
 
