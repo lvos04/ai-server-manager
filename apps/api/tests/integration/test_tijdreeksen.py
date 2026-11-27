@@ -150,7 +150,7 @@ def test_werklast_witte_lijst_geldt_voor_meting_paginering_en_directe_query(
         samples = [*buiten, cpu, ram, gpu]
         assert timeseries.record(db, settings, samples, now=now).opgeslagen == len(samples)
         timeseries.rollup(db, since=now - timedelta(hours=1))
-        ids = dict(db.execute(select(MetricSeries.sleutel, MetricSeries.id)).tuples().all())
+        ids = dict(db.execute(select(MetricSeries.sleutel, MetricSeries.id)).all())
     toegestaan = {ids[s.sleutel] for s in (cpu, ram, gpu)}
     seriepad, querypad = "/api/v1/metrics/series", "/api/v1/metrics/query"
     with TestClient(app, base_url="https://testserver", headers=headers) as dienst:
