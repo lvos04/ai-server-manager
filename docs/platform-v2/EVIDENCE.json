@@ -813,9 +813,9 @@
     "id": "B02-011",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "docs/security/P2_REVIEW.md en herstelcommit c99fb11684c13432ed4fc1a2decf4d40c67a0ab9 voor R-VEILIG-1 en R-VEILIG-2. Zie .lokaal/ketens/S-P2-210/RAPPORT-R-VEILIG-2.md en .lokaal/ketens/S-P2-210/RAPPORT-A-HERSTEL.md. S-P2-200. apps/api/tests/unit/test_ai_veiligheidsrapport.py toetst de binding aan versie en commit, de volledigheid van zes categorieën en blokkering bij een kritieke afwijking.",
+    "bewijs": "docs/security/P2_REVIEW.md en herstelcommit c99fb11684c13432ed4fc1a2decf4d40c67a0ab9 voor R-VEILIG-1 en R-VEILIG-2. Zie .lokaal/ketens/S-P2-210/RAPPORT-R-VEILIG-2.md en .lokaal/ketens/S-P2-210/RAPPORT-A-HERSTEL.md. S-P2-200. apps/api/tests/unit/test_ai_veiligheidsrapport.py toetst de binding aan versie en commit, de volledigheid van zes categorieën en blokkering bij een kritieke afwijking. S-P2-130, f3dc11f7385c. apps/api/tests/unit/test_veiligheidspoort.py controleerde de verplichte afhankelijkheid van de imagebouw en de volgorde bij publicatie. Een lokale proef met één opzettelijke fout gaf exitcode 1 en vijf van zes categorieën in orde. Het rapport van make test-veiligheid is aan de geteste revisie gebonden.",
     "blokkade": "NIET GEVALIDEERD (echte NAS)",
-    "opmerking": "De reviewerproeven, de regressietests van de Hub en de rooktest van de images zijn lokaal uitgevoerd. De gerichte herreview en R-EERLIJK volgen. De releasepoort levert de toetscategorieën en aantallen voor het veiligheidsscherm.",
+    "opmerking": "De reviewerproeven, de regressietests van de Hub en de rooktest van de images zijn lokaal uitgevoerd. De gerichte herreview en R-EERLIJK volgen. De releasepoort levert de toetscategorieën en aantallen voor het veiligheidsscherm. De onafhankelijke veiligheidsreview voor de versie 2-uitbreiding van S-P2-210 staat open.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-28"
   },
@@ -953,8 +953,8 @@
     "id": "B01-009",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "S-P2-200. apps/web/src/app/ai/IncidentAntwoord.tsx en apps/web/tests/unit/ai-schermen.test.tsx toetsen de vaste incidentregel, zekerheid, gebonden logverwijzing en onbekende uitkomst. De simulatorproef apps/api/tests/integration/test_ai.py toetst de diagnose en het voorstel. apps/web/e2e/35-ai-schermen.spec.ts beschrijft de bediening tot de actie-preview. S-P2-200 vervolg. apps/api/tests/unit/test_ai_chat.py en apps/web/tests/unit/ai-schermen.test.tsx toetsen lokale vragen, bronbinding en het vervallen van oude antwoorden.",
-    "blokkade": "NIET GEVALIDEERD (account): geen echte aanbieder aangesloten (D09 open).",
+    "bewijs": "S-P2-200. apps/web/src/app/ai/IncidentAntwoord.tsx en apps/web/tests/unit/ai-schermen.test.tsx toetsen de vaste incidentregel, zekerheid, gebonden logverwijzing en onbekende uitkomst. De simulatorproef apps/api/tests/integration/test_ai.py toetst de diagnose en het voorstel. apps/web/e2e/35-ai-schermen.spec.ts beschrijft de bediening tot de actie-preview. S-P2-200 vervolg. apps/api/tests/unit/test_ai_chat.py en apps/web/tests/unit/ai-schermen.test.tsx toetsen lokale vragen, bronbinding en het vervallen van oude antwoorden. S-P2-130, f3dc11f7385c. De lokale HTTP-proeven in apps/api/tests/integration/test_ai.py volgen het logcitaat en het expliciet aangevraagde plan tot de goedkeuringspreview.",
+    "blokkade": "NIET GEVALIDEERD (account): alleen met een nagebootste AI-dienst getest.",
     "opmerking": "De gebruiker kiest een incident vanuit Problemen. Een operator kan een diagnose vragen en het gebonden voorstel openen. De vrije chat citeert bevoegde logfeiten en opent een gebonden plan via de actie-preview. S-069 leest het bij versie en commit horende veiligheidsrapport.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-28"
@@ -1051,13 +1051,13 @@
   },
   {
     "id": "EX17",
-    "status": "Geblokkeerd",
-    "validatie": "NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "VOORTGANG.md, S-P2-130 ([2]). tests/e2e/test_incidenten.py::test_ik_weet_het_niet_en_prompt_injectie_is_alleen_gegevens dekt de incidentverwerking. apps/executor/tests/test_executor.py::test_buiten_de_allowlist_altijd_geweigerd dekt de executor.",
-    "blokkade": "VERSIE 2: de proef met een opdracht in logtekst wacht op de AI-chat en de veiligheidssuite. Ook het bewaakte schrijfpad vanuit de Hub naar my_house (S-P3-130) is uitgesteld. S-P6-18 bevat het integrale scenario, N-P6-03 de installatieproef en N-P6-08 de proef met een echt aanbiederaccount.",
-    "opmerking": "VERSIE 2: De integrale proef met een opdracht in logtekst wacht op de AI-chat en de bijbehorende veiligheidssuite.",
+    "status": "Bezig",
+    "validatie": "Sim-geslaagd; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "S-P2-130, f3dc11f7385c. apps/api/tests/integration/test_ai.py toetst de letterlijke opdracht in een logregel en controleert actieverzoeken, bronrechten en schrijfaanroepen op de simulator. tests/e2e/test_incidenten.py dekt de incidentverwerking. De allowlist wordt getoetst in apps/executor/tests/test_executor.py.",
+    "blokkade": "NIET GEVALIDEERD (account): alleen met een nagebootste AI-dienst getest.",
+    "opmerking": "De logregel leverde alleen een gebonden bronverwijzing. Er ontstond geen actieverzoek en de simulator ontving geen schrijfaanroep. De installatie- en accountproeven van N-P6-03 en N-P6-08 staan afzonderlijk open.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-28"
   },
   {
     "id": "EX21",
