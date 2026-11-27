@@ -554,3 +554,27 @@ Het scherm toont de gekozen vaste zin. Voor een andere reden verschijnt ‘Afgew
 De Hub geeft dezelfde vaste uitleg bij het opnieuw openen en bij het herhalen van een oude aanvraag.
 De HTML-proef staat in `apps/web/tests/unit/goedkeuringen.test.tsx`. De proef met opgeslagen antwoorden
 staat in `apps/api/tests/unit/test_preview_toon.py`.
+
+## S-G4-31 · Jelly Leon-plugin · 27 november 2026
+
+Op commit `6a561e7` doorliep een beheerder het opengeklapte blok onder **Instellingen → Diensten**.
+De lokale Hub leverde de publieke sleutelset. De proef gebruikte een gesimuleerde registratie met
+een eigen dienst-ID. De browser vergeleek de vier velden van de gekopieerde JSON met de publieke
+sleutels van die Hub, zijn vingerafdruk en de verwachte dienst-ID. De afzonderlijk gekopieerde
+dienst-ID was gelijk aan de registratie. De kopieerproef liep één keer per breedte. De layout- en
+toegankelijkheidsmetingen liepen op elke breedte in beide thema’s.
+
+| Breedte | Thema's | Kopiëren en toetsenbord | Toegankelijkheid |
+|---|---|---|---|
+| 360, 390, 768 en 1440 px | Licht en donker | Enter kopieerde de set en de dienst-ID. Tab verplaatste de focus van de set naar dienst-ID en vingerafdruk. | Alle drie de kopieerknoppen waren minstens 44 × 44 px. De acht schermmetingen gaven geen horizontale overloop en geen axe-overtredingen. |
+
+`npx playwright test e2e/36-jelly-plugin.spec.ts` vanuit `apps/web`, na `make web-build`,
+gaf exitcode 0 en de slotregel `24 passed (59.7s)`. Daarvan waren twintig proeven voor de testopzet
+en vier voor het pluginblok. De componenttests controleren laden, een leesfout, een verlopen
+registratie, een onbevestigde installatie en een leeg register.
+
+De strenge schermreview van **Diensten** voor beheerder en kijker gaf exitcode 0 bij
+`PEIL_REVIEW_ALLEEN='^(diensten|kijker-diensten)$' make web-review`. Op 320, 360, 390, 768, 1024
+en 1440 px in licht en donker waren er 24 metingen, nul harde bevindingen en nul axe-overtredingen.
+Het laagste tekstcontrast was 7,61 op 1 voor de beheerder en 8,34 op 1 voor de kijker.
+De laagste waarden voor de focusring waren respectievelijk 5,81 en 8,34 op 1.

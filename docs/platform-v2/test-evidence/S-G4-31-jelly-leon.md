@@ -23,3 +23,25 @@ Vanuit de Hub-repo, met de bronmappen uit deze kloon op `PYTHONPATH` en de lokal
 | `make openapi-check` | 0 | `docs/openapi/executor.openapi.json is actueel` |
 
 **niet_gecontroleerd.** De praktijkkoppeling op een echte NAS en met een echt account en de onafhankelijke veiligheidsreview staan open.
+
+### Kopiëren vanuit Diensten
+
+Met de productiebuild op `6a561e7` gaf `npx playwright test e2e/36-jelly-plugin.spec.ts` in
+`apps/web` exitcode 0 met als slotregel `24 passed (59.7s)`. Twintig tests richtten de lokale Hub in.
+Vier browserproeven vergeleken het klembord met de echte publieke testsleutels en de gesimuleerde
+installatieregistratie. De meetuitkomsten voor beide thema's staan in
+[de Peil-review](../../ontwerp/PEIL_REVIEW.md#s-g4-31--jelly-leon-plugin--27-november-2026).
+
+### Leesrecht, brontermijn en behoud bij terugzetten
+
+Op `1c189bb` gaf
+`python -m pytest -q apps/api/tests/integration/test_jelly_leon.py apps/api/tests/integration/test_migratie_gevuld.py::test_jelly_cursor_en_kijkgegevens_blijven_bij_een_terugstap_beschikbaar`
+exitcode 0 met de slotregel `4 passed in 4.32s`. De Hub weigerde een uitgeschakelde gebruiker en een profiel waarvan de activatiestatus ontbrak.
+De pluginproef controleerde de actieve itemtypen uit discovery en een kortere brontermijn van
+90 seconden. Een onbekende of toekomstige meettijd gaf een onbekende toestand.
+
+De migratieproef begon op een gevulde database van revisie 0030. Zij vergeleek na de upgrade
+naar 0031, na terugzetten naar 0030 en na opnieuw upgraden de complete proefrijen van twee kijkers
+en twee MediaGuard-taken. Gebruiker, gezien-status, hervatpunt, favoriet, beoordeling, audiokeuze,
+ondertitelkeuze en taakvoortgang kwamen bij alle drie vergelijkingen overeen. Alleen de
+oorspronkelijke koppelrij kreeg bij de tweede upgrade haar eventcursor terug.
