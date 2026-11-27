@@ -31,6 +31,7 @@ EX_BASE = "http://executor.local"
 TEST_APPS = ("demo-app", "demo", "huis", "my-house", "andere-app", "fotos", "mediabak", "mediaspeler", "jellyfin")
 D16_TEST = {"per_app": [{"app_id": a, "rpo_uren": 24, "rto_uren": 4} for a in TEST_APPS]}
 ALLE_BESLUITEN: dict[str, tuple[str, Any]] = {f"D{n:02d}": ("Getest", None) for n in range(1, 19)}
+ALLE_BESLUITEN["D12"] = ("Getest", {"gree_type": "proef", "firmware": "proef", "lokaal_udp": "ondersteund"})
 ALLE_BESLUITEN["D16"] = ("Getest", D16_TEST)
 
 

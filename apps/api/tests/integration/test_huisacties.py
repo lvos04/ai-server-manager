@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import timedelta
+from unittest.mock import Mock
 
 import pytest
 from actiehelpers import ALLE_BESLUITEN, haal, keur_goed, voer_uit
@@ -254,6 +255,24 @@ def test_lokale_eigenaar_zonder_herstelpad_voert_niets_uit(admin, gekoppeld, act
     assert eigenaar.aantal == 0
 
 
+@pytest.mark.parametrize(("actie", "params"), [("zone.command", {"target_c": 22}), ("zone.resume", {})])
+@pytest.mark.parametrize("udp", ["onbekend", "niet_ondersteund"])
+def test_geteste_d12_zonder_udp_weigert_voor_contact_en_ondertekening(
+    admin, gekoppeld, monkeypatch, actie, params, udp
+):
+    eigenaar, target, poort, calls = gekoppeld
+    poort.decisions["D12"] = ("Getest", {"lokaal_udp": udp})
+    teken = Mock(wraps=execreq.sign)
+    monkeypatch.setattr(execreq, "sign", teken)
+    aantal = len(calls)
+
+    res = voorstel(admin, target, actie, params)
+
+    assert (res.status_code, res.json().get("code")) == (409, "actie_geblokkeerd")
+    assert len(calls) == aantal and eigenaar.paden == []
+    teken.assert_not_called()
+
+
 def test_schema_klimaatgate_en_beschermd_doel_voor_ondertekening(admin, gekoppeld, monkeypatch):
     eigenaar, target, poort, calls = gekoppeld
 
@@ -285,7 +304,7 @@ def test_schema_klimaatgate_en_beschermd_doel_voor_ondertekening(admin, gekoppel
         {"veld": "parameters", "code": "te_groot", "fout": "hooguit 16384 bytes"}
     ]
     assert len(calls) == aantal and eigenaar.paden == []
-    poort.decisions["D12"] = ("Getest", None)
+    poort.decisions["D12"] = ALLE_BESLUITEN["D12"]
     assert voorstel(admin, target, params={"target_c": 33}).json()["code"] == "parameters_ongeldig"
     eigenaar.verboden = True
     assert voorstel(admin, target).json()["code"] == "policy_denied"

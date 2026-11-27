@@ -109,6 +109,17 @@ def test_nvt_opent_nooit_een_gate() -> None:
     assert g["status"] == "geblokkeerd" and "N.v.t." in g["redenen"][0]["tekst"]
 
 
+@pytest.mark.parametrize(
+    "waarde", [None, {}, "ondersteund", {"lokaal_udp": "onbekend"}, {"lokaal_udp": "niet_ondersteund"}]
+)
+def test_geteste_d12_vraagt_positieve_udp_ondersteuning(waarde: Any) -> None:
+    inp = _inputs({})
+    inp.decisions["D12"] = ("Getest", waarde)
+    gate = _gates(inp)["gree_aansturing"]
+    assert gate["toegestaan"] is False
+    assert "UDP" in gate["redenen"][0]["tekst"]
+
+
 def test_data_mutatie_pool_onbekend_of_degraded() -> None:
     base = {"D04": "Ingevuld", "D05": "Getest", "D16": "Ingevuld", "D06": "Getest"}
     healthy = {"status": "ok", "data": [{"naam": "p", "status": "ONLINE", "gezond": True}]}
@@ -128,7 +139,9 @@ def test_executor_niet_gekoppeld_blokkeert_deploy_en_r2r3() -> None:
     healthy = {"status": "ok", "data": [{"naam": "p", "status": "ONLINE", "gezond": True}]}
     g = _gates(_inputs(all_ok, healthy, backup_age_h=1, executor=False))
     assert g["deployment"]["status"] == "geblokkeerd" and g["r2_r3_acties"]["status"] == "geblokkeerd"
-    g = _gates(_inputs(all_ok, healthy, backup_age_h=1, executor=True))
+    inp = _inputs(all_ok, healthy, backup_age_h=1, executor=True)
+    inp.decisions["D12"] = ("Getest", {"lokaal_udp": "ondersteund"})
+    g = _gates(inp)
     assert all(x["toegestaan"] for x in g.values()), [x for x in g.values() if not x["toegestaan"]]
 
 

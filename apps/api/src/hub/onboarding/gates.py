@@ -89,15 +89,19 @@ class GateInputs:
     app_bronnen: AppBronnen = field(default_factory=AppBronnen)
 
 
-def _decision_reason(did: str, status: str, needed: str) -> dict[str, Any] | None:
-    if _RANK.get(status, 0) >= _RANK[needed]:
+def _decision_reason(did: str, status: str, needed: str, value: Any) -> dict[str, Any] | None:
+    if _RANK.get(status, 0) < _RANK[needed]:
+        extra = {"N.v.t.": " (N.v.t. opent nooit een gate)", "Geblokkeerd": " (geblokkeerd)"}.get(status, "")
+        tekst = f"{did} is {status}; nodig: {needed}{extra}."
+    elif did == "D12" and not (isinstance(value, dict) and value.get("lokaal_udp") == "ondersteund"):
+        tekst = "D12 moet bevestigen dat het klimaatapparaat lokale UDP-bediening ondersteunt."
+    else:
         return None
-    extra = {"N.v.t.": " (N.v.t. opent nooit een gate)", "Geblokkeerd": " (geblokkeerd)"}.get(status, "")
     return {
         "soort": "besluit",
         "id": did,
         "status": "geblokkeerd",
-        "tekst": f"{did} is {status}; nodig: {needed}{extra}.",
+        "tekst": tekst,
     }
 
 
@@ -185,8 +189,8 @@ def evaluate(inp: GateInputs) -> list[dict[str, Any]]:
     for g in GATES:  # volgorde zorgt dat afhankelijke gates al berekend zijn
         reasons: list[dict[str, Any]] = []
         for did, needed in g.besluiten:
-            status, _ = inp.decisions.get(did, ("Open", None))
-            r = _decision_reason(did, status, needed)
+            status, value = inp.decisions.get(did, ("Open", None))
+            r = _decision_reason(did, status, needed, value)
             if r:
                 reasons.append(r)
         for c in g.checks:
