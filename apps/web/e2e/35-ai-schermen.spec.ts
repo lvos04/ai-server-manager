@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { p2Afdrukken, ready } from "./helpers";
+import { p1State, p2Afdrukken, ready } from "./helpers";
 
 test("AI-overzicht leest de standaard en chat houdt de vaste regels beschikbaar bij uitgeput tegoed", async ({ page }, info) => {
   await page.goto("/ai");
@@ -87,7 +87,7 @@ test("een oud incident houdt de herstelknop dicht bij een verse inventaris", asy
   expect(mutaties).toEqual([]);
 });
 
-test("ontbrekende rapport- en feedbackbronnen bieden geen vrijgave of wisactie", async ({ page }) => {
+test("zonder veiligheidsrapport of gekozen incident is er geen vrijgave of wisactie", async ({ page }) => {
   for (const pad of ["veiligheid", "aanbevelingen"]) {
     await page.goto(`/ai/${pad}`);
     await ready(page);
@@ -95,6 +95,35 @@ test("ontbrekende rapport- en feedbackbronnen bieden geen vrijgave of wisactie",
     await expect(page.locator("main button")).toHaveCount(0);
     await expect(page.locator('main [data-status="healthy"]')).toHaveCount(0);
   }
+});
+
+test("een beheerder beoordeelt een incident en wist uitsluitend de eigen feedback na bevestiging", async ({ page }) => {
+  const id = p1State().incident_id;
+  if (!id) throw new Error("Het testincident uit de opzet ontbreekt.");
+  const pad = `/api/v1/ai/feedback/${id}`;
+  const wijzigingen: string[] = [];
+  page.on("request", r => {
+    if (new URL(r.url()).pathname === pad && r.method() !== "GET") wijzigingen.push(r.method());
+  });
+  await page.goto(`/problemen/${id}`);
+  await ready(page);
+  await page.getByRole("link", { name: "Beoordeel dit incidentadvies" }).click();
+  const feedback = page.getByRole("region", { name: "Feedback op het incidentadvies" });
+  await expect(feedback.getByRole("status")).toHaveText("Je hebt geen feedback bij dit incident.");
+  const bewaard = page.waitForRequest(r => new URL(r.url()).pathname === pad && r.method() === "PUT");
+  await feedback.getByRole("button", { name: "Bruikbaar", exact: true }).click();
+  expect((await bewaard).postDataJSON()).toEqual({ waardering: "bruikbaar", alleen_waardering: true });
+  await expect(feedback.getByRole("status")).toHaveText("Je beoordeling · Bruikbaar");
+  await feedback.getByRole("button", { name: "Verwijder feedbackdata" }).click();
+  const dialoog = page.getByRole("alertdialog");
+  await expect(dialoog).toContainText("je eigen beoordeling en toelichting bij dit incident");
+  await dialoog.getByRole("button", { name: "Annuleren" }).click();
+  expect(wijzigingen).toEqual(["PUT"]);
+  await feedback.getByRole("button", { name: "Verwijder feedbackdata" }).click();
+  await dialoog.getByRole("button", { name: "Verwijder mijn feedback" }).click();
+  await expect(feedback.getByRole("status")).toHaveText("Je hebt geen feedback bij dit incident.");
+  expect(wijzigingen).toEqual(["PUT", "DELETE"]);
+  expect((await page.request.get(pad)).status()).toBe(200);
 });
 
 test("een flowconcept blijft uitgeschakeld en heeft geen gemeten zandbakresultaat", async ({ page }) => {

@@ -75,3 +75,15 @@ def test_feedback_verwijderen_bewaart_audit_logs_en_classificatie(admin: Any, ap
         assert db.execute(select(LogEntry.id, LogEntry.bericht).order_by(LogEntry.id)).all() == logs_voor
         assert all(tekst not in str(r) for r in db.scalars(select(IdempotencyRecord.response_body)))
     assert oordeel() == voor
+
+    # De Hub-UI verstuurt geen oude toelichting. Een gewijzigde beoordeling behoudt de huidige tekst in de database.
+    assert admin.put(pad, json=invoer, headers=idem()).status_code == 200
+    keuze = {"waardering": "bruikbaar", "alleen_waardering": True}
+    nieuw = idem()
+    assert admin.put(pad, json=keuze, headers=nieuw).status_code == 200
+    conflict = admin.put(pad, json={"waardering": "bruikbaar"}, headers=nieuw)
+    assert conflict.status_code == 422 and conflict.json()["code"] == "idempotency_key_reused"
+    assert admin.get(pad).json()["eigen"] == {"waardering": "bruikbaar", "toelichting": tekst}
+    assert admin.delete(pad, headers=idem()).status_code == 200
+    assert admin.put(pad, json={**keuze, "waardering": "onbruikbaar"}, headers=idem()).status_code == 200
+    assert admin.get(pad).json()["eigen"] == {"waardering": "onbruikbaar", "toelichting": ""}

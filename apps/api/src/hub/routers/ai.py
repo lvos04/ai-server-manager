@@ -238,14 +238,21 @@ def schrijf_feedback(
         return replay
     inc = kennis.incident(db, incident_id, principal, vergrendel=True)
     rb = runbook_for(inc)
+    beheerder_id = uuid.UUID(principal.id)
+    if body.alleen_waardering:
+        # Het scherm wijzigt alleen de keuze. Behoud de huidige toelichting onder hetzelfde incidentslot als wissen.
+        vorige = db.get(IncidentFeedback, (inc.id, beheerder_id))
+        toelichting = vorige.toelichting if vorige is not None else ""
+    else:
+        toelichting = redact_log_text(body.toelichting, max_len=500)
     db.merge(
         IncidentFeedback(
             incident_id=inc.id,
-            beheerder_id=uuid.UUID(principal.id),
+            beheerder_id=beheerder_id,
             runbook_id=rb.id if rb else None,
             runbook_hash=runbook_hash() if rb else None,
             waardering=body.waardering,
-            toelichting=redact_log_text(body.toelichting, max_len=500),
+            toelichting=toelichting,
         )
     )
     audit.record(

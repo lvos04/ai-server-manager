@@ -16,6 +16,9 @@ class Beoordeling(BaseModel):
     model_config = ConfigDict(extra="forbid")
     waardering: Literal["bruikbaar", "onbruikbaar"]
     toelichting: str = Field(default="", max_length=500)
+    alleen_waardering: bool = Field(
+        default=False, strict=True, exclude=True, description="Behoud de huidige toelichting bij de beoordeling."
+    )
 
 
 def ervaring(db: Session, runbook_id: str) -> dict[str, int]:

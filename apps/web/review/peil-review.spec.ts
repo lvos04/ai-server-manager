@@ -96,6 +96,7 @@ const SCHERMEN: Scherm[] = [
   { naam: "ai-chat-incident", rol: "beheerder", pad: () => (incidentId() ? `/ai/chat?incident=${incidentId()}` : null) },
   { naam: "ai-veiligheid", rol: "beheerder", pad: "/ai/veiligheid" },
   { naam: "ai-aanbevelingen", rol: "beheerder", pad: "/ai/aanbevelingen" },
+  { naam: "ai-incidentfeedback", rol: "beheerder", pad: () => (incidentId() ? `/ai/aanbevelingen?incident=${incidentId()}` : null) },
   { naam: "ai-automatiseringsvoorstellen", rol: "beheerder", pad: "/ai/automatiseringsvoorstellen" },
   { naam: "media", rol: "beheerder", pad: "/media" },
   { naam: "huis", rol: "beheerder", pad: "/huis" },

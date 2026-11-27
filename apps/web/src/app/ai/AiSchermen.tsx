@@ -9,6 +9,7 @@ import { hasRole, useRole } from "@/lib/session";
 import { useMeting } from "@/lib/use-meting";
 import { isUuid } from "@/lib/uuid";
 import { Flowconcept } from "./Flowconcept";
+import { IncidentFeedback } from "./IncidentFeedback";
 import { IncidentAntwoord } from "./IncidentAntwoord";
 import { Tegoed, useTegoed } from "./Tegoed";
 
@@ -29,7 +30,7 @@ function VasteRegels() {
 
 const ontbreekt = {
   veiligheid: "De Hub heeft geen testrapport voor deze versie. De vrijgavestatus is onbekend.",
-  aanbevelingen: "De Hub levert nog geen aanbevelingen met effectmeting of afzonderlijk wisbare feedbackdata.",
+  aanbevelingen: "De Hub heeft nog geen aanbevelingen met gemeten effect.",
 };
 
 function Chat({ incident }: { incident?: string }) {
@@ -42,6 +43,7 @@ function Chat({ incident }: { incident?: string }) {
     <Tegoed bron={tegoed} />
     {hasRole(rol, "viewer") && isUuid(incident) ? <IncidentAntwoord key={`${rol}-${incident}`} id={incident} operator={hasRole(rol, "operator")} opDiagnose={tegoed.reload} />
       : <Link className="losse-link" href="/problemen">Kies een incident</Link>}
+    {rol === "admin" && isUuid(incident) && <Link className="losse-link" href={`/ai/aanbevelingen?incident=${incident}`}>Beoordeel dit incidentadvies</Link>}
     <VasteRegels />
   </>;
 }
@@ -59,6 +61,8 @@ export function AiSchermen({ onderdeel, incident }: { onderdeel: "overzicht" | "
       {onderdeel === "chat" && <Chat incident={incident} />}
       {onderdeel === "automatiseringsvoorstellen" && <Flowconcept />}
       {(onderdeel === "veiligheid" || onderdeel === "aanbevelingen") && <Melding soort="nogniet" titel="Nog niet beschikbaar"><p>{ontbreekt[onderdeel]}</p></Melding>}
+      {onderdeel === "aanbevelingen" && (isUuid(incident)
+        ? <IncidentFeedback id={incident} /> : <Link className="losse-link" href="/problemen">Kies een incident voor feedback</Link>)}
     </div>
   </>;
 }

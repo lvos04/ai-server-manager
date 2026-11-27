@@ -512,6 +512,7 @@ export function IncidentDetail({ id, embedded }: { id: string; embedded?: boolea
         <section className="card" aria-labelledby={`onderzoek-${id}`}>
           <Kop id={`onderzoek-${id}`}>Onderzoek en herstel</Kop>
           {can("onderzoek") && <Link href={`/ai/chat?incident=${encodeURIComponent(id)}`} className="losse-link">Bekijk in AI-chat</Link>}
+          {role === "admin" && <Link href={`/ai/aanbevelingen?incident=${encodeURIComponent(id)}`} className="losse-link">Beoordeel dit incidentadvies</Link>}
           <div className="flex flex-wrap gap-2">
             {can("onderzoek") ? (
               <Button

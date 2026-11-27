@@ -1043,9 +1043,9 @@
     "id": "B02-012",
     "status": "Bezig",
     "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "S-P2-200. apps/web/tests/unit/ai-schermen.test.tsx controleert dat S-071 de ontbrekende bron uitlegt en geen wisactie of geslaagde vrijgave toont. De browserproef staat in apps/web/e2e/35-ai-schermen.spec.ts. S-P2-120 unitproef. apps/api/tests/unit/test_ai_feedback.py.",
-    "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): D09 en een echte aanbieder staan open.",
-    "opmerking": "De unitproef weigert feedback die een beleidsklasse meestuurt. De API voor eigen beheerfeedback is gebouwd. De aanbevelingenpagina wacht op effectmetingen. De ketenproef met de lokale simulator wacht op een gedeeld testslot.",
+    "bewijs": "S-P2-120 unitproef. apps/api/tests/unit/test_ai_feedback.py. S-P2-200. apps/web/tests/unit/incidentfeedback.test.tsx toetst vijf gevallen rond de beheerdersrol, eigen beoordeling, runbooktellingen, oude gegevens en vrije notities. apps/web/e2e/35-ai-schermen.spec.ts toetst opslaan, annuleren, bevestigen en teruglezen via de lokale Hub. apps/api/tests/integration/test_ai_feedback.py controleert het behoud van audit, logboeken en beleid.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): praktijkproef staat open. NIET GEVALIDEERD (account): geen echte aanbieder aangesloten (D09 open). De bron voor aanbevelingen met een gemeten effect en meetperiode ontbreekt.",
+    "opmerking": "De unitproef weigert feedback die een beleidsklasse meestuurt. De API voor eigen beheerfeedback is gebouwd. De aanbevelingenpagina wacht op effectmetingen. De ketenproef met de lokale simulator wacht op een gedeeld testslot. In S-071 beheert een beheerder eigen feedback per incident. Het scherm vermeldt de telling voor de huidige runbookversie en het tijdstip van uitlezen. Het wijzigen van alleen de waardering bewaart de actuele toelichting onder hetzelfde incidentslot als het wissen. Vrije notities blijven buiten de weergave.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-27"
   },

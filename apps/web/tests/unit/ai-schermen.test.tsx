@@ -51,6 +51,6 @@ it("bindt de uitleg aan het gekozen incident en citeert alleen getypeerde logfei
 it.each(["veiligheid", "aanbevelingen"] as const)("houdt %s zonder bron herkenbaar en alleen leesbaar", (onderdeel) => {
   const html = renderToStaticMarkup(<AiSchermen onderdeel={onderdeel} />);
   expect(html).toContain("Nog niet beschikbaar");
-  expect(html).toContain(onderdeel === "veiligheid" ? "vrijgavestatus is onbekend" : "afzonderlijk wisbare feedbackdata");
+  expect(html).toContain(onderdeel === "veiligheid" ? "vrijgavestatus is onbekend" : "aanbevelingen met gemeten effect");
   expect(html).not.toMatch(/<button|<form|data-status="healthy"/);
 });

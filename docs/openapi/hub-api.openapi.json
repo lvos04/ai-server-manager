@@ -504,6 +504,12 @@
       "Beoordeling": {
         "additionalProperties": false,
         "properties": {
+          "alleen_waardering": {
+            "default": false,
+            "description": "Behoud de huidige toelichting bij de beoordeling.",
+            "title": "Alleen Waardering",
+            "type": "boolean"
+          },
           "toelichting": {
             "default": "",
             "maxLength": 500,
