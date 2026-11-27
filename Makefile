@@ -44,7 +44,7 @@ test-unit:
 	$(BIN)/pytest $(POL)/tests $(API)/tests/unit $(EXE)/tests
 
 test-integration:
-	$(NICE) $(BIN)/pytest $(API)/tests/integration
+	$(NICE) $(BIN)/python -m pytest $(API)/tests/integration
 
 test-e2e:
 	$(NICE) $(BIN)/pytest tests/e2e
