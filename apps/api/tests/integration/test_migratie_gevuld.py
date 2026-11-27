@@ -231,6 +231,9 @@ def test_jelly_cursor_en_kijkgegevens_blijven_bij_een_terugstap_beschikbaar(lege
                 None,
                 None,
             ]
+        with engine.begin() as conn:
+            conn.execute(sa.text("UPDATE proef_mediaguard SET voortgang = voortgang + 1 WHERE taak = 1"))
+        assert meting() == (voor[0], [(1, 18), (2, 41)])
     finally:
         engine.dispose()
 

@@ -30,6 +30,8 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from hub import APP_ID
@@ -40,6 +42,7 @@ from hub.incidents.sporen import bewaar_incidentsporen
 from hub.models import (
     InboxEvent,
     Incident,
+    IncidentBronspoor,
     IncidentEvent,
     Notification,
     NotificationChannel,
@@ -164,6 +167,9 @@ def add_event(
         inc.bijgewerkt_op, inc.version = utcnow(), inc.version + 1
     cap = settings.incident_max_events if settings is not None else 500
     if not force and soort in ("probleem", "info", "gecorreleerd") and _event_count(db, inc) >= cap:
+        # Ook een nu openbaar incident kan later gevoelig worden. Bewaar het spoor in dezelfde transactie.
+        if trace_id is not None:
+            db.execute(insert(IncidentBronspoor).values(incident_id=inc.id, trace_id=trace_id).on_conflict_do_nothing())
         return None
     if db.scalar(select(IncidentEvent.id).where(IncidentEvent.bron_ref == ref)) is not None:
         return None
@@ -508,6 +514,9 @@ def ingest(db: Session, settings: Settings, now: datetime, stats: Stats) -> None
             try:
                 with db.begin_nested():
                     handle(db, settings, ev, now, stats)
+            except SQLAlchemyError:
+                # De volgende workerpoging moet de bron én haar incidentkoppeling opnieuw kunnen vastleggen.
+                raise
             except Exception:
                 log.exception("event %s niet verwerkt tot incident", ev.ref)
             r.incident_verwerkt_op = now

@@ -828,6 +828,14 @@ class IncidentEvent(Base):
     actor: Mapped[str | None] = mapped_column(String(160), nullable=True)
 
 
+class IncidentBronspoor(Base):
+    """Spoor van een verwerkte bron waarvoor de incidenttijdlijn geen ruimte meer had."""
+
+    __tablename__ = "incident_bronspoor"
+    incident_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("incident.id", ondelete="CASCADE"), primary_key=True)
+    trace_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+
+
 # ------------------------------------------------------------------ log-index (B09-004): alleen geschoond en begrensd
 class AfgeschermdLogspoor(Base):
     """Een spoor met gevoelige of onzekere herkomst. Bevat geen logtekst of gebeurtenisinhoud."""
