@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal
 from cryptography.exceptions import InvalidTag
 from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import delete, select, update
 
@@ -21,6 +22,7 @@ from hub.adapters import basis, mediaguard, mediaguard_lezen, mso, my_house
 from hub.adapters.binding import (
     binding_is_current,
     confirmed_binding,
+    installation_fingerprint,
     published_ports,
     registered_peers,
     registered_port,
@@ -29,7 +31,20 @@ from hub.adapters.binding import (
 from hub.adapters.health import stored_health
 from hub.backup.appdekking import Meting, huisrapport
 from hub.config import Settings
-from hub.deps import DB, Admin, AnyUser, Cursor, Idem, Limit, Principal, SettingsDep, Viewer, get_vault
+from hub.deps import (
+    CSRF_HEADER,
+    DB,
+    SESSION_COOKIE,
+    Admin,
+    AnyUser,
+    Cursor,
+    Idem,
+    Limit,
+    Principal,
+    SettingsDep,
+    Viewer,
+    get_vault,
+)
 from hub.errors import ErrorResponse, HubError, trace_id_of
 from hub.events.envelope import emit
 from hub.incidents.rules import ADAPTER_HEALTH_FAILED, ADAPTER_HEALTH_RECOVERED, adapter_health_transition
@@ -641,6 +656,20 @@ def create_link(
     "/{link_id}/poolleesrecht",
     response_model=PoolrechtReceipt,
     summary="Poolleesrecht voor MediaGuard uitgeven, vervangen of intrekken (beheerder)",
+    dependencies=[Depends(APIKeyCookie(name=SESSION_COOKIE, scheme_name="HubSessie", auto_error=False))],
+    openapi_extra={
+        "parameters": [{"in": "header", "name": CSRF_HEADER, "required": True, "schema": {"type": "string"}}]
+    },
+    responses={
+        400: {"model": ErrorResponse, "description": "Idempotency-Key ontbreekt of is geen UUID"},
+        401: {"model": ErrorResponse, "description": "Geen geldige sessie"},
+        403: {"model": ErrorResponse, "description": "Beheerdersrol of CSRF-controle ontbreekt, of andere adapter"},
+        404: {"model": ErrorResponse, "description": "Adapterkoppeling niet gevonden"},
+        409: {"model": ErrorResponse, "description": "Onbevestigde bestemming of een lopend identiek verzoek"},
+        412: {"model": ErrorResponse, "description": "De ETag van de koppeling is gewijzigd"},
+        422: {"model": ErrorResponse, "description": "Ongeldige invoer of Idempotency-Key met een ander verzoek"},
+        503: {"model": ErrorResponse, "description": "Database tijdelijk niet beschikbaar"},
+    },
 )
 def poolleesrecht(
     link_id: uuid.UUID,
@@ -660,9 +689,12 @@ def poolleesrecht(
     _precondition(row, if_match)
     if row.app_id != mediaguard.APP_ID:
         raise HubError(403, "forbidden", "Alleen MediaGuard kan het poolleesrecht krijgen.")
-    if body.ingeschakeld and not confirmed_binding(db, settings, row, current_target(db)):
-        raise _binding_conflict()
-    token = new_token(mediaguard.POOL_TOKEN_PREFIX) if body.ingeschakeld else None
+    token = None
+    if body.ingeschakeld:
+        installatie = installation_fingerprint(db, settings, row, current_target(db))
+        if installatie is None:
+            raise _binding_conflict()
+        token = new_token(f"{mediaguard.POOL_TOKEN_PREFIX}_{installatie}")
     row.pool_token_hash = sha256_hex(token) if token else None
     row.version += 1
     _record(db, admin, row, "poolleesrecht_uitgegeven" if token else "poolleesrecht_ingetrokken")

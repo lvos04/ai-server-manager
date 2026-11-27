@@ -35,6 +35,7 @@ def projecteer(staat: dict[str, Any], nu: datetime) -> Poolmeting:
             or not data
             or not all(
                 isinstance(p, dict)
+                and p.get("bronvelden_geldig") is True
                 and isinstance(p.get("naam"), str)
                 and p["naam"].strip()
                 and isinstance(p.get("status"), str)

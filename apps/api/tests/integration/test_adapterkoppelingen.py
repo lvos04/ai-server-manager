@@ -1,5 +1,6 @@
 """Beheer, kluis en contact van koppelingen tegen lokale testgegevens."""
 
+import asyncio
 import hashlib
 import json
 import secrets
@@ -7,7 +8,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from ipaddress import IPv4Address
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from conftest import dienstheaders, enroll_body, idem, login_as, make_user
@@ -17,12 +18,12 @@ from sqlalchemy import event, select, text, update
 from sqlalchemy.orm import Session
 
 from hub import migrations, outbound
-from hub.adapters import basis, my_house
+from hub.adapters import basis, mediaguard, my_house
 from hub.catalog.discovery import discover, is_inventory_fresh
 from hub.config import Settings
 from hub.deps import get_db
 from hub.incidents.rules import ADAPTER_HEALTH_FAILED, ADAPTER_HEALTH_RECOVERED
-from hub.inventory.collector import CollectResult, KindResult
+from hub.inventory.collector import CollectResult, KindResult, _collect_kind
 from hub.inventory.store import prune_runs, save_run
 from hub.models import (
     AdapterHouseSnapshot,
@@ -44,9 +45,11 @@ from hub.monitoring import kuma, monitorplan, sources, timeseries
 from hub.monitoring.sources import upsert_observation
 from hub.registry import expected_repository
 from hub.routers import adapterkoppelingen, catalog
+from hub.security import new_token, sha256_hex
 from hub.servicecalls import CallResult
 from hub.timeutil import iso, utcnow
 from hub.truenas import normalize
+from hub.truenas.capabilities import build_capability_map
 from hub.truenas.connection import current_target
 from hub.vault import Vault, VaultError
 
@@ -107,6 +110,113 @@ def doel(
 
 def invoer(waarde: str) -> dict[str, str]:
     return {**idem(), "X-Adapter-Credential": waarde}
+
+
+@pytest.fixture
+def poolkoppeling(admin: Any, doel: dict[str, Any]) -> str:
+    gemaakt = admin.post(ROUTE, json=doel, headers=invoer(secrets.token_urlsafe()))
+    assert gemaakt.status_code == 201
+    return f"{ROUTE}/{gemaakt.json()['id']}"
+
+
+def _poolrecht(admin: Any, koppeling: str) -> dict[str, str]:
+    uitgifte = admin.put(koppeling + "/poolleesrecht", json={"ingeschakeld": True}, headers=idem())
+    assert uitgifte.status_code == 200
+    return {"Authorization": f"Bearer {uitgifte.json()['pool_token']}"}
+
+
+@pytest.mark.parametrize(
+    "bronrij",
+    [
+        {"name": False, "status": "ONLINE", "healthy": True},
+        {"name": "proef", "status": "ONLINE"},
+        {"name": "proef", "status": "ONLINE", "healthy": "onbekend"},
+        {"name": "proef", "status": {"value": "ONLINE"}, "healthy": True},
+    ],
+    ids=["naam-geen-tekst", "gezondheid-ontbreekt", "gezondheid-geen-boolean", "status-geen-tekst"],
+)
+def test_poolleesrecht_een_ongeldige_bronrij_maakt_de_hele_meting_onbekend(
+    admin: Any, app: Any, poolkoppeling: str, bronrij: dict[str, Any]
+) -> None:
+    lezer = _poolrecht(admin, poolkoppeling)
+    bron = AsyncMock()
+    bron.call.return_value = [{"name": "eerste", "status": "ONLINE", "healthy": True}, bronrij]
+    meting = asyncio.run(_collect_kind(bron, build_capability_map({"pool.query"}, None), "pools"))
+    with app.state.sessionmaker.begin() as db:
+        nas = current_target(db)
+        assert nas is not None
+        save_run(db, CollectResult("ok", None, nas.url, kinds=[meting]), trigger="test")
+
+    antwoord = admin.get("/api/v1/inventory/pools", headers=lezer)
+    assert antwoord.status_code == 200
+    assert antwoord.json() == {
+        "kind": "pools",
+        "status": "unknown",
+        "reason_code": "meting_onvolledig",
+        "observed_at": iso(meting.observed_at),
+        "geldig_tot": None,
+        "items": [],
+    }
+
+
+@pytest.mark.parametrize("ontdek_afwezigheid", [True, False], ids=["catalogus-bijgewerkt", "tussen-discoveryrondes"])
+def test_poolleesrecht_vergt_een_nieuwe_toekenning_na_terugkeer(
+    admin: Any,
+    app: Any,
+    settings: Settings,
+    poolkoppeling: str,
+    ontdek_afwezigheid: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bronverkeer = Mock(side_effect=AssertionError("Voor dit leesrecht volstaat de opgeslagen inventaris."))
+    monkeypatch.setattr(outbound, "request", bronverkeer)
+    pools = "/api/v1/inventory/pools"
+    oud = _poolrecht(admin, poolkoppeling)
+    with app.state.sessionmaker.begin() as db:
+        _bewaar_apps(db, {APP_ID: (443, 8443)})
+        assert discover(db, settings).ongewijzigd == 1
+    assert admin.get(pools, headers=oud).status_code == 200
+
+    with app.state.sessionmaker.begin() as db:
+        _bewaar_apps(db, {})
+        if ontdek_afwezigheid:
+            assert discover(db, settings).verdwenen == 1
+    assert admin.get(pools, headers=oud).status_code == 403
+    with app.state.sessionmaker.begin() as db:
+        _bewaar_apps(db, {APP_ID: (443, 8443)})
+        discover(db, settings)
+    geweigerd = admin.get(pools, headers=oud)
+    assert geweigerd.status_code == 403 and "items" not in geweigerd.json()
+    nieuw = _poolrecht(admin, poolkoppeling)
+    assert admin.get(pools, headers=oud).status_code == 401
+    assert admin.get(pools, headers=nieuw).status_code == 200
+    bronverkeer.assert_not_called()
+
+
+def test_poolleesrecht_zonder_vastgelegde_installatie_wordt_geweigerd(admin: Any, app: Any, poolkoppeling: str) -> None:
+    # Een bestaande toekenning van vóór het vastleggen van de installatie bevat alleen de tokenhash.
+    token = new_token(mediaguard.POOL_TOKEN_PREFIX)
+    with app.state.sessionmaker.begin() as db:
+        link = db.scalars(select(AdapterLink)).one()
+        link.pool_token_hash = sha256_hex(token)
+    pools = "/api/v1/inventory/pools"
+    oud = {"Authorization": f"Bearer {token}"}
+    antwoord = admin.get(pools, headers=oud)
+    assert antwoord.status_code in (401, 403) and "items" not in antwoord.json()
+    assert admin.get(pools, headers=_poolrecht(admin, poolkoppeling)).status_code == 200
+    assert admin.get(pools, headers=oud).status_code == 401
+
+
+def test_poolleesrecht_vergelijkt_ook_de_catalogusgrens_bij_een_klokcorrectie(
+    admin: Any, app: Any, poolkoppeling: str
+) -> None:
+    oud = _poolrecht(admin, poolkoppeling)
+    with app.state.sessionmaker.begin() as db:
+        doel = db.scalars(select(CatalogApp)).one()
+        doel.bron = {**doel.bron, "identiteit_sinds": (utcnow() - timedelta(minutes=1)).isoformat()}
+    pools = "/api/v1/inventory/pools"
+    assert admin.get(pools, headers=oud).status_code == 403
+    assert admin.get(pools, headers=_poolrecht(admin, poolkoppeling)).status_code == 200
 
 
 def test_poolleesrecht_uitgifte_lezen_en_intrekken(admin: Any, app: Any, doel: dict[str, Any]) -> None:

@@ -40,6 +40,8 @@ def test_poolmeting_houdt_de_kortere_brondatum_bij_herhaling() -> None:
         (901, -1, [], "ok", "meting_verouderd"),
         (120, 0, [], "ok", "meting_verouderd"),
         (60, 120, [], "ok", "meting_onvolledig"),
+        # Oudere snapshots bevatten de afgeleide gezondheid, zonder bewijs over de typen van de bronvelden.
+        (60, 120, [{"naam": "testpool", "status": "ONLINE", "gezond": True}], "ok", "meting_onvolledig"),
         (60, 120, [{"naam": "testpool", "status": "ONLINE", "gezond": True}, {}], "ok", "meting_onvolledig"),
         (60, 120, [{"naam": "testpool", "status": "ONLINE", "gezond": "true"}], "ok", "meting_onvolledig"),
         (60, None, [{"naam": "testpool", "status": "ONLINE", "gezond": True}], "unknown", "method_unavailable"),

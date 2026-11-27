@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from hub import audit
-from hub.adapters.binding import confirmed_binding
+from hub.adapters.binding import installation_fingerprint
 from hub.config import Settings
 from hub.deps import (
     DB,
@@ -146,7 +146,11 @@ def inventory_pools(
         return _inventory_page(_state(db, settings, "pools"), limit, cursor)
     link = db.get_one(AdapterLink, uuid.UUID(principal.id))
     nas = current_target(db)
-    if nas is None or not confirmed_binding(db, settings, link, nas):
+    if (
+        nas is None
+        or principal.pool_installatie is None
+        or principal.pool_installatie != installation_fingerprint(db, settings, link, nas)
+    ):
         raise HubError(
             403, "forbidden", "De MediaGuard-koppeling kan niet worden bevestigd.", {"reason": "doelbinding"}
         )

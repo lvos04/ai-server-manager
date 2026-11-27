@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -42,6 +43,28 @@ def test_kop_en_conformiteitslijst_horen_bij_elkaar() -> None:
         assert lijst.count(punt) == 1
     for onderdeel in ("poolstatus.lezen", "GET /api/v1/inventory/pools", "werklast.lezen"):
         assert onderdeel in contract and onderdeel in lijst
+
+
+@pytest.fixture
+def poolbeheer() -> dict[str, Any]:
+    api = json.loads((PV2.parent / "openapi/hub-api.openapi.json").read_bytes())
+    return api["paths"]["/api/v1/adapterkoppelingen/{link_id}/poolleesrecht"]["put"]
+
+
+def test_poolbeheer_openapi_vereist_de_beheersessie(poolbeheer: dict[str, Any]) -> None:
+    assert poolbeheer.get("security") == [{"HubSessie": []}]
+
+
+def test_poolbeheer_openapi_vereist_de_csrf_header(poolbeheer: dict[str, Any]) -> None:
+    headers = {p["name"]: p for p in poolbeheer["parameters"] if p["in"] == "header"}
+    assert headers["X-CSRF-Token"]["required"] is True
+    assert headers["Idempotency-Key"]["required"] is True
+
+
+def test_poolbeheer_openapi_beschrijft_de_foutantwoorden(poolbeheer: dict[str, Any]) -> None:
+    for code in ("400", "401", "403", "404", "409", "412", "422", "503"):
+        fout = poolbeheer["responses"][code]["content"]["application/json"]["schema"]
+        assert fout == {"$ref": "#/components/schemas/ErrorResponse"}
 
 
 def test_werklast_openapi_en_contract_noemen_dezelfde_vier_dienstlezingen() -> None:

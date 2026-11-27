@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime
 from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlsplit
@@ -13,6 +15,7 @@ from hub.config import Settings
 from hub.inventory.store import kind_state
 from hub.models import AdapterLink, CatalogApp
 from hub.outbound import OutboundError
+from hub.security import sha256_hex
 from hub.truenas.connection import NasTarget
 
 
@@ -99,6 +102,31 @@ def binding_is_current(
     return port is not None and registered_peers(target, port, row.peer_addresses)
 
 
+def installation_fingerprint(
+    db: Session, settings: Settings, row: AdapterLink, nas: NasTarget | None, *, confirmed_at: datetime | None = None
+) -> str | None:
+    """De inventaris ziet ook onderbrekingen tussen twee discoveryrondes. De catalogus volgt ook de dienstbinding."""
+    if nas is None:
+        return None
+    inventory = kind_state(
+        db, "apps", target=nas.url, ttl_seconds=settings.inventory_max_age_seconds, include_identity=True
+    )
+    target = db.get(CatalogApp, row.catalog_app_id)
+    if target is None or not binding_is_current(row, target, nas, published_ports(inventory)):
+        return None
+    boundaries = inventory["identiteit_sinds"]
+    if target.runtime_id not in boundaries:
+        return None
+    # Een aanwezige sleutel met null betekent dat de eerste installatie doorlopend is waargenomen.
+    epochs = (boundaries[target.runtime_id], target.bron.get("identiteit_sinds"))
+    try:
+        times = [datetime.fromisoformat(epoch) for epoch in epochs if epoch is not None]
+    except (TypeError, ValueError):
+        return None
+    if any(t.tzinfo is None or (confirmed_at is not None and confirmed_at <= t) for t in times):
+        return None
+    return sha256_hex(json.dumps([str(target.id), nas.url, *epochs]))
+
+
 def confirmed_binding(db: Session, settings: Settings, row: AdapterLink, nas: NasTarget | None) -> bool:
-    inventory = kind_state(db, "apps", target=nas.url if nas else None, ttl_seconds=settings.inventory_max_age_seconds)
-    return binding_is_current(row, db.get(CatalogApp, row.catalog_app_id), nas, published_ports(inventory))
+    return installation_fingerprint(db, settings, row, nas, confirmed_at=row.ingevoerd_op) is not None

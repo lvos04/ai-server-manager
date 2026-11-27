@@ -7190,6 +7190,14 @@
               "title": "Idempotency-Key",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -7213,6 +7221,66 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Idempotency-Key ontbreekt of is geen UUID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Geen geldige sessie"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Beheerdersrol of CSRF-controle ontbreekt, of andere adapter"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Adapterkoppeling niet gevonden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Onbevestigde bestemming of een lopend identiek verzoek"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "De ETag van de koppeling is gewijzigd"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7221,9 +7289,24 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Ongeldige invoer of Idempotency-Key met een ander verzoek"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database tijdelijk niet beschikbaar"
           }
         },
+        "security": [
+          {
+            "HubSessie": []
+          }
+        ],
         "summary": "Poolleesrecht voor MediaGuard uitgeven, vervangen of intrekken (beheerder)",
         "tags": [
           "adapterkoppelingen"

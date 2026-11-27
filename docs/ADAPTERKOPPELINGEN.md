@@ -53,6 +53,19 @@ my_house de toegang van de Hub in de lijst met gekoppelde clients in.
 
 ## MediaGuard
 
+### Poolstatus lezen vanuit MediaGuard
+
+Onder **Instellingen → Diensten → Bestaande apps → MediaGuard** kiest een beheerder de installatie
+en vervolgens **Poolleesrecht toekennen**. Keert MediaGuard na afwezigheid terug,
+dan weigert de Hub het eerdere token, ook bij dezelfde naam en poort. Controleer de installatie
+en kies **Pooltoken vervangen**. Vervang langs deze weg ook tokens die vóór de installatiecontrole
+zijn uitgegeven. Neem het nieuwe token bij de eenmalige afgifte over in MediaGuard.
+
+Poolmetingen van vóór de bronveldcontrole geven voor MediaGuard `unknown` tot de volgende
+volledige meting. Eén ongeldige poolrij maakt de hele meting onbekend.
+
+### Contact en metingen vanuit de Hub
+
 Het besluit van 20 november 2026 geldt voor de algemene contactproef en de metingen
 hieronder. De sleutel blijft in de Hub-kluis. Koppelen en contact testen
 vergen voor deze metingen geen bronverzoek. De incidentketen controleert de bronrol bij het uitlezen,

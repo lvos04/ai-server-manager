@@ -523,7 +523,7 @@
     "id": "C1.4-ASM-01",
     "status": "Bezig",
     "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
-    "bewijs": "apps/api/tests/integration/test_adapterkoppelingen.py -k poolleesrecht draaide met lokale PostgreSQL en testgegevens. De drie tests bevestigen uitgifte, 202 pools in één antwoord, audit per lezing, weigering voor andere diensten, routes en schrijfmethoden en intrekking bij vervanging of ontkoppeling. apps/api/tests/unit/test_poolstatus.py toetst ontbrekende, onvolledige en verlopen metingen en de kortere brontermijn.",
+    "bewijs": "apps/api/tests/integration/test_adapterkoppelingen.py toetst het poolleesrecht met lokale PostgreSQL en testgegevens. Eén ongeldige bronrij maakt het volledige HTTP-antwoord unknown, met reden en zonder pools of geldigheidstijd. Oude tokens werken niet na verdwijning en terugkeer van de installatie, ook tussen twee catalogusrondes. Na expliciete vervanging krijgt de nieuwe installatie toegang. De tests dekken ook 202 pools, audit, andere diensten en routes, schrijven en intrekken. test_poolstatus.py toetst oude momentopnamen zonder bronbewijs en de brontermijn. test_contract_pin.py toetst de beheersessie, CSRF-header en foutantwoorden in OpenAPI.",
     "blokkade": "De toepassing als tweede poolbron in MediaGuard en de integrale proef van EX11 volgen in S-P3-690 en S-P6-20. NIET GEVALIDEERD (echte NAS).",
     "opmerking": "Hub-deel van poolstatus.lezen. De beheerder verleent het recht aan een specifieke adapterkoppeling. Iedere toegelaten dienstlezing krijgt een eigen auditregel.",
     "repo": "ai-server-manager",

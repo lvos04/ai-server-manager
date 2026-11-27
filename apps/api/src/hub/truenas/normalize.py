@@ -152,19 +152,25 @@ def recognize_app(name: str, images: list[str]) -> str | None:
 
 def pools(raw: Any) -> list[dict[str, Any]]:
     out = []
-    for p in raw or []:
-        if not isinstance(p, dict):
-            p = {}  # een onleesbare rij verdwijnt niet stil: ze telt als naamloze, niet gezonde pool (R-VEILIG-1)
+    for row in _list(raw):
+        p = _dict(row)  # Een onleesbare rij telt mee bij de volledigheid van de hele meting.
         size, alloc, free = _num(p.get("size")), _num(p.get("allocated")), _num(p.get("free"))
         scan = _dict(p.get("scan"))
-        status = _str(p.get("status"), 32)
+        name, status = p.get("name"), p.get("status")
         healthy = p.get("healthy")
+        geldig = (
+            isinstance(name, str)
+            and bool(name.strip())
+            and isinstance(status, str)
+            and bool(status.strip())
+            and isinstance(healthy, bool)
+        )
         out.append(
             {
-                "naam": _str(p.get("name"), 128),
-                "status": status,
-                # Positieve witte lijst: alleen een benoemde pool die ONLINE is én expliciet healthy=true meldt.
-                "gezond": bool(_str(p.get("name"), 128)) and status == "ONLINE" and healthy is True,
+                "naam": name[:128] if isinstance(name, str) else None,
+                "status": status[:32] if isinstance(status, str) else None,
+                "bronvelden_geldig": geldig,
+                "gezond": geldig and status == "ONLINE" and healthy is True,
                 "waarschuwing": bool(p.get("warning")) if isinstance(p.get("warning"), bool) else None,
                 "grootte_bytes": size,
                 "gebruikt_bytes": alloc,

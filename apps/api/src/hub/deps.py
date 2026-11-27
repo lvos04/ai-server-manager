@@ -80,6 +80,7 @@ class Principal:
     service_token_id: uuid.UUID | None = None
     auth_bron: str | None = None
     break_glass: bool = False
+    pool_installatie: str | None = None
 
     @property
     def actor(self) -> str:
@@ -229,9 +230,11 @@ def optional_principal(request: Request, db: DB, settings: SettingsDep) -> Princ
                 .where(AdapterLink.app_id == mediaguard.APP_ID, AdapterLink.pool_token_hash == sha256_hex(token))
                 .with_for_update(read=True)
             )
-            if link is None:
+            # De opgeslagen hash authenticeert zowel de installatievingerafdruk als het willekeurige tokendeel.
+            delen = token.split("_", 2)
+            if link is None or len(delen) != 3 or len(delen[1]) != 64:
                 raise HubError(401, "unauthorized", "Ongeldig poolleestoken.", {"reason": "invalid_token"})
-            return Principal("adapter", str(link.id), link.app_id)
+            return Principal("adapter", str(link.id), link.app_id, pool_installatie=delen[1])
         return _service_principal(request, db, settings, token)
     return _session_principal(request, db, settings)
 
