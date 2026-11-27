@@ -23,14 +23,14 @@ TrueNAS versie; Hue bridge, Gree modellen, HomeWizard lokale API, Zigbee dongle 
 **Als dit mislukt:** stop hier; maak oorzaak en rollbackpad inzichtelijk. Geen volgende stap starten zolang deze test of de back-upgate rood is.
 
 ### Stap 2. Formulier standaard Custom App zonder Zigbee/tunnel
-**Uitvoeren:** Gebruik `infra/scripts/render_truenas.py` volgens docs/installatie-truenas.md met NAS LAN-IP; niet blind voorbeeld-IP gebruiken.
-**Verifiëren:** YAML valide, alleen beoogde volumes/port 8088.
+**Uitvoeren:** Vul het formulier voor een standaard Custom App in volgens de formulierhandleiding van my_house. Kies voor de eerste installatie een lege dataset en een vrije hostpoort. Laat Zigbee en de tunnel uit.
+**Verifiëren:** Het formulier koppelt alleen de gekozen dataset aan /appdata en publiceert de gekozen hostpoort.
 **Bewijs:** noteer NAS-versie, appimage digest, datum, gemaskeerde output, eventuele screenshot en status in Excel (ID `I05-05-02`).
 **Als dit mislukt:** stop hier; maak oorzaak en rollbackpad inzichtelijk. Geen volgende stap starten zolang deze test of de back-upgate rood is.
 
 ### Stap 3. TrueNAS Install via formulier standaard Custom App
-**Uitvoeren:** Custom App YAML, pinned api/web images, rest van stack volgens repo, geen zelfbedachte image.
-**Verifiëren:** Alle core services healthy op TrueNAS.
+**Uitvoeren:** Installeer via het formulier de alles-in-één-image van de gekozen release. Neem de vaste tag en digest over uit digests.json en volg de startinstructie voor die versie.
+**Verifiëren:** De uitgelezen image-digest komt overeen met de release. De app doorstaat de gezondheidscontrole en de webinterface is bereikbaar via de gekozen poort.
 **Bewijs:** noteer NAS-versie, appimage digest, datum, gemaskeerde output, eventuele screenshot en status in Excel (ID `I05-05-03`).
 **Als dit mislukt:** stop hier; maak oorzaak en rollbackpad inzichtelijk. Geen volgende stap starten zolang deze test of de back-upgate rood is.
 
