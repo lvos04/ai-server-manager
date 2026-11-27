@@ -485,6 +485,7 @@ class AdapterLink(Base):
     health_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     pool_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     bevestigde_installatie: Mapped[str | None] = mapped_column(String(64))
+    jelly_event_cursor: Mapped[str | None] = mapped_column(String(19))
 
 
 class AdapterHouseSnapshot(Base):

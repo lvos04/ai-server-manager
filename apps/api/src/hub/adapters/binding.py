@@ -15,12 +15,17 @@ from hub.config import Settings
 from hub.inventory.store import kind_state
 from hub.models import AdapterLink, CatalogApp
 from hub.outbound import OutboundError
+from hub.registry import expected_repository
 from hub.security import sha256_hex
 from hub.truenas.connection import NasTarget
 
 
 def target_matches(target: CatalogApp | None, app_id: str) -> bool:
-    return target is not None and target.aanwezig and target.app_id == app_id and target.soort == "bestaand"
+    if target is None or not target.aanwezig or target.app_id != app_id:
+        return False
+    if app_id == "jelly-leon":
+        return target.soort == "eigen" and target.image_repository == expected_repository(app_id)
+    return target.soort == "bestaand"
 
 
 def published_ports(inventory: dict[str, Any]) -> dict[int, list[dict[str, Any]]]:
@@ -51,6 +56,12 @@ def registered_port(
     if len(port_owners) != 1:
         return None
     owner = port_owners[0]
+    if target.app_id == "jelly-leon" and not any(
+        image.get("repository") == expected_repository(target.app_id)
+        for image in owner.get("images") or []
+        if isinstance(image, dict)
+    ):
+        return None
     if (
         owner.get("runtime_id") != target.runtime_id
         or owner.get("herkend_als") != target.app_id

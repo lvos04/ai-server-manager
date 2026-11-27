@@ -64,6 +64,8 @@ def app_name_for(svc: Service) -> str:
 
 def service_base_url(db: Session, settings: Settings, svc: Service) -> tuple[str | None, str | None]:
     """``(basis-URL, None)`` of ``(None, reden)``; de reden is een vaste code voor de UI."""
+    if svc.app_id == "jelly-leon":
+        return None, "adapterkoppeling_verplicht"
     address = nas_address(db)
     if not address:
         return None, "nas_adres_onbekend"

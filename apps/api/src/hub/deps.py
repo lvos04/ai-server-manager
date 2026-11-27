@@ -100,7 +100,7 @@ def _service_principal(request: Request, db: Session, settings: Settings, token:
     if row is None:
         raise HubError(401, "unauthorized", "Ongeldig service-token.", {"reason": "invalid_token"})
     svc = db.get(Service, row.service_id)
-    if svc is None:
+    if svc is None or svc.app_id == "jelly-leon":
         raise HubError(401, "unauthorized", "Deze dienst is niet gekoppeld.", {"reason": "not_linked"})
     if svc.status != "active" or row.revoked_at is not None:
         raise HubError(401, "unauthorized", "Deze dienst of het service-token is ingetrokken.", {"reason": "revoked"})

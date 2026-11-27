@@ -18,7 +18,7 @@ from sqlalchemy import delete, select, update
 
 from hub import audit, werklast
 from hub.actions import mso as mso_acties
-from hub.adapters import basis, mediaguard, mediaguard_lezen, mso, my_house
+from hub.adapters import basis, jelly_leon, mediaguard, mediaguard_lezen, mso, my_house
 from hub.adapters.binding import (
     binding_is_current,
     confirmed_binding,
@@ -44,12 +44,14 @@ from hub.deps import (
     Principal,
     SettingsDep,
     Viewer,
+    get_keyring,
     get_vault,
 )
 from hub.errors import ErrorResponse, HubError, trace_id_of
 from hub.events.envelope import emit
 from hub.incidents.rules import ADAPTER_HEALTH_FAILED, ADAPTER_HEALTH_RECOVERED, adapter_health_transition
 from hub.inventory.store import kind_state
+from hub.keys import KeyRing
 from hub.models import (
     AdapterHouseSnapshot,
     AdapterLink,
@@ -236,7 +238,7 @@ def _destination(
             raise OutboundError("adres_ongeldig")
         if nas is None:
             raise _binding_conflict()
-        bind_installatie = target.app_id in (mediaguard.APP_ID, mso.APP_ID)
+        bind_installatie = target.app_id in (mediaguard.APP_ID, mso.APP_ID, jelly_leon.APP_ID)
         inventory = kind_state(
             db,
             "apps",
@@ -258,6 +260,28 @@ def _destination(
         return base, peers, installatie
     except OutboundError as exc:
         raise HubError(422, "validation_error", "Ongeldig basisadres.", {"reason": exc.reason}) from None
+
+
+def _controleer_jelly_token(db: DB, settings: Settings, row: AdapterLink, token: str) -> None:
+    try:
+        jelly_leon.controleer_gebruiker(db, settings, row, token)
+    except OutboundError as exc:
+        raise HubError(
+            422, "validation_error", "De leestoegang voor Jelly Leon is geweigerd.", {"reason": exc.reason}
+        ) from None
+
+
+def _actuele_binding(
+    db: DB,
+    settings: Settings,
+    row: AdapterLink,
+    target: CatalogApp | None,
+    nas: NasTarget | None,
+    owners: dict[int, list[dict[str, Any]]],
+) -> bool:
+    if row.app_id == jelly_leon.APP_ID:
+        return confirmed_binding(db, settings, row, nas)
+    return binding_is_current(row, target, nas, owners)
 
 
 def _credential(value: SecretStr | None) -> str:
@@ -524,7 +548,9 @@ def list_links(db: DB, _: AnyUser, settings: SettingsDep, cursor: Cursor = None,
     nas = current_target(db)
     owners = _published_ports(db, settings, nas)
     return LinkList(
-        items=[_view(row, bound=binding_is_current(row, target, nas, owners)) for row, target in rows[:limit]],
+        items=[
+            _view(row, bound=_actuele_binding(db, settings, row, target, nas, owners)) for row, target in rows[:limit]
+        ],
         next_cursor=str(rows[limit - 1][0].id) if len(rows) > limit else None,
     )
 
@@ -617,7 +643,7 @@ def get_link(
     response.headers["ETag"] = _etag(row.version)
     target = db.get(CatalogApp, row.catalog_app_id)
     nas = current_target(db)
-    return _view(row, bound=binding_is_current(row, target, nas, _published_ports(db, settings, nas)))
+    return _view(row, bound=_actuele_binding(db, settings, row, target, nas, _published_ports(db, settings, nas)))
 
 
 @router.post(
@@ -660,6 +686,8 @@ def create_link(
         laatste4="",
         ingevoerd_op=utcnow(),
     )
+    if body.app_id == jelly_leon.APP_ID and secret is not None:
+        _controleer_jelly_token(db, settings, row, secret)
     if body.app_id == my_house.APP_ID and secret is not None:
         secret = _house_pair(db, settings, row, target, secret, body.server_id)
     if secret is not None:
@@ -809,6 +837,15 @@ def update_link(
     if body.doel_bevestigd:
         base, peers, installatie = _destination(db, settings, target, base, secret, nas)
         _unique_target(db, catalog_app_id, except_id=row.id)
+        if row.app_id == jelly_leon.APP_ID and (
+            installatie != row.bevestigde_installatie or catalog_app_id != row.catalog_app_id
+        ):
+            raise HubError(
+                409,
+                "conflict",
+                "Maak voor de nieuwe installatie een eigen pluginregistratie.",
+                {"reason": "doelbinding"},
+            )
         if row.app_id == mso.APP_ID and (catalog_app_id, base, peers) != (
             row.catalog_app_id,
             row.basis_url,
@@ -824,6 +861,8 @@ def update_link(
             raise _binding_conflict()
     elif not binding_is_current(row, target, nas, _published_ports(db, settings, nas)):
         raise _binding_conflict()
+    if row.app_id == jelly_leon.APP_ID and secret is not None:
+        _controleer_jelly_token(db, settings, row, secret)
     if row.app_id == my_house.APP_ID and secret is not None:
         if not body.doel_bevestigd and body.server_id not in (None, row.my_house_server_id):
             raise HubError(422, "validation_error", "Bevestig de nieuwe server-ID.")
@@ -856,7 +895,13 @@ def update_link(
     summary="Adapterverbinding testen (beheerder)",
 )
 def test_link(
-    link_id: uuid.UUID, db: DB, admin: Admin, idem: Idem, settings: SettingsDep, vault: VaultDep
+    link_id: uuid.UUID,
+    db: DB,
+    admin: Admin,
+    idem: Idem,
+    settings: SettingsDep,
+    vault: VaultDep,
+    keyring: Annotated[KeyRing, Depends(get_keyring)],
 ) -> JSONResponse:
     if (replay := _replay_test(db, idem, link_id)) is not None:
         return replay
@@ -901,6 +946,14 @@ def test_link(
             snapshot = reading
             measurement = basis.Measurement(status="healthy", observed_at=reading.snapshot.observed_at)
         _house_transition(db, row, measurement.reason_code)
+    elif row.app_id == jelly_leon.APP_ID:
+        try:
+            jelly_leon.bibliotheek(db, settings, row, vault)
+            measurement = jelly_leon.Adapter(db, settings, row, keyring).health()
+        except OutboundError as exc:
+            if exc.reason == "forbidden":
+                raise HubError(403, "forbidden", "De plugin weigert deze leestoegang.") from None
+            measurement = basis.Measurement(status="unknown", reason_code=exc.reason)
     elif row.app_id == mso.APP_ID:
         result = mso.public_probes(row, policy, check_binding=check_binding)
         measurement, probes = result.connection, result.probes
@@ -918,6 +971,8 @@ def test_link(
         check_binding()
         measurement = mediaguard.health()
     row.laatste_fout = measurement.reason_code
+    if row.app_id == jelly_leon.APP_ID and measurement.observed_at is None:
+        row.laatste_status, row.observed_at = None, None
     if measurement.observed_at is not None:
         row.laatste_status = measurement.status
         row.observed_at = measurement.observed_at
@@ -945,6 +1000,8 @@ def delete_link(link_id: uuid.UUID, db: DB, admin: Admin, idem: Idem, if_match: 
     if row is None:
         raise HubError(404, "not_found", "Adapterkoppeling niet gevonden.")
     _precondition(row, if_match)
+    if row.app_id == jelly_leon.APP_ID and row.geheim_ref != make_ref("adapters", f"{jelly_leon.APP_ID}.{row.id}"):
+        raise _binding_conflict()
     if row.app_id == my_house.APP_ID:
         if row.geheim_ref != make_ref("adapters", f"{my_house.APP_ID}.{row.id}"):
             raise _binding_conflict()

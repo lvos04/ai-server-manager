@@ -15,7 +15,7 @@ from hub import outbound
 from hub.models import AdapterLink
 from hub.timeutil import UtcDateTime, age_seconds
 
-type AppId = Literal["mediaguard", "media-source-optimizer", "my_house"]
+type AppId = Literal["mediaguard", "media-source-optimizer", "my_house", "jelly-leon"]
 type Status = Literal["healthy", "unknown", "degraded", "down"]
 
 MAX_AGE_S = 900

@@ -242,6 +242,8 @@ def _has_other_valid_tokens(db: Session, svc: Service, grant_id: uuid.UUID) -> b
 def _grant(
     db: Session, settings: Settings, principal: Principal, app_id: str, kind: Literal["token", "koppelcode"]
 ) -> tuple[EnrollmentGrant, str]:
+    if app_id == "jelly-leon":
+        raise HubError(422, "validation_error", "Koppel Jelly Leon via de publieke sleutelset in de plugin.")
     executor = app_id == EXECUTOR_APP_ID
     if executor and kind == "token":
         raise HubError(
@@ -400,6 +402,7 @@ def enroll(
     ok = (
         grant is not None
         and grant.app_id == body.app_id
+        and body.app_id != "jelly-leon"
         and grant.expires_at > now
         and grant.purpose == ("executor" if body.app_id == EXECUTOR_APP_ID else "service")
     )

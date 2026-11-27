@@ -1,0 +1,302 @@
+"""Van beheer via de lokale TLS-plugin tot de blijvende event-inbox."""
+
+import secrets
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID, uuid4
+
+import jwt
+import pytest
+from conftest import idem, login_as, make_user
+from fakes.fake_http import Reply
+from fakes.fake_jelly_leon import HOST, Plugin, pluginserver
+from sqlalchemy import Text, cast, func, select, text
+
+from hub import outbound
+from hub.adapters import jelly_leon
+from hub.catalog.discovery import discover
+from hub.inventory.collector import CollectResult, KindResult
+from hub.inventory.store import save_run
+from hub.models import (
+    AdapterLink,
+    AuditEvent,
+    Decision,
+    IdempotencyRecord,
+    InboxEvent,
+    LogEntry,
+    OutboxEvent,
+    ServiceToken,
+    VaultSecret,
+)
+from hub.monitoring import periodic
+from hub.registry import expected_repository
+from hub.timeutil import iso, utcnow
+from hub.truenas import normalize
+from hub.truenas.connection import current_target
+
+ROUTE = "/api/v1/adapterkoppelingen"
+PLUGIN = ROUTE + "/jelly-leon/registraties"
+
+
+@dataclass
+class Sim:
+    plugin: Plugin
+    app: Any
+    doel: dict[str, Any]
+    token: str = field(default_factory=secrets.token_urlsafe, repr=False)
+    user_id: UUID = field(default_factory=uuid4)
+    beheer: bool = False
+    link: str | None = None
+    events: list[dict[str, Any]] = field(default_factory=list)
+    na: str | None = None
+    data: dict[str, Any] = field(default_factory=lambda: {"id": "totaal", "scans": 4, "onbekend_extra": 99})
+    resultaat: Reply | None = None
+    jtis: set[str] = field(default_factory=set)
+
+    def antwoord(self, path: str, auth: str) -> Reply:
+        if path in ("/Users/Me", "/Items/Counts"):
+            if auth != f'MediaBrowser Token="{self.token}"':
+                return Reply(401)
+            if path == "/Users/Me":
+                return Reply(
+                    200, {"Id": str(self.user_id), "Policy": {"IsAdministrator": self.beheer}, "Name": "Proeflezer"}
+                )
+            return Reply(200, {"MovieCount": 3, "SeriesCount": 2, "onbekend_extra": 99})
+        try:
+            claims = jwt.decode(
+                auth.removeprefix("Bearer "),
+                self.app.state.keyring().jwt_signing.public_key(),
+                algorithms=["EdDSA"],
+                audience="jelly-leon",
+                issuer="hub",
+                options={"strict_aud": True},
+            )
+        except jwt.PyJWTError:
+            return Reply(401)
+        if (
+            claims["service_id"] != self.link
+            or claims["roles"] != ["service"]
+            or claims["token_use"] != "hub_service"
+            or claims["sub"] != "hub"
+            or claims["jti"] in self.jtis
+        ):
+            return Reply(401)
+        self.jtis.add(claims["jti"])
+        if self.resultaat:
+            return self.resultaat
+        route = urlsplit(path)
+        query = parse_qs(route.query)
+        if route.path == "/connector/v1/items":
+            return Reply(
+                200, {"type": query["type"][0], "items": [self.data], "observed_at": iso(utcnow()), "next_cursor": None}
+            )
+        if route.path == "/connector/v1/events":
+            return Reply(200, {"items": self.events, "next_cursor": self.na})
+        if route.path == "/connector/v1/health":
+            return Reply(
+                200,
+                {
+                    "status": "healthy",
+                    "observed_at": iso(utcnow()),
+                    "checks": [{"name": "database", "status": "healthy", "observed_at": iso(utcnow())}],
+                },
+            )
+        if route.path.startswith("/connector/v1/evidence/"):
+            return Reply(
+                200, {"evidence_id": route.path.rsplit("/", 1)[1], "measurements": {"offset_s": 1.5, "extra": 7}}
+            )
+        return Reply(404)
+
+    def koppel(self, admin: Any) -> str:
+        response = admin.post(ROUTE, json=self.doel, headers={**idem(), "X-Adapter-Credential": self.token})
+        assert response.status_code == 201, response.text
+        self.link = response.json()["id"]
+        return f"{ROUTE}/{self.link}"
+
+
+@pytest.fixture
+def sim(admin: Any, app: Any, settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sim]:
+    with pluginserver(tmp_path) as plugin:
+        # Alleen de fictieve naam van de simulator wordt naar zijn lokale testsocket gebonden.
+        def resolve(host: str, port: int, allow_loopback: bool) -> frozenset[str]:
+            assert host == HOST and port == urlsplit(plugin.url).port and not allow_loopback
+            return frozenset({plugin.peer})
+
+        monkeypatch.setattr(outbound, "resolve_peer_addresses", resolve)
+        settings.outbound_extra_ca_file = plugin.ca
+        with app.state.sessionmaker.begin() as db:
+            d03 = db.get(Decision, "D03")
+            d03.status, d03.waarde = "Ingevuld", {"nas_adres": HOST}
+            nas = current_target(db)
+            assert nas is not None
+            port = urlsplit(plugin.url).port
+            apps = normalize.apps(
+                [
+                    {
+                        "name": jelly_leon.APP_ID,
+                        "state": "RUNNING",
+                        "portals": {"Web": plugin.url},
+                        "active_workloads": {
+                            "images": [expected_repository(jelly_leon.APP_ID) + ":test"],
+                            "used_ports": [
+                                {"protocol": "tcp", "host_ports": [{"host_ip": plugin.peer, "host_port": port}]}
+                            ],
+                        },
+                    }
+                ]
+            )
+            save_run(
+                db,
+                CollectResult(
+                    "ok", None, nas.url, kinds=[KindResult("apps", "ok", None, "", "app.query", apps, utcnow())]
+                ),
+                trigger="test",
+            )
+            assert discover(db, settings).nieuw == 1
+            catalog_id = db.scalar(text("SELECT id FROM catalog_app"))
+        proef = Sim(
+            plugin,
+            app,
+            {
+                "app_id": jelly_leon.APP_ID,
+                "catalog_app_id": str(catalog_id),
+                "basis_url": plugin.url,
+                "doel_bevestigd": True,
+            },
+        )
+        plugin.antwoord = proef.antwoord
+        yield proef
+
+
+def test_beide_leeswegen_rol_privacy_en_kluis(admin: Any, app: Any, sim: Sim, caplog: pytest.LogCaptureFixture) -> None:
+    assert admin.get(PLUGIN).json()["items"] == []
+    sim.beheer = True
+    response = admin.post(ROUTE, json=sim.doel, headers={**idem(), "X-Adapter-Credential": sim.token})
+    assert response.status_code == 422 and response.json()["details"]["reason"] == "bron_recht_ongeldig"
+    sim.beheer = False
+    pad = sim.koppel(admin)
+    assert admin.get(PLUGIN).json()["items"] == [{"installatie": "jelly-leon", "service_id": sim.link}]
+    assert admin.get(pad + "/jelly-leon/bibliotheek").json() == {"MovieCount": 3, "SeriesCount": 2}
+    sim.beheer = True
+    begin = len(sim.plugin.verzoeken)
+    assert admin.get(pad + "/jelly-leon/bibliotheek").status_code == 502
+    assert sim.plugin.verzoeken[begin:] == [("GET", "/Users/Me")]
+    sim.beheer = False
+    lees = pad + "/jelly-leon/items?type=quality_summary"
+    assert admin.get(lees).json()["items"] == [{"id": "totaal", "scans": 4}]
+    sim.data["observed_at"] = iso(utcnow() - timedelta(hours=1))
+    assert admin.get(lees).json()["meting"]["status"] == "unknown"
+    for key in ("title", "path", "DeviceName", "ip_address"):
+        sim.data["extra"] = [{"detail": {key: "verboden-proefwaarde"}}]
+        response = admin.get(lees)
+        assert response.status_code == 502 and response.json()["details"]["reason"] == "bron_privacyveld"
+        assert "verboden-proefwaarde" not in response.text
+    del sim.data["extra"]
+    bewijs = uuid4()
+    assert admin.get(pad + f"/jelly-leon/evidence/{bewijs}").json() == {
+        "evidence_id": str(bewijs),
+        "measurements": {"offset_s": 1.5},
+    }
+    voor = len(sim.plugin.verzoeken)
+    assert admin.get(pad + "/jelly-leon/items?type=propose").status_code == 501
+    assert admin.get(pad + "/jelly-leon/items?type=backups&cursor=ongeldig").status_code >= 400
+    assert len(sim.plugin.verzoeken) == voor
+    antwoorden = [admin.get(url).text for url in [pad, ROUTE, PLUGIN, lees]]
+    with app.state.sessionmaker() as db:
+        secret = db.scalars(select(VaultSecret).where(VaultSecret.ref.contains("jelly-leon"))).one()
+        assert sim.token.encode() not in bytes(secret.ciphertext)
+        assert db.scalar(select(ServiceToken.id)) is None
+        for model in (AuditEvent, InboxEvent, OutboxEvent, IdempotencyRecord, AdapterLink, LogEntry):
+            table = model.__table__
+            rows = db.scalars(select(cast(func.row_to_json(table.table_valued()), Text))).all()
+            if model is AuditEvent:
+                assert rows
+            antwoorden.extend(rows)
+    assert sim.token not in "".join(antwoorden) + caplog.text
+    assert "verboden-proefwaarde" not in "".join(antwoorden) + caplog.text
+    assert admin.delete(pad, headers=idem()).status_code == 200
+    with app.state.sessionmaker() as db:
+        assert db.scalar(select(VaultSecret).where(VaultSecret.ref.contains("jelly-leon"))) is None
+    assert admin.get(PLUGIN).json()["items"] == []
+    assert {method for method, _ in sim.plugin.verzoeken} == {"GET"}
+
+
+def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> None:
+    pad = sim.koppel(admin)
+    lees = pad + "/jelly-leon/items?type=backups"
+    sim.resultaat = Reply(401, {"code": "unauthorized", "details": {"reason": "not_linked"}})
+    assert admin.get(lees).json()["code"] == "not_linked"
+    assert admin.post(pad + "/test", headers=idem()).status_code == 200
+    status = admin.get(pad).json()
+    assert status["verbinding"]["status"] == status["gezondheid"]["status"] == "unknown"
+    assert status["verbinding"]["reason_code"] == "not_linked"
+    sim.resultaat = Reply(501, {"code": "capability_unavailable"})
+    assert admin.get(lees).status_code == 501
+    sim.resultaat = Reply(403, {"code": "forbidden"})
+    assert admin.get(lees).status_code == 403
+    make_user(admin, "proefkijker", "viewer")
+    make_user(admin, "proefkind", "kind")
+    before = len(sim.plugin.verzoeken)
+    with login_as(app, "proefkijker") as viewer, login_as(app, "proefkind") as kind:
+        assert viewer.post(ROUTE, json=sim.doel, headers=idem()).status_code == 403
+        assert viewer.delete(pad, headers=idem()).status_code == 403
+        assert viewer.get(PLUGIN).status_code == 403
+        assert kind.get(lees).status_code == 403
+    geweigerd = {**sim.doel, "basis_url": "https://localhost"}
+    assert admin.post(ROUTE, json=geweigerd, headers={**idem(), "X-Adapter-Credential": sim.token}).status_code == 422
+    with app.state.sessionmaker.begin() as db:
+        db.get(AdapterLink, UUID(sim.link)).bevestigde_installatie = None
+    assert admin.get(lees).json()["details"]["reason"] == "doelbinding"
+    assert admin.get(PLUGIN).json()["items"][0]["service_id"] is None
+    assert len(sim.plugin.verzoeken) == before
+
+
+def _event() -> dict[str, Any]:
+    eid = str(uuid4())
+    return {
+        "schema_version": "1.0",
+        "event_id": eid,
+        "source_app": "jelly-leon",
+        "source_event_id": "jl-" + eid,
+        "event_type": "media.quality_scan.completed",
+        "entity": {"type": "quality_scan", "id": "scan-7"},
+        "timestamp_utc": iso(utcnow()),
+        "trace_id": str(uuid4()),
+        "actor": {"type": "system", "id": "jelly-leon"},
+        "classification": "internal",
+        "payload": {"bestanden": 7, "onbekend": 8},
+    }
+
+
+def test_worker_cursor_en_inbox_zijn_een_transactie(admin: Any, app: Any, settings: Any, sim: Sim) -> None:
+    sim.koppel(admin)
+
+    def poll() -> dict[str, int]:
+        task = next(task for task in periodic.TASKS if task.naam == "jelly_leon_events")
+        with app.state.sessionmaker.begin() as db:
+            return task.run(db, periodic.Context(settings, app.state.vault(), app.state.keyring(), utcnow()))
+
+    eerste = _event()
+    sim.events, sim.na = [eerste], "1"
+    assert poll() == {"nieuw": 1, "mislukt": 0}
+    sim.events, sim.na = [eerste, _event()], "3"
+    assert poll() == {"nieuw": 1, "mislukt": 0}
+    assert ("GET", "/connector/v1/events?cursor=1&limit=100") in sim.plugin.verzoeken
+    tweede = _event()
+    sim.events, sim.na = [tweede, {**_event(), "source_app": "andere"}], "5"
+    assert poll() == {"nieuw": 0, "mislukt": 1}
+    with app.state.sessionmaker() as db:
+        events = db.scalars(select(InboxEvent)).all()
+        assert len(events) == 2 and all(e.payload == {"bestanden": 7} for e in events)
+        assert db.get(AdapterLink, UUID(sim.link)).jelly_event_cursor == "3"
+    sim.events = [tweede, {**_event(), "payload": {"title": "verboden-proefwaarde"}}]
+    assert poll()["mislukt"] == 1
+    sim.events = [tweede]
+    assert poll() == {"nieuw": 1, "mislukt": 0}
+    sim.events = []
+    assert poll() == {"nieuw": 0, "mislukt": 0}
+    assert len(sim.jtis) == 6

@@ -170,6 +170,14 @@ def _task_my_house(db: Session, ctx: Context) -> dict[str, Any]:
     return renew_my_house_links(db, ctx.settings, ctx.vault, ctx.now)
 
 
+def _task_jelly_events(db: Session, ctx: Context) -> dict[str, Any]:
+    from hub.adapters.jelly_leon import poll_links
+
+    if ctx.keyring is None:
+        return {"status": "unknown", "reason_code": "sleutel_ontbreekt"}
+    return poll_links(db, ctx.settings, ctx.keyring)
+
+
 def _task_alerts(db: Session, ctx: Context) -> dict[str, Any]:
     added = alerts.seed_default_rules(db)
     return {"standaardregels_toegevoegd": added, **alerts.evaluate(db, ctx.settings, now=ctx.now)}
@@ -321,6 +329,7 @@ TASKS: list[Task] = [
     ),
     Task("nas_meten", lambda s: s.nas_metrics_interval_seconds, _task_nas),
     Task("bronnen_pollen", lambda s: s.monitoring_interval_seconds, _task_sources),
+    Task("jelly_leon_events", lambda s: s.monitoring_interval_seconds, _task_jelly_events),
     Task("my_house_vernieuwen", lambda _s: 3600, _task_my_house),
     Task("gezondheid_vastleggen", lambda s: s.health_record_interval_seconds, _task_health),
     Task("alerts_evalueren", lambda s: s.alert_interval_seconds, _task_alerts),

@@ -276,7 +276,8 @@
         "enum": [
           "mediaguard",
           "media-source-optimizer",
-          "my_house"
+          "my_house",
+          "jelly-leon"
         ],
         "type": "string"
       },
@@ -3849,6 +3850,60 @@
         "title": "RegelIn",
         "type": "object"
       },
+      "Register": {
+        "properties": {
+          "geldig_tot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geldig Tot"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Registratie"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "geldig_tot",
+          "items"
+        ],
+        "title": "Register",
+        "type": "object"
+      },
+      "Registratie": {
+        "properties": {
+          "installatie": {
+            "title": "Installatie",
+            "type": "string"
+          },
+          "service_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Id"
+          }
+        },
+        "required": [
+          "installatie",
+          "service_id"
+        ],
+        "title": "Registratie",
+        "type": "object"
+      },
       "RejectIn": {
         "additionalProperties": false,
         "properties": {
@@ -6639,6 +6694,27 @@
         ]
       }
     },
+    "/api/v1/adapterkoppelingen/jelly-leon/registraties": {
+      "get": {
+        "operationId": "registraties_api_v1_adapterkoppelingen_jelly_leon_registraties_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Register"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dienst-ID per bevestigde Jelly Leon-installatie (beheerder)",
+        "tags": [
+          "adapterkoppelingen"
+        ]
+      }
+    },
     "/api/v1/adapterkoppelingen/my-house": {
       "get": {
         "operationId": "list_house_links_api_v1_adapterkoppelingen_my_house_get",
@@ -6955,6 +7031,194 @@
           }
         },
         "summary": "Woningoverzicht lezen",
+        "tags": [
+          "adapterkoppelingen"
+        ]
+      }
+    },
+    "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/bibliotheek": {
+      "get": {
+        "operationId": "bibliotheek_api_v1_adapterkoppelingen__link_id__jelly_leon_bibliotheek_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Bibliotheek Api V1 Adapterkoppelingen  Link Id  Jelly Leon Bibliotheek Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bibliotheekaantallen voor de gekoppelde Jellyfin-lezer",
+        "tags": [
+          "adapterkoppelingen"
+        ]
+      }
+    },
+    "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/evidence/{bewijs_id}": {
+      "get": {
+        "operationId": "evidence_api_v1_adapterkoppelingen__link_id__jelly_leon_evidence__bewijs_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bewijs_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bewijs Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evidence Api V1 Adapterkoppelingen  Link Id  Jelly Leon Evidence  Bewijs Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Geredigeerde bewijsmeting uit de plugin",
+        "tags": [
+          "adapterkoppelingen"
+        ]
+      }
+    },
+    "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/items": {
+      "get": {
+        "operationId": "items_api_v1_adapterkoppelingen__link_id__jelly_leon_items_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor uit `next_cursor` van de vorige pagina.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cursor uit `next_cursor` van de vorige pagina.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Maximaal 200 per pagina.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Maximaal 200 per pagina.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Items Api V1 Adapterkoppelingen  Link Id  Jelly Leon Items Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tellingen en ondoorzichtige ID’s uit de plugin",
         "tags": [
           "adapterkoppelingen"
         ]

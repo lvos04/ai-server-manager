@@ -13,6 +13,14 @@ def stored_health(link: AdapterLink, now: datetime, *, bound: bool) -> basis.Mea
         return mediaguard.health()
     if link.app_id == mso.APP_ID:
         return mso.health()
+    if link.app_id == "jelly-leon":
+        if not bound or link.laatste_fout:
+            return basis.Measurement(status="unknown", reason_code=link.laatste_fout if bound else "doelbinding")
+        return basis.fresh_measurement(
+            basis.Measurement(status=link.laatste_status or "unknown", observed_at=link.observed_at),
+            now=now,
+            max_age_s=link.max_age_s or basis.MAX_AGE_S,
+        )
     if link.app_id != my_house.APP_ID:
         return basis.Measurement(status="unknown", reason_code="capability_unavailable")
 

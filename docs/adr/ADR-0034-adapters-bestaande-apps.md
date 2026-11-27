@@ -387,3 +387,26 @@ meting. De boiler blijft alleen meten.
 - Toets bij overgangen dat weigeringen worden doorgegeven en elke dataset één bron behoudt.
   Bij B14 en B01-011 moeten ontbrekende metingen, veroudering en dubbele posten expliciet worden
   getest. De onafhankelijke veiligheidsreview toetst de leeslijsten en de grenzen van dit besluit.
+
+### Jelly Leon (S-G4-31, contract §2.3 regel 9)
+
+Onder **Instellingen → Diensten → Bestaande apps** bevestigt een beheerder de gemeten HTTPS-bestemming
+en voert het token van een eigen Jellyfin-lezer in. De Hub controleert via `GET /Users/Me` of dit
+een ingeschakelde gebruiker zonder beheerrechten is. De kluis bewaart het token versleuteld.
+Bij `GET /Items/Counts` controleert de Hub de rol opnieuw en geeft hij alleen bibliotheektellingen door.
+Het token gaat uitsluitend mee in de header `Authorization` met het schema `MediaBrowser`.
+
+Het blok **Jelly Leon-plugin** onder de Hub-vingerafdruk levert de publieke sleutels, vingerafdruk
+en `service_id` per bevestigde installatie. De UUID van de koppeling in het adapterregister is de
+dienst-ID van deze plugin. Plak de set en de dienst-ID in het Jellyfin-dashboard en bevestig daar
+de berekende vingerafdruk na vergelijking. Een herinstallatie krijgt een nieuwe registratie en pin.
+Ontkoppelen verwijdert de kluiswaarde en de cursor. De beheerder verwijdert de pin en trekt het
+gebruikerstoken ook in Jellyfin in.
+
+De Hub verifieert vóór elk verzoek de installatie, de gemeten poorteigenaar en de bestemming.
+Het transport controleert de verbonden peer en het TLS-certificaat voor de bevestigde hostnaam.
+Elke connectorlezing gebruikt een nieuw dienst-JWT voor `jelly-leon` met de geregistreerde UUID.
+De Hub haalt events periodiek op. Eén transactie bewaart de geredigeerde events en hun cursor.
+De bestaande inbox herkent herhaalde event-ID's. Bij een ongeldig event blijft de cursor op de
+vorige pagina staan. Een ontbrekende pin houdt de gezondheid onbekend. Een meting vervalt na
+vijftien minuten. De Hub geeft een geweigerd recht als 403 en een ontbrekende mogelijkheid als 501 door.

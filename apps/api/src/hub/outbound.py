@@ -52,7 +52,7 @@ class Response:
     def json(self) -> Any:
         try:
             return json.loads(self.body) if self.body else None
-        except ValueError:
+        except (ValueError, RecursionError):
             return None
 
     def text(self) -> str:

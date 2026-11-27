@@ -20,9 +20,7 @@ class Plugin:
     url: str
     ca: Path
     peer: str
-    antwoord: Callable[[str, str], Reply] = lambda _pad, _auth: Reply(
-        200, {"gelukt": True}
-    )
+    antwoord: Callable[[str, str], Reply] = lambda _pad, _auth: Reply(200, {"gelukt": True})
     verzoeken: list[tuple[str, str]] = field(default_factory=list)
 
 

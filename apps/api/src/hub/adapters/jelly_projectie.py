@@ -1,0 +1,246 @@
+"""Projecteer alleen vaste tellingen, meettijden en ondoorzichtige plugin-ID's (JL4)."""
+
+from __future__ import annotations
+
+import math
+import re
+from datetime import datetime
+from ipaddress import ip_address
+from typing import Any
+
+from pydantic import ValidationError
+
+from hub.events.envelope import EventEnvelope
+from hub.outbound import OutboundError
+from hub.timeutil import iso
+
+# De sleutel bepaalt zowel het toegestane itemtype als zijn numerieke velden.
+TELLINGEN = {
+    "watch_together_stats": (
+        "active_groups participants followers vpn_participants external_participants "
+        "transcoding_participants p95_drift_ms_24h laggard_events_24h"
+    ),
+    "recommender_status": "items users_warm users_cold last_rebuild_ms",
+    "recommender_evaluation": "samples users items k",
+    "subtitle_coverage": "total with_nl without_nl unknown",
+    "subtitle_translation": "revision score",
+    "quality_summary": "bevindingen onderdrukt scans",
+    "quality_finding": "",
+    "device": "sessies",
+    "playback_stats": "sessies actief direct_play direct_stream transcodes hardware_transcodes",
+    "gpu_lane": "running slots",
+    "segment_coverage": "episodes with_intro with_outro with_recap review_open backlog backlog_estimate_days",
+    "segment_review": "count review_open",
+    "backups": "opslag_bytes migratiekopieen",
+}
+GETALLEN = {kind: frozenset(names.split()) for kind, names in TELLINGEN.items()}
+VLAGGEN = {"watch_together_stats": {"decorator_active"}, "quality_finding": {"onderdrukt"}, "gpu_lane": {"paused"}}
+GENESTE_TELLINGEN = {
+    ("quality_summary", "open"): {"hoog", "middel", "aanwijzing", "onbekend"},
+    ("quality_summary", "coverage"): {"level0_pct", "level1_pct", "level1_5_pct", "level2_pct", "level3_pct"},
+    ("recommender_status", "model"): {"items", "users_warm", "users_cold", "last_rebuild_ms", "pss_delta_mib"},
+}
+VASTE_WAARDEN = {
+    ("recommender_status", "status"): {"healthy", "degraded", "down", "unknown"},
+    ("quality_finding", "ernst"): {"info", "waarschuwing", "fout"},
+    ("quality_finding", "severity"): {"hoog", "middel", "aanwijzing", "onbekend"},
+    ("subtitle_translation", "origin"): {"machine_translation", "sync_copy"},
+    ("backups", "dekking"): {"onbekend"},
+}
+TIJDEN = {
+    "created_at",
+    "updated_at",
+    "measured_at",
+    "gevonden_op",
+    "laatst_gezien",
+    "laatste_scan",
+    "laatste_migratiekopie",
+    "last_run_utc",
+    "start_utc",
+    "end_utc",
+}
+IDS = {"id", "finding_id", "evidence_id", "library_id", "translation_id", "series_id", "run_id"}
+OPAQUE = re.compile(r"(?:o_[0-9a-f]{32}|(?:f|scan)-[0-9]{1,19}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})")
+VASTE_IDS = {
+    "playback_stats": {"laatste_24u"},
+    "quality_summary": {"totaal"},
+    "backups": {"core", "quality", "devices", "segments", "subtitles", "recommendations", "watchtogether"},
+}
+GEVOELIG = {
+    "title",
+    "titel",
+    "name",
+    "naam",
+    "path",
+    "pad",
+    "filename",
+    "bestandsnaam",
+    "filepath",
+    "ip",
+    "ipv4",
+    "ipv6",
+    "address",
+    "adres",
+    "hostname",
+    "url",
+    "uri",
+    "token",
+    "password",
+    "username",
+    "location",
+    "log",
+    "logs",
+    "thumbnail",
+    "thumbnails",
+}
+SAMENGESTELD = (
+    "title",
+    "titel",
+    "name",
+    "naam",
+    "path",
+    "address",
+    "adres",
+    "url",
+    "itemid",
+    "mediaid",
+    "userid",
+    "deviceip",
+    "ipaddr",
+    "logexcerpt",
+)
+EVENT_TELLINGEN = frozenset(
+    ["bestanden", "bevindingen", "duur_s", "participants", "active_groups", "count", "total", "jobs", "slots"]
+)
+
+
+def onjuist() -> OutboundError:
+    return OutboundError("bron_antwoord_ongeldig")
+
+
+def controleer_inhoud(value: Any, depth: int = 0) -> None:
+    if depth > 24:
+        raise onjuist()
+    if isinstance(value, dict):
+        for key, child in value.items():
+            woorden = re.sub(r"([a-z])([A-Z])", r"\1_\2", key).lower()
+            delen = re.findall(r"[a-z0-9]+", woorden)
+            if GEVOELIG.intersection(delen) or "".join(delen).endswith(SAMENGESTELD):
+                raise OutboundError("bron_privacyveld")
+            controleer_inhoud(child, depth + 1)
+    elif isinstance(value, list):
+        for entry in value:
+            controleer_inhoud(entry, depth + 1)
+    elif isinstance(value, str):
+        if "/" in value or "\\" in value:
+            raise OutboundError("bron_privacyveld")
+        try:
+            ip_address(value)
+        except ValueError:
+            return
+        raise OutboundError("bron_privacyveld")
+
+
+def tijd(value: Any) -> datetime:
+    if not isinstance(value, str) or len(value) > 40:
+        raise onjuist()
+    try:
+        moment = datetime.fromisoformat(value)
+        if moment.tzinfo is not None:
+            return moment
+    except ValueError:
+        pass
+    raise onjuist()
+
+
+def cursor(value: Any) -> str | None:
+    if value is None or (
+        isinstance(value, str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,18})", value) and int(value) < 2**63
+    ):
+        return value
+    raise onjuist()
+
+
+def getal(value: Any, *, negatief: bool = False) -> int | float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not -(2**63) < value < 2**63
+        or not math.isfinite(value)
+    ):
+        raise onjuist()
+    if value < 0 and not negatief:
+        raise onjuist()
+    return value
+
+
+def projecteer(row: Any, soort: str) -> dict[str, Any]:
+    if not isinstance(row, dict):
+        raise onjuist()
+    out: dict[str, Any] = {}
+    for k, v in row.items():
+        if k in IDS:
+            if v is not None and (
+                not isinstance(v, str) or not (OPAQUE.fullmatch(v) or (k == "id" and v in VASTE_IDS.get(soort, set())))
+            ):
+                raise onjuist()
+            out[k] = v
+        elif k in TIJDEN or k == "observed_at":
+            out[k] = iso(tijd(v)) if v is not None else None
+        elif (velden := GENESTE_TELLINGEN.get((soort, k))) is not None:
+            if not isinstance(v, dict):
+                raise onjuist()
+            out[k] = {
+                naam: getal(aantal) if aantal is not None else None for naam, aantal in v.items() if naam in velden
+            }
+        elif (waarden := VASTE_WAARDEN.get((soort, k))) is not None:
+            if not isinstance(v, str) or v not in waarden:
+                raise onjuist()
+            out[k] = v
+        elif k in GETALLEN.get(soort, ()):
+            out[k] = getal(v) if v is not None else None
+        elif k in VLAGGEN.get(soort, ()):
+            if type(v) is not bool:
+                raise onjuist()
+            out[k] = v
+    return out
+
+
+def evidence(row: dict[str, Any], bewijs_id: str) -> dict[str, Any]:
+    if row.get("evidence_id") != bewijs_id:
+        raise onjuist()
+    out = projecteer(row, "evidence")
+    maten = row.get("measurements", {})
+    if not isinstance(maten, dict):
+        raise onjuist()
+    out["measurements"] = {
+        k: getal(v, negatief=True)
+        for k, v in maten.items()
+        if k in {"offset_s", "framerate_factor", "peak_dbfs", "rms_jump_db", "last_decoded_s", "container_s"}
+    }
+    return out
+
+
+def event(row: Any) -> EventEnvelope:
+    try:
+        env = EventEnvelope.model_validate(row)
+    except ValidationError:
+        raise onjuist() from None
+    if (
+        env.source_app != "jelly-leon"
+        or not env.event_type.startswith("media.")
+        or env.source_event_id != f"jl-{env.event_id}"
+        or env.payload_ref is not None
+        or not (OPAQUE.fullmatch(env.entity.id) or env.entity.id in {"core", "worker", "quality", "devices", "media"})
+        or not (OPAQUE.fullmatch(env.actor.id) or (env.actor.type == "system" and env.actor.id == "jelly-leon"))
+    ):
+        raise onjuist()
+    payload: dict[str, Any] = {k: getal(v) for k, v in env.payload.items() if k in EVENT_TELLINGEN}
+    for flag in ("hardware", "breaker"):
+        if flag in env.payload:
+            if type(env.payload[flag]) is not bool:
+                raise onjuist()
+            payload[flag] = env.payload[flag]
+    if env.payload.get("first_at") is not None:
+        payload["first_at"] = iso(tijd(env.payload["first_at"]))
+    return env.model_copy(update={"payload": payload})
