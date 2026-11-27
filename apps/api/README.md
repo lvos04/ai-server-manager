@@ -23,6 +23,24 @@ Een kijker ziet de openbare incidentgegevens. Logregels vragen operatorrechten e
 De actie, het doel en de parameters gaan door dezelfde controles als bij `POST /api/v1/actions`.
 De beheerder kan de preview via de bestaande actieroute beoordelen.
 
+### Een gesprek met lokale bronnen
+
+Stuur een Nederlandse vraag in het veld `vraag` naar `POST /api/v1/ai/chat`, met een gebruikerssessie,
+CSRF-header en een nieuwe `Idempotency-Key`. De inventaris is ook zonder incident opvraagbaar.
+Geef voor een diagnose, logcitaat of runbook het `incident_id` mee. Bij de vervolgvraag “En van wanneer?”
+kan de client het vorige leesonderwerp meesturen in `vorig_onderwerp`. Elke beurt leest de actuele bronnen.
+Het antwoord geeft de bronverwijzing, de beschikbare meettijd en de referenties naar zichtbare logcitaten en het
+runbook. De aangewezen kennisroute levert de geschoonde citaattekst. Bij ontbrekend bewijs geeft de Hub de
+uitkomst `meting_nodig`. Ook bij herhaling controleert de Hub de huidige toegangsrechten.
+De audit bewaart het onderwerp. Vraagtekst en citaten blijven buiten de audit en de herhaalcache.
+
+Op “Maak een voorstel” kan een operator een `planverzoek` krijgen. Na een uitdrukkelijke keuze stuurt de client
+het bijbehorende `incident_id` met een nieuwe sleutel naar `/api/v1/ai/plan`. De Hub bepaalt de actie uit
+het runbook en controleert het doel en de huidige meting. De teruggegeven `request_id` opent de gebonden preview
+voor menselijke goedkeuring. De chat werkt lokaal, ook als de externe analyse uitstaat.
+
+### Inbegrepen krediet voor externe analyse
+
 Externe analyse staat standaard uit. Voor inschakeling zijn `HUB_AI_ENABLED`, het HTTPS-basisadres
 `HUB_AI_PROVIDER_URL` en een getest besluit D09 nodig. De beheerder bevestigt in D09 het gekoppelde account,
 de aanbieder, de modelkeuze, het toegewezen inbegrepen krediet voor de UTC-maand en het taakmaximum in dezelfde eenheden.

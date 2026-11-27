@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from hub.ai import kennis, tegoed, triage
 from hub.config import Settings
 from hub.deps import Principal
-from hub.registry import measured_apps
+from hub.runbooks.engine import runbook_for
+from hub.security import Role
 from hub.timeutil import UtcDateTime, parse_brondatum, utcnow
 
 Onderwerp = Literal["tegoed", "inventaris", "incident"]
@@ -38,6 +39,16 @@ class ChatVraag(BaseModel):
     vorig_onderwerp: Onderwerp | None = None
 
 
+class Logverwijzing(BaseModel):
+    ref: str
+    observed_at: UtcDateTime
+
+
+class Planverzoek(BaseModel):
+    pad: Literal["/api/v1/ai/plan"] = "/api/v1/ai/plan"
+    incident_id: uuid.UUID
+
+
 class ChatAntwoord(BaseModel):
     uitkomst: Uitkomst
     onderwerp: Onderwerp | None = None
@@ -46,13 +57,35 @@ class ChatAntwoord(BaseModel):
     waarde: int | None = Field(default=None, ge=0)
     regel: str | None = None
     zekerheid: float | None = Field(default=None, ge=0, le=1)
+    logverwijzingen: list[Logverwijzing] = Field(default_factory=list, max_length=10)
+    runbook_ref: str | None = None
+    planverzoek: Planverzoek | None = None
+
+
+_PLANWOORDEN = {"voorstel", "herstelvoorstel", "repareer"}
 
 
 def onderwerp(vraag: ChatVraag) -> Onderwerp | None:
     woorden = set(re.findall(r"[^\W_]+", vraag.vraag.casefold()))
     if woorden & {"tegoed", "krediet", "saldo", "budget", "eenheden", "credits", "kosten"}:
         return "tegoed"
-    if woorden & {"incident", "storing", "oorzaak", "runbook", "diagnose", "logregels", "herstel", "repareer"}:
+    if woorden & (
+        {
+            "incident",
+            "storing",
+            "oorzaak",
+            "probleem",
+            "gebeurd",
+            "runbook",
+            "draaiboek",
+            "diagnose",
+            "logs",
+            "logboek",
+            "logregels",
+            "herstel",
+        }
+        | _PLANWOORDEN
+    ):
         return "incident"
     if woorden & {"apps", "applicaties", "inventaris", "appinventaris"}:
         return "inventaris"
@@ -79,21 +112,17 @@ def antwoord(db: Session, settings: Settings, principal: Principal, vraag: ChatV
             waarde=saldo.beschikbaar if code in ("beschikbaar", "tegoed_op") else None,
         )
     if soort == "inventaris":
-        inv = measured_apps(db, settings)
-        tijd = parse_brondatum(inv["observed_at"])
+        inv = kennis.inventaris(db, settings)
+        tijd = parse_brondatum(inv.observed_at)
         bekend = (
-            tijd is not None
-            and tijd <= nu
-            and inv["status"] == "ok"
-            and not inv["verouderd"]
-            and isinstance(inv["data"], list)
+            tijd is not None and tijd <= nu and inv.status == "ok" and not inv.verouderd and inv.aantal_apps is not None
         )
         return ChatAntwoord(
             uitkomst="app_aantal" if bekend else "meting_nodig",
             onderwerp=soort,
-            bron="/api/v1/inventory/apps",
+            bron=inv.ref,
             observed_at=tijd,
-            waarde=len(inv["data"]) if bekend else None,
+            waarde=inv.aantal_apps if bekend else None,
         )
     if soort != "incident":
         return ChatAntwoord(uitkomst="kies_bron")
@@ -122,6 +151,16 @@ def antwoord(db: Session, settings: Settings, principal: Principal, vraag: ChatV
         "opgelost",
         "gesnoozed",
     }
+    # Alleen woorden uit de vraag kunnen naar de tweede, expliciete stap op de bestaande voorstelroute verwijzen.
+    planverzoek = None
+    if (
+        actueel
+        and principal.role in (Role.operator, Role.admin)
+        and _PLANWOORDEN.intersection(re.findall(r"[^\W_]+", vraag.vraag.casefold()))
+    ):
+        rb = runbook_for(inc)
+        if rb and rb.herstart_voorstel and inc.status in ("open", "erkend") and not inc.veilige_modus:
+            planverzoek = Planverzoek(incident_id=inc.id)
     return ChatAntwoord(
         uitkomst="incidentregel" if bekend else "meting_nodig",
         onderwerp=soort,
@@ -129,4 +168,7 @@ def antwoord(db: Session, settings: Settings, principal: Principal, vraag: ChatV
         observed_at=tijdstip,
         regel=regel if bekend else None,
         zekerheid=bron.incident.zekerheid if bekend and regel == bron.incident.regel else None,
+        logverwijzingen=[Logverwijzing(ref=lg.ref, observed_at=lg.observed_at) for lg in bron.logs],
+        runbook_ref=bron.runbook.ref if bron.runbook else None,
+        planverzoek=planverzoek,
     )

@@ -6,7 +6,7 @@ import uuid
 from datetime import timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
@@ -58,9 +58,43 @@ def ai_kennis(incident_id: uuid.UUID, db: DB, settings: SettingsDep, principal: 
 
 
 @router.post("/chat", summary="Beantwoord een vrije vraag uit lokale leesbronnen")
-def lees_chat(body: chat.ChatVraag, db: DB, settings: SettingsDep, principal: Viewer, _: Idem) -> chat.ChatAntwoord:
+def lees_chat(
+    body: chat.ChatVraag,
+    request: Request,
+    response: Response,
+    db: DB,
+    settings: SettingsDep,
+    principal: Viewer,
+    idem: Idem,
+) -> chat.ChatAntwoord:
     # POST houdt de vrije tekst uit URL en toegangslog. Iedere lezing toetst opnieuw de actuele rol en bron.
-    return chat.antwoord(db, settings, principal, body)
+    recent = db.scalar(
+        select(func.count())
+        .select_from(AuditEvent)
+        .where(
+            AuditEvent.action == "ai.chat",
+            AuditEvent.actor_id == principal.name,
+            AuditEvent.at >= utcnow() - timedelta(minutes=1),
+        )
+    )
+    if recent is not None and recent >= 30:
+        raise HubError(
+            429, "rate_limited", "Wacht een minuut voor de volgende chatvraag.", headers={"Retry-After": "60"}
+        )
+    antwoord = chat.antwoord(db, settings, principal, body)
+    audit.record(
+        db,
+        actor_type="user",
+        actor_id=principal.name,
+        action="ai.chat",
+        target_type="chat",
+        target_id=str(idem.key),
+        trace_id=trace_id_of(request),
+        details={"onderwerp": antwoord.onderwerp},
+    )
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return antwoord
 
 
 class DiagnoseIn(BaseModel):

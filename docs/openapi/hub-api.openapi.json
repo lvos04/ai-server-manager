@@ -894,6 +894,14 @@
             ],
             "title": "Bron"
           },
+          "logverwijzingen": {
+            "items": {
+              "$ref": "#/components/schemas/Logverwijzing"
+            },
+            "maxItems": 10,
+            "title": "Logverwijzingen",
+            "type": "array"
+          },
           "observed_at": {
             "anyOf": [
               {
@@ -921,6 +929,16 @@
             ],
             "title": "Onderwerp"
           },
+          "planverzoek": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Planverzoek"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "regel": {
             "anyOf": [
               {
@@ -931,6 +949,17 @@
               }
             ],
             "title": "Regel"
+          },
+          "runbook_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Ref"
           },
           "uitkomst": {
             "enum": [
@@ -2845,6 +2874,24 @@
         "title": "LogsIn",
         "type": "object"
       },
+      "Logverwijzing": {
+        "properties": {
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "observed_at"
+        ],
+        "title": "Logverwijzing",
+        "type": "object"
+      },
       "Measurement": {
         "properties": {
           "laatste_status": {
@@ -3707,6 +3754,26 @@
           "goedkeuring_nodig"
         ],
         "title": "PlanUit",
+        "type": "object"
+      },
+      "Planverzoek": {
+        "properties": {
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "pad": {
+            "const": "/api/v1/ai/plan",
+            "default": "/api/v1/ai/plan",
+            "title": "Pad",
+            "type": "string"
+          }
+        },
+        "required": [
+          "incident_id"
+        ],
+        "title": "Planverzoek",
         "type": "object"
       },
       "Pool": {

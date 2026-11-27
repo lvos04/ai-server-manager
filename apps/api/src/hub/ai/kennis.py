@@ -76,8 +76,17 @@ def incident(db: Session, incident_id: uuid.UUID, principal: Principal, *, vergr
     return inc
 
 
-def lees(db: Session, settings: Settings, inc: Incident, principal: Principal) -> Kennis:
+def inventaris(db: Session, settings: Settings) -> InventarisBron:
     inv = measured_apps(db, settings)
+    return InventarisBron(
+        status=inv["status"],
+        observed_at=inv["observed_at"],
+        verouderd=inv["verouderd"],
+        aantal_apps=len(inv["data"]) if isinstance(inv["data"], list) else None,
+    )
+
+
+def lees(db: Session, settings: Settings, inc: Incident, principal: Principal) -> Kennis:
     rb = engine.runbook_for(inc)
     mag_logs = principal.role in (Role.admin, Role.operator)
     logs: list[LogBron] = []
@@ -96,12 +105,7 @@ def lees(db: Session, settings: Settings, inc: Incident, principal: Principal) -
     h = inc.hypothese or {}
     return Kennis(
         ervaring=feedback.ervaring(db, rb.id) if rb and principal.role == Role.admin else None,
-        inventaris=InventarisBron(
-            status=inv["status"],
-            observed_at=inv["observed_at"],
-            verouderd=inv["verouderd"],
-            aantal_apps=len(inv["data"]) if isinstance(inv["data"], list) else None,
-        ),
+        inventaris=inventaris(db, settings),
         incident=IncidentBron(
             ref=f"/api/v1/incidents/{inc.id}",
             classificatie=inc.effectieve_classificatie,
