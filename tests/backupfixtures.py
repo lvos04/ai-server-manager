@@ -108,15 +108,11 @@ def bevestig_herstelpagina(pagina: dict[str, Any]) -> None:
         pagina["items"],
     ]
     pagina["snapshot_id"] = hashlib.sha256(
-        json.dumps(
-            inhoud, separators=(",", ":"), sort_keys=True, allow_nan=False
-        ).encode()
+        json.dumps(inhoud, separators=(",", ":"), sort_keys=True, allow_nan=False).encode()
     ).hexdigest()
 
 
-def archiefopname(
-    now: datetime, server: str = "proefserver", gebruiker: str = "proef"
-) -> dict[str, Any]:
+def archiefopname(now: datetime, server: str = "proefserver", gebruiker: str = "proef") -> dict[str, Any]:
     return {
         "gemaakt": iso(now),
         "schema": "jelly-leon/emby-kijkgegevens-export/1",
@@ -184,14 +180,9 @@ def schrijf_archiefpaar(root, opname):
 
     inhoud = {k: v for k, v in opname.items() if k not in ("gemaakt", "inhoud_sha256")}
     opname["inhoud_sha256"] = hashlib.sha256(
-        json.dumps(
-            inhoud, sort_keys=True, ensure_ascii=False, separators=(",", ":")
-        ).encode()
+        json.dumps(inhoud, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
     ).hexdigest()
-    data = (
-        json.dumps(opname, ensure_ascii=False, sort_keys=True, indent=2).encode()
-        + b"\n"
-    )
+    data = json.dumps(opname, ensure_ascii=False, sort_keys=True, indent=2).encode() + b"\n"
     digest = hashlib.sha256(data).hexdigest()
     for mapnaam in ("overname", "backups"):
         mapje = root / mapnaam
@@ -247,17 +238,9 @@ def exportbewijs(root, opname, digest, *, gelezen_sporen, paginas=None, leestijd
     for g in gebruikers:
         uid = g["id"]
         for _ in range((paginas or {}).get(uid, 1)):
-            verzoeken.append(
-                (f"/Users/{uid}/Items", ["EnableUserData", "StartIndex", "Limit"])
-            )
-        verzoeken.extend(
-            (p, ["UserId", "Filters"])
-            for p in ("/Persons", "/Artists", "/Genres", "/Studios")
-        )
-        verzoeken.extend(
-            (f"/Items/{item}/PlaybackInfo", ["UserId"])
-            for item in gelezen_sporen.get(uid, ())
-        )
+            verzoeken.append((f"/Users/{uid}/Items", ["EnableUserData", "StartIndex", "Limit"]))
+        verzoeken.extend((p, ["UserId", "Filters"]) for p in ("/Persons", "/Artists", "/Genres", "/Studios"))
+        verzoeken.extend((f"/Items/{item}/PlaybackInfo", ["UserId"]) for item in gelezen_sporen.get(uid, ()))
     log = vertrouwd / "emby-export.log.jsonl"
     log.write_text(
         "".join(
