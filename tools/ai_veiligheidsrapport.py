@@ -79,6 +79,17 @@ def main() -> int:
     # Verwijder alleen het eigen vorige resultaat, zodat een afgebroken run geen oud bewijs kan leveren.
     args.uit.unlink(missing_ok=True)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    bronnen = [
+        "VERSION",
+        "conftest.py",
+        "pytest.ini",
+        "apps/api",
+        "apps/executor",
+        "apps/policy",
+        "policy",
+        "tests",
+        "tools/ai_veiligheidsrapport.py",
+    ]
     with tempfile.TemporaryDirectory(prefix="hub-veiligheid-") as tijdelijk:
         xml = Path(tijdelijk) / "proeven.xml"
         doelen = [pad for selectie in PROEVEN.values() for pad in selectie]
@@ -96,6 +107,12 @@ def main() -> int:
     rapport = Rapport(
         versie=(ROOT / "VERSION").read_text().strip(), commit=commit, observed_at=utcnow(), toetsen=toetsen
     )
+    # Bind geen lokale wijziging of extra testmodule aan een eerder gecommitteerde release.
+    gewijzigd = subprocess.run(["git", "diff", "--quiet", commit, "--", *bronnen], cwd=ROOT)
+    extra = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", *bronnen], cwd=ROOT)
+    if gewijzigd.returncode or extra.strip():
+        print("De geteste bronnen wijken af van de bouwcommit.")
+        return 1
     args.uit.write_text(rapport.model_dump_json() + "\n")
     print(
         f"Veiligheidsrapport: {sum(t.uitkomst == 'in_orde' for t in toetsen)} van {len(toetsen)} categorieën in orde."

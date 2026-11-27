@@ -256,7 +256,7 @@ def ontwerp_flow(body: flowconcept.FlowConcept, db: DB, principal: Operator, ide
         action="ai.flow.drafted",
         target_type="flowconcept",
         target_id=str(idem.key),
-        details={"gebeurtenis": body.wanneer, "maker": principal.id, "passend": passend, "afwijkend": afwijkend},
+        details={"gebeurtenis": body.wanneer, "maker": principal.id, "door_filter": passend, "afwijkend": afwijkend},
     )
     return idem.save(200, {**uit, "concept_id": str(idem.key)})
 
@@ -278,7 +278,7 @@ def zandbak(concept_id: uuid.UUID, db: DB, principal: Operator) -> flowconcept.Z
     return flowconcept.ZandbakUit(
         concept_id=concept_id,
         wanneer=proef.details["gebeurtenis"],
-        passend=proef.details["passend"],
+        passend=proef.details.get("door_filter"),
         afwijkend=proef.details["afwijkend"],
         observed_at=proef.at,
     )
