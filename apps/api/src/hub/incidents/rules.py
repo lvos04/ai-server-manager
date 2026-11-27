@@ -193,6 +193,8 @@ OFFSITE_TITEL = {
     "verouderd": "Externe back-up (OneDrive) verouderd",
 }
 ADAPTER_HEALTH_RECOVERED = "monitoring.adapter_health.recovered"
+CONTAINER_GESTOPT = "monitoring.container.stopped"
+CONTAINER_DRAAIT = "monitoring.container.running"
 
 
 def adapter_health_transition(previous: int, status: str, *, incident_active: bool = False) -> tuple[int, str | None]:
@@ -209,6 +211,22 @@ def adapter_health_transition(previous: int, status: str, *, incident_active: bo
 def _hub(ev: EventIn) -> Signaal | None:
     p = ev.payload or {}
     et, eid = ev.event_type, ev.entity_id
+    if et in (CONTAINER_GESTOPT, CONTAINER_DRAAIT) and ev.entity_type == "catalog_app":
+        container_gestopt = et == CONTAINER_GESTOPT
+        app = _s(p.get("app_id"), 64) or eid
+        return Signaal(
+            "probleem" if container_gestopt else "herstel",
+            "monitoring.container_gestopt",
+            f"{APP_ID}:containerstop:{eid}",
+            f"Container gestopt ({app})" if container_gestopt else f"Container draait weer ({app})",
+            "waarschuwing" if container_gestopt else "info",
+            "hub:inventaris",
+            "catalog_app",
+            eid,
+            app,
+            samenvatting="De inventaris bevestigt de containerstand. De dienstgezondheid is onbekend.",
+            details={"status": "unknown", "runtime_staat": "STOPPED" if container_gestopt else "RUNNING"},
+        )
     if et in (ADAPTER_HEALTH_FAILED, ADAPTER_HEALTH_RECOVERED) and ev.entity_type == "catalog_app":
         recovered = et == ADAPTER_HEALTH_RECOVERED
         app_id = _s(p.get("app_id"), 64)

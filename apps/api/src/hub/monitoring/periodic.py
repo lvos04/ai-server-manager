@@ -23,9 +23,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from hub.backup import bronmetingen
 from hub.catalog.discovery import is_inventory_fresh
 from hub.config import Settings
+from hub.events.envelope import emit
+from hub.incidents.rules import CONTAINER_DRAAIT, CONTAINER_GESTOPT
 from hub.inventory.store import kind_state
 from hub.keys import KeyRing
-from hub.models import CatalogApp, OutboxEvent, PeriodicTask
+from hub.models import CatalogApp, Incident, OutboxEvent, PeriodicTask
 from hub.monitoring import alerts, timeseries
 from hub.monitoring.appstatus import app_health
 from hub.monitoring.health import status_value
@@ -98,13 +100,57 @@ def record_inventory_metrics(db: Session, settings: Settings, now: datetime | No
     return timeseries.record(db, settings, inventory_samples(db, settings, now), now=now).as_dict()
 
 
+def _gemelde_containerstops(db: Session) -> set[str]:
+    wachtend = db.execute(
+        select(OutboxEvent.entity_id, OutboxEvent.event_type)
+        .where(
+            OutboxEvent.incident_verwerkt_op.is_(None),
+            OutboxEvent.entity_type == "catalog_app",
+            OutboxEvent.event_type.in_((CONTAINER_GESTOPT, CONTAINER_DRAAIT)),
+        )
+        .order_by(OutboxEvent.seq)
+    ).all()
+    gestopt = set(
+        db.scalars(
+            select(Incident.onderwerp_id).where(
+                Incident.soort == "monitoring.container_gestopt", Incident.status != "opgelost"
+            )
+        )
+    )
+    for app_id, soort in wachtend:
+        if soort == CONTAINER_GESTOPT:
+            gestopt.add(app_id)
+        else:
+            gestopt.discard(app_id)
+    return gestopt
+
+
+def _meld_containerstand(db: Session, row: CatalogApp, gezondheid: dict[str, Any], gemeld: set[str]) -> None:
+    runtime: dict[str, Any] = next((c for c in gezondheid.get("componenten", []) if c["soort"] == "truenas"), {})
+    staat = runtime.get("staat")
+    if (staat, runtime.get("status")) not in (("STOPPED", "down"), ("RUNNING", "healthy")):
+        return
+    gestopt = staat == "STOPPED"
+    if gestopt != (str(row.id) in gemeld):
+        emit(
+            db,
+            CONTAINER_GESTOPT if gestopt else CONTAINER_DRAAIT,
+            "catalog_app",
+            str(row.id),
+            {"app_id": row.app_id},
+            timestamp=_parse(runtime["observed_at"]),
+        )
+
+
 def _task_health(db: Session, ctx: Context) -> dict[str, Any]:
     """Gezondheid per aanwezige app als reeks ``app.status`` (1/0.5/0; ``unknown`` → geen meting, een gat)."""
     inv = is_inventory_fresh(db, ctx.settings, ctx.now)
     samples = []
     unknown = 0
+    gemeld = _gemelde_containerstops(db)
     for row in db.scalars(select(CatalogApp).where(CatalogApp.aanwezig.is_(True))):
         h = app_health(db, ctx.settings, row, inv, ctx.now)
+        _meld_containerstand(db, row, h, gemeld)
         v = status_value(h["status"])
         if v is None:
             unknown += 1

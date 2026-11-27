@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import random
 import secrets
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
@@ -329,6 +330,48 @@ def test_adapterincident_na_drie_opeenvolgende_metingen(status: str, vorige: int
     from hub.incidents import rules
 
     assert rules.adapter_health_transition(vorige, status) == (reeks, rol)
+
+
+def test_containerstop_meldt_onbekende_dienstgezondheid_van_de_juiste_app() -> None:
+    entity = ("catalog_app", "proef-instantie")
+    probleem = ev(APP_ID, "monitoring.container.stopped", {"app_id": "mediaguard"}, entity, "outbox")
+    herstel = ev(APP_ID, "monitoring.container.running", {"app_id": "mediaguard"}, entity, "outbox")
+    geopend, gesloten = classify(probleem), classify(herstel)
+    assert (
+        geopend and geopend.rol == "probleem" and geopend.details == {"status": "unknown", "runtime_staat": "STOPPED"}
+    )
+    assert gesloten and gesloten.rol == "herstel" and gesloten.vingerafdruk == geopend.vingerafdruk
+    assert gesloten.details["status"] == "unknown" and geopend.onderwerp_id == entity[1]
+    assert classify(ev("vreemde-dienst", probleem.event_type, {}, entity)) is None
+
+
+@pytest.mark.parametrize(
+    ("staat", "status", "was_gemeld", "verwacht"),
+    [
+        ("STOPPED", "down", False, "monitoring.container.stopped"),
+        ("STOPPED", "down", True, None),
+        ("STOPPED", "unknown", False, None),
+        ("DEPLOYING", "degraded", True, None),
+        ("RUNNING", "unknown", True, None),
+        ("RUNNING", "healthy", True, "monitoring.container.running"),
+        ("RUNNING", "healthy", False, None),
+    ],
+)
+def test_alleen_een_verse_containerstand_meldt_een_overgang(staat, status, was_gemeld, verwacht):
+    from unittest.mock import Mock
+
+    from hub.models import CatalogApp
+    from hub.monitoring.periodic import _meld_containerstand
+
+    db = Mock()
+    app = CatalogApp(id=uuid.uuid4(), app_id="mediaguard")
+    runtime = {"soort": "truenas", "staat": staat, "status": status, "observed_at": NOW.isoformat()}
+    _meld_containerstand(db, app, {"componenten": [runtime]}, {str(app.id)} if was_gemeld else set())
+    if verwacht is None:
+        db.add.assert_not_called()
+    else:
+        (event,) = db.add.call_args.args
+        assert (event.event_type, event.entity_id, event.timestamp_utc) == (verwacht, str(app.id), NOW)
 
 
 def test_adapterincident_signaal_herstel_en_probleem_hebben_dezelfde_vingerafdruk() -> None:

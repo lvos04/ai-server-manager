@@ -31,6 +31,40 @@ def _digest(ref: str) -> str:
     return "sha256:" + hashlib.sha256(ref.encode()).hexdigest()
 
 
+def test_gestopte_mediacontainer_opent_een_incident_tot_bevestigde_herstart(
+    admin: Any, fake_nas: FakeTrueNAS, worker_once: Any, periodic_run: Any
+) -> None:
+    connect(admin, fake_nas)
+    refresh(admin, worker_once)
+    catalogus_id = _apps(admin)["mediaguard"]["id"]
+
+    def incidenten() -> list[dict[str, Any]]:
+        r = admin.get("/api/v1/incidents", params={"app": catalogus_id})
+        assert r.status_code == 200
+        return [i for i in r.json()["items"] if i["soort"] == "monitoring.container_gestopt"]
+
+    dienst = fake_nas.app("mediaguard")
+    assert dienst is not None and not incidenten()
+    dienst["state"] = "STOPPED"
+    refresh(admin, worker_once)
+    periodic_run("gezondheid_vastleggen")
+    periodic_run("gezondheid_vastleggen")  # dezelfde meting, ook als de incidentverwerker nog wacht
+    periodic_run("incidenten_bijwerken")
+    openstaand = incidenten()
+    assert len(openstaand) == 1 and openstaand[0]["actief"] and openstaand[0]["aantal_gebeurtenissen"] == 1
+    assert _apps(admin)["mediaguard"]["gezondheid"]["status"] == "down"
+    dienst["state"] = "DEPLOYING"
+    refresh(admin, worker_once)
+    periodic_run("gezondheid_vastleggen", "incidenten_bijwerken")
+    assert incidenten()[0]["actief"]
+    dienst["state"] = "RUNNING"
+    refresh(admin, worker_once)
+    periodic_run("gezondheid_vastleggen")
+    periodic_run("incidenten_bijwerken")
+    hersteld = incidenten()
+    assert len(hersteld) == 1 and hersteld[0]["id"] == openstaand[0]["id"] and not hersteld[0]["actief"]
+
+
 def test_catalogus_ontdekt_bestaande_apps_zonder_mutatie(admin: Any, fake_nas: FakeTrueNAS, worker_once: Any) -> None:
     connect(admin, fake_nas)
     done = refresh(admin, worker_once)
