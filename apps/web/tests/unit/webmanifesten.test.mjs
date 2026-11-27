@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { verpakWeb } from "../../scripts/verpak-web.mjs";
-import { schrijfWebmanifesten } from "../../server/webmanifesten.mjs";
+import { manifesten, schrijfWebmanifesten } from "../../server/webmanifesten.mjs";
 
 let werk, pakket, bron, runtime;
 const lees = (naam) => readFileSync(path.join(pakket, ".next", naam), "utf8");
@@ -32,6 +32,33 @@ afterEach(() => rmSync(werk, { recursive: true, force: true }));
 test("de actuele webbron gebruikt geen previewmodus of Server Actions", () => {
   const web = fileURLToPath(new URL("../../", import.meta.url));
   verpakWeb(pakket, web, runtime);
+});
+
+test("de acht oorspronkelijke buildvelden verdwijnen uit het pakket en krijgen vier runtimeverwijzingen", () => {
+  const waarden = [
+    ...Object.values(JSON.parse(lees("server/preview-props.json"))),
+    JSON.parse(lees("server/server-reference-manifest.json")).encryptionKey,
+  ];
+  function voorkomens(map) {
+    let totaal = 0;
+    for (const item of readdirSync(map, { withFileTypes: true })) {
+      const naam = path.join(map, item.name);
+      if (item.isDirectory()) totaal += voorkomens(naam);
+      if (item.isFile()) {
+        const tekst = readFileSync(naam, "utf8");
+        for (const waarde of waarden) totaal += tekst.split(waarde).length - 1;
+      }
+    }
+    return totaal;
+  }
+  expect(voorkomens(pakket)).toBe(8);
+  verpakWeb(pakket, bron, runtime);
+  expect(voorkomens(pakket)).toBe(0);
+  const verwijzingen = manifesten.filter(naam => {
+    const bestand = path.join(pakket, ".next", naam);
+    return lstatSync(bestand).isSymbolicLink() && readlinkSync(bestand) === path.join(runtime, path.basename(naam));
+  });
+  expect(verwijzingen).toHaveLength(4);
 });
 
 test("de image bevat geen buildsleutels en iedere installatie krijgt eigen stabiele manifesten", () => {

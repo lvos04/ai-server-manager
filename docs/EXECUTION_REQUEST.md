@@ -296,7 +296,22 @@ Bij `200 uitgevoerd` moeten `readback.gelezen` en `readback.gelijk_aan_momentopn
 `502 uitkomst_onbekend` en nul succesevents. Getest met de fake eigenaar
 (Sim-getest): `tests/e2e/test_eigenaar_acties.py` (koppen `test_flowherstel_*`, `test_de_ai_kan_flowherstel_*`),
 `apps/api/tests/integration/test_flow_voorstellen.py::test_flow_kan_zijn_eigen_herstel_niet_voorstellen` en
-`apps/policy/tests/test_policy.py` (`test_flowherstel_*`). De proef met de echte home-control-hub volgt in S-P2-340.
+`apps/policy/tests/test_policy.py` (`test_flowherstel_*`).
+
+De procesproef voor flowherstel staat in de werkmap van `home-control-hub`. Een reproduceerbare
+combinatie voor deze proef bestaat uit Hub-bron `e22c194380533cbf42b6c99290e5eb323279de78` en
+dienstbron `da00f411cd18a5fe333e8707ee80554e7b18b2ac`. Gebruik voor elke bron haar eigen
+Python-omgeving. Laat `HCH_TEST_ADMIN_URL` naar een eigen, tijdelijke PostgreSQL-instantie wijzen.
+De proef maakt daarin twee testdatabases en start de Hub, de dienst en de Node-RED-simulator lokaal.
+
+```sh
+cd "$HCH_BRON"
+HCH_REAL_HUB_PYTHON="$HUB_PYTHON" "$HCH_PYTHON" -m pytest -q --tb=line -p no:cacheprovider tests/interop/test_real_hub.py
+```
+
+De pakketcontrole in `apps/web/tests/unit/webmanifesten.test.mjs` telt de oorspronkelijke
+buildwaarden en de verwijzingen na het verpakken. `apps/api/tests/unit/test_eigenaar_eenmaligheid.py`
+toetst lengtes 0, 1, 128 en 129 en een tweede gebruik van dezelfde eenmaligheids-ID.
 
 ## Voorstellen van een flow (S-P2-140, B01-008)
 
