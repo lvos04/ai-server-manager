@@ -191,6 +191,7 @@ test("diensten (H5): koppelcode + vingerafdruk + aftellen; simulator koppelt →
   await expect(dienst.locator('[data-status="healthy"]')).toHaveCount(0);
   // Contract 1.3 §4.4 (C1.3-ASM-07/16): de vaste leesscopes staan per dienst in de Hub-UI.
   await expect(dienst.getByTestId("dienst-scopes")).toContainText("catalogus.lezen");
+  await expect(dienst.getByTestId("dienst-scopes")).toContainText("werklast.lezen — NAS-belasting en AV1-encodeerstatus lezen");
   await expect(dienst.getByTestId("dienst-scopes")).not.toContainText("besluiten.lezen");
   // Koppelstatus zoals de dienst hem meldt: zonder gemeten adres eerlijk "onbekend", nooit "gekoppeld" gegokt.
   await dienst.getByTestId("koppelstatus-lezen").click();

@@ -12,7 +12,7 @@ import uuid
 from typing import Any
 
 import pytest
-from conftest import enroll_body, idem, login_as, make_user
+from conftest import dienstheaders, idem, login_as, make_user
 
 pytestmark = pytest.mark.integration
 
@@ -106,7 +106,7 @@ MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/adapterkoppelingen"): "admin",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}"): "kind",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}/huis"): "viewer",
-    ("GET", "/api/v1/adapterkoppelingen/{link_id}/mediaguard"): "viewer",
+    ("GET", "/api/v1/adapterkoppelingen/{link_id}/mediaguard"): VIEWER_OR_SERVICE,
     ("PATCH", "/api/v1/adapterkoppelingen/{link_id}"): "admin",
     ("DELETE", "/api/v1/adapterkoppelingen/{link_id}"): "admin",
     ("POST", "/api/v1/adapterkoppelingen/{link_id}/test"): "admin",
@@ -125,12 +125,12 @@ MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/monitoring/out-of-band/bevestiging"): "admin",
     ("GET", "/api/v1/monitoring/monitorplan"): "operator",
     ("POST", "/api/v1/monitoring/monitorplan/{app_id}/bevestiging"): "admin",
-    ("GET", "/api/v1/observability/nas"): "viewer",
+    ("GET", "/api/v1/observability/nas"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/kosten"): "viewer",
     ("GET", "/api/v1/kosten/budget"): "viewer",
     ("PUT", "/api/v1/kosten/budget"): "admin",
-    ("GET", "/api/v1/metrics/series"): "viewer",
-    ("GET", "/api/v1/metrics/query"): "viewer",
+    ("GET", "/api/v1/metrics/series"): VIEWER_OR_SERVICE,
+    ("GET", "/api/v1/metrics/query"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/alerts"): "viewer",
     ("POST", "/api/v1/alerts/{alert_id}/snooze"): "operator",
     ("GET", "/api/v1/alerts/rules"): "viewer",
@@ -267,23 +267,12 @@ def test_zonder_aanmelding_401_op_elke_niet_publieke_route(client: Any) -> None:
         assert r.status_code == 401, f"{method} {path} met vervalst token: {r.status_code}"
 
 
-def _service_token(admin: Any) -> str:
-    r = admin.post("/api/v1/services/enrollment-tokens", json={"app_id": "home-control-hub"})
-    assert r.status_code == 201, r.text
-    r = admin.post(
-        "/api/v1/services/enroll",
-        json=enroll_body("home-control-hub", token=r.json()["enrollment_token"]),
-    )
-    assert r.status_code == 200, r.text
-    return str(r.json()["service_token"])
-
-
 def test_rol_onder_minimum_krijgt_403_en_dienst_versus_gebruiker(admin: Any, app: Any) -> None:
     for role in ("kind", "viewer", "operator"):
         make_user(admin, f"rol-{role}", role)
     clients = {role: login_as(app, f"rol-{role}") for role in ("kind", "viewer", "operator")}
     clients["admin"] = admin
-    svc_headers = {"Authorization": f"Bearer {_service_token(admin)}"}
+    svc_headers = dienstheaders(admin, "home-control-hub")
 
     for (method, path), need in sorted(MATRIX.items()):
         if need == PUBLIC:
@@ -323,13 +312,9 @@ def test_vaste_scopes_per_dienst(admin: Any, app: Any) -> None:
     """C1.3-ASM-07: inventaris.lezen voor appstore-en-fork en jelly-leon-platform; home-control-hub niet; besluiten en
     backup.self voor geen enkele dienst. Een 403 scope_ontbreekt is geen intrekking: het token blijft geldig."""
 
-    def token(app_id: str) -> dict[str, str]:
-        r = admin.post("/api/v1/services/enrollment-tokens", json={"app_id": app_id})
-        r = admin.post("/api/v1/services/enroll", json=enroll_body(app_id, token=r.json()["enrollment_token"]))
-        assert r.status_code == 200, r.text
-        return {"Authorization": f"Bearer {r.json()['service_token']}"}
-
-    asf, jlp, hch = token("appstore-en-fork"), token("jelly-leon-platform"), token("home-control-hub")
+    asf = dienstheaders(admin, "appstore-en-fork")
+    jlp = dienstheaders(admin, "jelly-leon-platform")
+    hch = dienstheaders(admin, "home-control-hub")
     path = "/api/v1/catalog/availability?train=stable&app=ix-app&version=1.4.8"
     for hdr in (jlp, hch):
         assert admin.get(path, headers=hdr).json()["beschikbaar"] == "onbekend"
@@ -353,4 +338,36 @@ def test_vaste_scopes_per_dienst(admin: Any, app: Any) -> None:
     items = {i["app_id"]: i for i in admin.get("/api/v1/services").json()["items"]}
     assert items["appstore-en-fork"]["scopes"] == ["inventaris.lezen"]
     assert items["jelly-leon-platform"]["scopes"] == ["catalogus.lezen", "inventaris.lezen"]
-    assert items["home-control-hub"]["scopes"] == ["catalogus.lezen"]
+    assert items["home-control-hub"]["scopes"] == ["catalogus.lezen", "werklast.lezen"]
+
+
+def test_werklast_alleen_voor_actieve_dienst_en_vier_leesroutes(admin: Any, app: Any) -> None:
+    from fastapi.testclient import TestClient
+
+    paden = (
+        "/api/v1/observability/nas",
+        "/api/v1/metrics/series",
+        "/api/v1/metrics/query?series=1",
+        f"/api/v1/adapterkoppelingen/{uuid.uuid4()}/mediaguard",
+    )
+    ander = dienstheaders(admin, "jelly-leon-platform")
+    with TestClient(app, base_url="https://testserver", headers=dienstheaders(admin, "home-control-hub")) as dienst:
+        leeg = dienst.get("/api/v1/observability/nas").json()
+        assert leeg["items"] == [] and set(leeg["onbekend"]) == {
+            "cpu.gebruik",
+            "geheugen.beschikbaar_pct",
+            "gpu.gebruik",
+        }
+        for pad in paden:
+            r = admin.get(pad, headers=ander)
+            assert r.status_code == 403 and r.json()["details"] == {"vereiste_scope": "werklast.lezen"}
+            for methode in ("POST", "PUT", "PATCH", "DELETE"):
+                assert dienst.request(methode, pad).status_code == 405
+        for pad in ("/api/v1/inventory/pools", "/api/v1/adapterkoppelingen", "/api/v1/audit"):
+            assert dienst.get(pad).status_code == 403
+        assert dienst.post("/api/v1/inventory/refresh", headers=idem()).status_code == 403
+        registratie = dienst.get("/api/v1/services/self").json()["service_id"]
+        assert admin.post(f"/api/v1/services/{registratie}/revoke", headers=idem()).status_code == 200
+        for pad in paden:
+            r = dienst.get(pad)
+            assert r.status_code == 401 and r.json()["details"] == {"reason": "revoked"}

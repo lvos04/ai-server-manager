@@ -230,3 +230,15 @@ def enroll_body(
     if code is not None:
         body["pairing_code"] = code
     return body
+
+
+def dienstheaders(admin: Any, app_id: str) -> dict[str, str]:
+    """Schrijf een testdienst in via de Hub en geef zijn Bearer-header terug."""
+    grant = admin.post("/api/v1/services/enrollment-tokens", json={"app_id": app_id})
+    assert grant.status_code == 201
+    r = admin.post(
+        "/api/v1/services/enroll",
+        json=enroll_body(app_id, token=grant.json()["enrollment_token"]),
+    )
+    assert r.status_code == 200
+    return {"Authorization": f"Bearer {r.json()['service_token']}"}

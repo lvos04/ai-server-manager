@@ -341,6 +341,165 @@
         "title": "BackupReading",
         "type": "object"
       },
+      "Belastingspunten": {
+        "additionalProperties": false,
+        "properties": {
+          "afgekapt": {
+            "title": "Afgekapt",
+            "type": "boolean"
+          },
+          "punten": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RuwBelastingspunt"
+                },
+                {
+                  "$ref": "#/components/schemas/SamengevatBelastingspunt"
+                }
+              ]
+            },
+            "title": "Punten",
+            "type": "array"
+          },
+          "reeks": {
+            "$ref": "#/components/schemas/Belastingsreeks"
+          },
+          "resolutie": {
+            "enum": [
+              "ruw",
+              "5m",
+              "1u"
+            ],
+            "title": "Resolutie",
+            "type": "string"
+          },
+          "tot": {
+            "title": "Tot",
+            "type": "string"
+          },
+          "van": {
+            "title": "Van",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reeks",
+          "van",
+          "tot",
+          "resolutie",
+          "punten",
+          "afgekapt"
+        ],
+        "title": "Belastingspunten",
+        "type": "object"
+      },
+      "Belastingsreeks": {
+        "additionalProperties": false,
+        "properties": {
+          "bron": {
+            "enum": [
+              "truenas.reporting.realtime",
+              "beszel"
+            ],
+            "title": "Bron",
+            "type": "string"
+          },
+          "eenheid": {
+            "const": "%",
+            "default": "%",
+            "title": "Eenheid",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "laatste_waarde": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Laatste Waarde"
+          },
+          "metriek": {
+            "enum": [
+              "cpu.gebruik",
+              "geheugen.beschikbaar_pct",
+              "gpu.gebruik"
+            ],
+            "title": "Metriek",
+            "type": "string"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "metriek",
+          "bron",
+          "status",
+          "laatste_waarde",
+          "observed_at"
+        ],
+        "title": "Belastingsreeks",
+        "type": "object"
+      },
+      "Belastingsreeksen": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Belastingsreeks"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "observed_at"
+        ],
+        "title": "Belastingsreeksen",
+        "type": "object"
+      },
       "CatalogPin": {
         "additionalProperties": false,
         "properties": {
@@ -985,6 +1144,89 @@
           "media-source-optimizer"
         ],
         "type": "string"
+      },
+      "Encodeerbaan": {
+        "additionalProperties": false,
+        "properties": {
+          "lane": {
+            "enum": [
+              "cpu",
+              "gpu"
+            ],
+            "title": "Lane",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "running": {
+            "minimum": 0.0,
+            "title": "Running",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lane",
+          "running",
+          "paused"
+        ],
+        "title": "Encodeerbaan",
+        "type": "object"
+      },
+      "Encodeerstatus": {
+        "additionalProperties": false,
+        "properties": {
+          "banen": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Encodeerbaan"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banen"
+          },
+          "max_age_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Age S"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "status": {
+            "enum": [
+              "gemeten",
+              "onbekend"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Encodeerstatus",
+        "type": "object"
       },
       "EnrollIn": {
         "additionalProperties": false,
@@ -2553,6 +2795,41 @@
         "title": "MyHouseTestReceipt",
         "type": "object"
       },
+      "NasBelasting": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Belastingsreeks"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "onbekend": {
+            "items": {
+              "enum": [
+                "cpu.gebruik",
+                "geheugen.beschikbaar_pct",
+                "gpu.gebruik"
+              ],
+              "type": "string"
+            },
+            "title": "Onbekend",
+            "type": "array"
+          },
+          "ttl_seconden": {
+            "title": "Ttl Seconden",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "onbekend",
+          "ttl_seconden"
+        ],
+        "title": "NasBelasting",
+        "type": "object"
+      },
       "Noodstop": {
         "properties": {
           "actief": {
@@ -4035,6 +4312,64 @@
           "terugdraaien"
         ],
         "title": "RunbookBron",
+        "type": "object"
+      },
+      "RuwBelastingspunt": {
+        "additionalProperties": false,
+        "properties": {
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          },
+          "waarde": {
+            "title": "Waarde",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ts",
+          "waarde"
+        ],
+        "title": "RuwBelastingspunt",
+        "type": "object"
+      },
+      "SamengevatBelastingspunt": {
+        "additionalProperties": false,
+        "properties": {
+          "gemiddelde": {
+            "title": "Gemiddelde",
+            "type": "number"
+          },
+          "laatste": {
+            "title": "Laatste",
+            "type": "number"
+          },
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "gemiddelde",
+          "min",
+          "max",
+          "laatste",
+          "n"
+        ],
+        "title": "SamengevatBelastingspunt",
         "type": "object"
       },
       "Scene": {
@@ -5554,6 +5889,11 @@
       }
     },
     "securitySchemes": {
+      "Diensttoken": {
+        "description": "Service-token van de ingeschreven dienst",
+        "scheme": "bearer",
+        "type": "http"
+      },
       "HubSessie": {
         "in": "cookie",
         "name": "hub_session",
@@ -6525,7 +6865,7 @@
     },
     "/api/v1/adapterkoppelingen/{link_id}/mediaguard": {
       "get": {
-        "description": "Vijf cijfers en de noodstop uit de MediaGuard-connector; bij twijfel `onbekend` met reden, nooit 0.",
+        "description": "De dienst leest alleen running en paused per CPU- en GPU-baan, met brontijd en geldigheid.",
         "operationId": "read_mediaguard_api_v1_adapterkoppelingen__link_id__mediaguard_get",
         "parameters": [
           {
@@ -6544,11 +6884,42 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Overzicht"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Overzicht"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Encodeerstatus"
+                    }
+                  ],
+                  "title": "Response Read Mediaguard Api V1 Adapterkoppelingen  Link Id  Mediaguard Get"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Encodeerstatus bij werklast.lezen. Kijkers ontvangen Overzicht."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Geen geldige sessie of actief service-token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Onvoldoende rol, ontbrekend leesrecht of vervallen doelbinding"
+          },
+          "404": {
+            "description": "Geen MediaGuard-koppeling met dit ID"
           },
           "422": {
             "content": {
@@ -6561,7 +6932,15 @@
             "description": "Unprocessable Entity"
           }
         },
-        "summary": "MediaGuard-overzicht lezen (alleen lezen)",
+        "security": [
+          {
+            "Diensttoken": []
+          },
+          {
+            "HubSessie": []
+          }
+        ],
+        "summary": "MediaGuard-overzicht voor een kijker of AV1-encodeerstatus voor home-control-hub",
         "tags": [
           "adapterkoppelingen"
         ]
@@ -11662,6 +12041,7 @@
     },
     "/api/v1/metrics/query": {
       "get": {
+        "description": "Met `werklast.lezen` moet series een ID uit de witte lijst zijn, ook voor historische aggregaten.",
         "operationId": "query_series_api_v1_metrics_query_get",
         "parameters": [
           {
@@ -11744,13 +12124,43 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Query Series Api V1 Metrics Query Get",
-                  "type": "object"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Belastingspunten"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ],
+                  "title": "Response 200 Query Series Api V1 Metrics Query Get"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Belastingspunten bij werklast.lezen"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Geen geldige sessie of actief service-token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Onvoldoende rol, ontbrekend leesrecht of vervallen doelbinding"
+          },
+          "404": {
+            "description": "Onbekende reeks of reeks buiten het leesrecht"
           },
           "422": {
             "content": {
@@ -11763,7 +12173,15 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Punten van één reeks (auto: ≤ 6 u ruw, ≤ 7 d per 5 min, anders per uur)",
+        "security": [
+          {
+            "Diensttoken": []
+          },
+          {
+            "HubSessie": []
+          }
+        ],
+        "summary": "Punten van één toegankelijke reeks (auto: ≤ 6 u ruw, ≤ 7 d per 5 min, anders per uur)",
         "tags": [
           "tijdreeksen"
         ]
@@ -11771,6 +12189,7 @@
     },
     "/api/v1/metrics/series": {
       "get": {
+        "description": "Bij `werklast.lezen` zijn alleen limit, cursor, onderwerp_type en metriek toegestaan.\nDe witte lijst geldt ook op vervolgpagina's en bij een aanvraag zonder filters.",
         "operationId": "list_series_api_v1_metrics_series_get",
         "parameters": [
           {
@@ -11879,13 +12298,40 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Series Api V1 Metrics Series Get",
-                  "type": "object"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Belastingsreeksen"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ],
+                  "title": "Response 200 List Series Api V1 Metrics Series Get"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Belastingsreeksen bij werklast.lezen"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Geen geldige sessie of actief service-token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Onvoldoende rol, ontbrekend leesrecht of vervallen doelbinding"
           },
           "422": {
             "content": {
@@ -11898,7 +12344,15 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Reeksen (onderwerp × metriek × bron) met laatste waarde, bron en veroudering",
+        "security": [
+          {
+            "Diensttoken": []
+          },
+          {
+            "HubSessie": []
+          }
+        ],
+        "summary": "Tijdreeksen voor een kijker of NAS-belastingsreeksen voor home-control-hub",
         "tags": [
           "tijdreeksen"
         ]
@@ -12838,22 +13292,58 @@
     },
     "/api/v1/observability/nas": {
       "get": {
+        "description": "De dienst vraagt zonder queryparameters. `onbekend` noemt elke metriek zonder verse waarde.",
         "operationId": "nas_api_v1_observability_nas_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Nas Api V1 Observability Nas Get",
-                  "type": "object"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NasBelasting"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ],
+                  "title": "Response 200 Nas Api V1 Observability Nas Get"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "NasBelasting bij werklast.lezen"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Geen geldige sessie of actief service-token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Onvoldoende rol, ontbrekend leesrecht of vervallen doelbinding"
           }
         },
-        "summary": "Live NAS-metingen met bron en observed_at; verouderd of zonder bron → unknown",
+        "security": [
+          {
+            "Diensttoken": []
+          },
+          {
+            "HubSessie": []
+          }
+        ],
+        "summary": "Live NAS-metingen voor een kijker of CPU-, geheugen- en GPU-belasting voor home-control-hub",
         "tags": [
           "observability"
         ]

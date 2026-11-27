@@ -74,6 +74,7 @@ const SCOPE_UITLEG: Record<string, string> = {
   "inventaris.lezen": "inventaris lezen (apps en appdetail)",
   "catalogus.lezen": "catalogusbeschikbaarheid lezen (route volgt in fase P2)",
   "besluiten.lezen": "besluiten lezen",
+  "werklast.lezen": "NAS-belasting en AV1-encodeerstatus lezen",
 };
 
 /** C1.3-ASM-16: de NL-melding komt van de dienst zelf (geen codes in de Hub-UI); onleesbaar = storing. */

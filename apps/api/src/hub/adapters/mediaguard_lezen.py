@@ -7,6 +7,7 @@ wordt niet opgevraagd: MediaGuard werkt daarbij een index bij en kan de download
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -80,8 +81,23 @@ class _Systeem(_Strikt):
 
 
 class _Baan(_Strikt):
-    lane: str
+    lane: Literal["cpu", "gpu"]
     running: Aantal
+
+
+class Encodeerbaan(_Baan):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    paused: bool
+
+
+class Encodeerstatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["gemeten", "onbekend"]
+    banen: list[Encodeerbaan] | None = None
+    observed_at: UtcDateTime | None = None
+    max_age_s: int | None = None
 
 
 class Cijfer(BaseModel):
@@ -230,6 +246,51 @@ def av1_cijfer(cijfer: Cijfer, body: dict[str, Any], items: list[dict[str, Any]]
     return Cijfer(status="gemeten", waarde=sum(b.running for b in banen), observed_at=cijfer.observed_at)
 
 
+def _leesaanbod(
+    bron: Bron, vault: Vault | None, cid: UUID
+) -> tuple[Callable[..., dict[str, Any]], list[str], dict[str, int]]:
+    lees = mediaguard_lezer(bron, vault, cid)
+    geldig = aanbod(lees("/connector/v1/discover"))
+    if geldig is None:
+        raise Bronfout("connectorversie niet bevestigd")
+    typen, termijnen = geldig
+    return lees, typen, termijnen
+
+
+def lees_encodeerstatus(
+    db: Session, settings: Settings, vault: Vault | None, row: AdapterLink, cid: UUID
+) -> Encodeerstatus:
+    """Alleen de twee AV1-banen. Een onvolledige of verlopen meting kan geen vrije baan melden."""
+    bron = Bron(db, settings, "mediaguard", row, None)
+    kind, limit = TYPES["av1"]
+    try:
+        lees, typen, termijnen = _leesaanbod(bron, vault, cid)
+        if kind not in typen:
+            return Encodeerstatus(status="onbekend")
+        body = lees("/connector/v1/items", query={"type": kind, "limit": str(limit)})
+    except (Bronfout, outbound.OutboundError):
+        return Encodeerstatus(status="onbekend")
+
+    now, termijn = utcnow(), grens(termijnen, kind)
+    cijfer, items = pagina(kind, body, now, termijn)
+    onbekend = Encodeerstatus(status="onbekend", observed_at=cijfer.observed_at, max_age_s=termijn)
+    if cijfer.status != "gemeten" or cijfer.observed_at is None or _volledig(cijfer, body) is not None:
+        return onbekend
+    try:
+        banen = [Encodeerbaan.model_validate({k: item.get(k) for k in ("lane", "running", "paused")}) for item in items]
+    except ValidationError:
+        return onbekend
+    if sorted(b.lane for b in banen) != ["cpu", "gpu"]:
+        return onbekend
+    oudste = cijfer.observed_at
+    for item in items:
+        tijd, fout = _tijd(item.get("observed_at"), now, termijn)
+        if tijd is None or fout:
+            return Encodeerstatus(status="onbekend", observed_at=tijd, max_age_s=termijn)
+        oudste = min(oudste, tijd)
+    return Encodeerstatus(status="gemeten", banen=banen, observed_at=oudste, max_age_s=termijn)
+
+
 def lees_overzicht(db: Session, settings: Settings, vault: Vault | None, row: AdapterLink, cid: UUID) -> Overzicht:
     bron = Bron(db, settings, "mediaguard", row, None)
     cijfers: dict[str, Cijfer] = {}
@@ -240,11 +301,7 @@ def lees_overzicht(db: Session, settings: Settings, vault: Vault | None, row: Ad
         return Cijfer(status="onbekend", reden=bron.leesfout(exc).reden)
 
     try:
-        lees = mediaguard_lezer(bron, vault, cid)
-        geldig = aanbod(lees("/connector/v1/discover"))
-        if geldig is None:
-            raise Bronfout("connectorversie niet bevestigd")
-        typen, termijnen = geldig
+        lees, typen, termijnen = _leesaanbod(bron, vault, cid)
     except (Bronfout, outbound.OutboundError) as exc:
         algemeen = fout(exc)
         cijfers = dict.fromkeys(TYPES, algemeen)

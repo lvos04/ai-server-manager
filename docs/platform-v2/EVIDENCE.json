@@ -513,7 +513,7 @@
     "id": "C1.4-ALG-01",
     "status": "Bezig",
     "validatie": "Unit-getest",
-    "bewijs": "apps/api/tests/unit/test_contract_pin.py controleert beide 1.4-documenten op hun vaste SHA-256 en de verwijzingen naar poolstatus.lezen.",
+    "bewijs": "apps/api/tests/unit/test_contract_pin.py controleert de vaste SHA-256 van beide 1.4-documenten. De test vergelijkt ook de vier GET-routes voor werklast.lezen met OpenAPI en controleert de antwoordvelden voor AV1-banen.",
     "blokkade": "",
     "opmerking": "De bron is vastgelegd. Het overnemen van de kopieën en pins per afnemende repo volgt in de orkestratie.",
     "repo": "ai-server-manager",

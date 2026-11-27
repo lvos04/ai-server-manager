@@ -9,15 +9,16 @@ orkestratie voor nieuwe kopieën), nooit een stille wijziging waarmee de kopieë
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
 
 PV2 = Path(__file__).resolve().parents[4] / "docs" / "platform-v2"
-BRON_COMMIT = "02f65746d30a29e192bc27343a33b32b9152aabd"
+BRON_COMMIT = "ffe1f83034504cef1752c949c271b96926581a70"
 PINS = {
-    "PLATFORM_CONTRACTEN.md": "1976152f65827308789aeb921b0d496927d5afba4858d35de5e25e9c6da7211b",
-    "CONTRACT_1.4_CONFORMITEIT.md": "d5fcd7cb477e96bb892f1f429ece9d3e8872cc0dc4dd926d02cf3879ae929112",
+    "PLATFORM_CONTRACTEN.md": "4ba592c018bc06b6734ab37048b3a829ab2431b07b55328f91ab31d3b38d5a44",
+    "CONTRACT_1.4_CONFORMITEIT.md": "416fc2f6312eaa34c5e5d06d9ea2a0ff22ac92cb47759d4d5a35c3f20377bd22",
     "CONTRACT_1.3_CONFORMITEIT.md": "b5ebba073a8fe8beb715d58e6760feae38e33ad445956d107e64840133dd7924",
 }
 
@@ -37,7 +38,35 @@ def test_kop_en_conformiteitslijst_horen_bij_elkaar() -> None:
     assert "CONTRACT_1.4_CONFORMITEIT.md" in contract
     lijst = (PV2 / "CONTRACT_1.4_CONFORMITEIT.md").read_text(encoding="utf-8")
     assert lijst.startswith("# Conformiteit met contract 1.4")
-    for punt in ("C1.4-ALG-01", "C1.4-ASM-01", "C1.4-MGU-01"):
+    for punt in ("C1.4-ALG-01", "C1.4-ASM-01", "C1.4-ASM-02", "C1.4-HCH-01", "C1.4-MGU-01"):
         assert lijst.count(punt) == 1
-    for onderdeel in ("poolstatus.lezen", "GET /api/v1/inventory/pools"):
+    for onderdeel in ("poolstatus.lezen", "GET /api/v1/inventory/pools", "werklast.lezen"):
         assert onderdeel in contract and onderdeel in lijst
+
+
+def test_werklast_openapi_en_contract_noemen_dezelfde_vier_dienstlezingen() -> None:
+    api = json.loads((PV2.parent / "openapi/hub-api.openapi.json").read_bytes())
+    contract = (PV2 / "PLATFORM_CONTRACTEN.md").read_text()
+    conformiteit = (PV2 / "CONTRACT_1.4_CONFORMITEIT.md").read_text()
+    verwacht = {
+        "/api/v1/observability/nas": "NasBelasting",
+        "/api/v1/metrics/series": "Belastingsreeksen",
+        "/api/v1/metrics/query": "Belastingspunten",
+        "/api/v1/adapterkoppelingen/{link_id}/mediaguard": "Encodeerstatus",
+    }
+    for pad, schema in verwacht.items():
+        assert f"GET {pad}" in contract and f"GET {pad}" in conformiteit
+        get = api["paths"][pad]["get"]
+        assert {"Diensttoken": []} in get["security"] and {"HubSessie": []} in get["security"]
+        antwoorden = get["responses"]
+        assert {"401", "403"} <= antwoorden.keys()
+        vormen = antwoorden["200"]["content"]["application/json"]["schema"]["anyOf"]
+        assert {"$ref": f"#/components/schemas/{schema}"} in vormen
+    velden = api["components"]["schemas"]
+    assert set(velden["Belastingsreeks"]["properties"]["metriek"]["enum"]) == {
+        "cpu.gebruik",
+        "geheugen.beschikbaar_pct",
+        "gpu.gebruik",
+    }
+    assert set(velden["Encodeerbaan"]["properties"]) == {"lane", "running", "paused"}
+    assert all(velden[naam]["additionalProperties"] is False for naam in (*verwacht.values(), "Encodeerbaan"))

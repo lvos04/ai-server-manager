@@ -10,7 +10,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-from conftest import enroll_body, idem, login_as, make_user
+from conftest import dienstheaders, enroll_body, idem, login_as, make_user
 from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import event, select, text, update
@@ -173,6 +173,9 @@ def test_poolleesrecht_uitgifte_lezen_en_intrekken(admin: Any, app: Any, doel: d
             "/api/v1/inventory",
             "/api/v1/inventory/datasets",
             "/api/v1/observability/nas",
+            "/api/v1/metrics/series",
+            "/api/v1/metrics/query?series=1",
+            f"{koppeling}/mediaguard",
             "/api/v1/ai/providers",
             "/api/v1/apps",
             "/api/v1/services/self",
@@ -2560,6 +2563,66 @@ def mgbron(admin, app, doel, monkeypatch):
     return f"{ROUTE}/{link}/mediaguard", antwoorden, spoor, tijd, prive
 
 
+def test_werklast_leest_uitsluitend_de_av1_banen(admin, app, mgbron):
+    pad, antwoorden, spoor, tijd, prive = mgbron
+    link_id = pad.split("/")[-2]
+    pagina = antwoorden["av1_lanes"]
+    gemeten = iso(utcnow() - timedelta(seconds=15))
+    for item in pagina["items"]:
+        item.update(observed_at=gemeten, paused=item["lane"] == "gpu", wachtrede=prive)
+    antwoorden["/connector/v1/discover"]["limits"] = {"max_age_s": {"av1_lanes": 60}}
+    with TestClient(app, base_url="https://testserver", headers=dienstheaders(admin, "home-control-hub")) as dienst:
+        registratie = dienst.get("/api/v1/services/self").json()["service_id"]
+        r = dienst.get(pad)
+        assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+        assert r.json() == {
+            "status": "gemeten",
+            "observed_at": gemeten,
+            "max_age_s": 60,
+            "banen": [{"lane": "cpu", "running": 1, "paused": False}, {"lane": "gpu", "running": 3, "paused": True}],
+        }
+        assert prive not in r.text
+        assert [(p, q) for p, q, _ in spoor] == [
+            ("/api/v1/auth/me", None),
+            ("/connector/v1/discover", None),
+            ("/connector/v1/items", {"type": "av1_lanes", "limit": "200"}),
+        ]
+        assert {str(cid) for _, _, cid in spoor} == {r.headers["X-Trace-Id"]}
+        with app.state.sessionmaker() as db:
+            e = db.scalars(select(AuditEvent).where(AuditEvent.trace_id == r.headers["X-Trace-Id"])).one()
+            assert (e.action, e.actor_type, e.actor_id, e.target_id) == (
+                "mediaguard.encoding.read",
+                "service",
+                "home-control-hub",
+                registratie,
+            )
+            assert e.details == {"scope": "werklast.lezen", "link_id": link_id}
+
+        # Een lezende dienst mag de koppeling of brongegevens niet opvragen of wijzigen.
+        spoor.clear()
+        assert dienst.get(pad, params={"type": "wanted"}).status_code == 422
+        assert dienst.get(f"{ROUTE}/{link_id}").status_code == 403
+        assert dienst.delete(f"{ROUTE}/{link_id}", headers=idem()).status_code == 403
+        assert not spoor
+        for item in pagina["items"]:
+            item["running"] = 0
+        assert all(b["running"] == 0 for b in dienst.get(pad).json()["banen"])
+        pagina["items"][0]["paused"] = prive
+        assert dienst.get(pad).json() == {"status": "onbekend", "banen": None, "observed_at": tijd, "max_age_s": 60}
+        pagina["items"][0].update(paused=False, observed_at=iso(utcnow() - timedelta(minutes=5)))
+        assert dienst.get(pad).json()["banen"] is None
+        antwoorden["av1_lanes"] = outbound.Response(503, b"")
+        assert dienst.get(pad).json()["status"] == "onbekend"
+
+        spoor.clear()
+        with app.state.sessionmaker.begin() as db:
+            _bewaar_apps(db, {ANDERE_APP_ID: (443, 8443)})
+        assert dienst.get(pad).status_code == 403
+        assert admin.delete(f"{ROUTE}/{link_id}", headers=idem()).status_code == 200
+        assert dienst.get(pad).status_code == 404
+        assert not spoor
+
+
 def test_mediaguard_overzicht_als_kijker(admin, app, mgbron, caplog):
     pad, _, spoor, tijd, prive = mgbron
     make_user(admin, "mgkijker", "viewer")
@@ -2798,6 +2861,11 @@ def test_mediaguard_overzicht_alleen_voor_mediaguard(admin, app, settings, doel,
     link = admin.post(ROUTE, json=mso, headers=idem()).json()["id"]
     monkeypatch.setattr(outbound, "request", Mock(side_effect=AssertionError("geen bronverzoek")))
     assert admin.get(f"{ROUTE}/{link}/mediaguard").status_code == 404
+    hch = dienstheaders(admin, "home-control-hub")
+    ander = admin.get(f"{ROUTE}/{link}/mediaguard", headers=hch)
+    ontbreekt = admin.get(f"{ROUTE}/{uuid.uuid4()}/mediaguard", headers=hch)
+    assert ander.status_code == ontbreekt.status_code == 404
+    assert ander.json()["message"] == ontbreekt.json()["message"]
 
 
 def test_backupdekking_herstelrapport_uitval_en_oude_herhaling(admin, app, settings, mgbron, periodic_run, caplog):

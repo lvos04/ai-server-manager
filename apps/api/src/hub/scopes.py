@@ -6,6 +6,7 @@ intrekking (§3.8). Nooit geheimen via deze routes.
 
 - ``inventaris.lezen``: ``GET /api/v1/apps`` en ``GET /api/v1/apps/{id}`` (gepagineerd over een momentopname, §5).
 - ``catalogus.lezen``: ``GET /api/v1/catalog/availability`` voor één vastgezette versie (§4.4, M3).
+- ``werklast.lezen`` (1.4): NAS-belasting en AV1-encodeerstatus voor de dagplanner van home-control-hub.
 - ``poolstatus.lezen`` (1.4): uitsluitend per bevestigde MediaGuard-adapter; de algemene diensttokens krijgen dit
   recht niet via de vaste tabel hieronder.
 - ``besluiten.lezen``: ``GET /connector/v1/items?type=decision`` — standaard aan **geen** dienst (K6: gemeten leest geen
@@ -21,11 +22,13 @@ INVENTARIS_LEZEN = "inventaris.lezen"
 CATALOGUS_LEZEN = "catalogus.lezen"
 BESLUITEN_LEZEN = "besluiten.lezen"
 POOLSTATUS_LEZEN = "poolstatus.lezen"
+WERKLAST_LEZEN = "werklast.lezen"
 
 ALLE_SCOPES: dict[str, str] = {
     INVENTARIS_LEZEN: "Inventaris lezen: GET /api/v1/apps en /api/v1/apps/{id}",
     CATALOGUS_LEZEN: "Catalogusbeschikbaarheid lezen: GET /api/v1/catalog/availability",
     BESLUITEN_LEZEN: "Besluiten lezen: GET /connector/v1/items?type=decision (standaard aan geen enkele dienst)",
+    WERKLAST_LEZEN: "NAS-belasting en AV1-encodeerstatus lezen (home-control-hub)",
     POOLSTATUS_LEZEN: "Poolstatus lezen: GET /api/v1/inventory/pools (per MediaGuard-koppeling toegekend)",
 }
 
@@ -33,7 +36,7 @@ ALLE_SCOPES: dict[str, str] = {
 SERVICE_SCOPES: dict[str, frozenset[str]] = {
     "appstore-en-fork": frozenset({INVENTARIS_LEZEN}),
     "jelly-leon-platform": frozenset({INVENTARIS_LEZEN, CATALOGUS_LEZEN}),
-    "home-control-hub": frozenset({CATALOGUS_LEZEN}),
+    "home-control-hub": frozenset({CATALOGUS_LEZEN, WERKLAST_LEZEN}),
 }
 
 

@@ -10,12 +10,12 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from cryptography.exceptions import InvalidTag
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import select, update
 
-from hub import audit
+from hub import audit, werklast
 from hub.adapters import basis, mediaguard, mediaguard_lezen, mso, my_house
 from hub.adapters.binding import (
     binding_is_current,
@@ -29,7 +29,7 @@ from hub.adapters.health import stored_health
 from hub.backup.appdekking import Meting, huisrapport
 from hub.config import Settings
 from hub.deps import DB, Admin, AnyUser, Cursor, Idem, Limit, Principal, SettingsDep, Viewer, get_vault
-from hub.errors import ErrorResponse, HubError
+from hub.errors import ErrorResponse, HubError, trace_id_of
 from hub.events.envelope import emit
 from hub.incidents.rules import ADAPTER_HEALTH_FAILED, ADAPTER_HEALTH_RECOVERED, adapter_health_transition
 from hub.inventory.store import kind_state
@@ -539,15 +539,37 @@ def read_house(
     return snapshot
 
 
-@router.get("/{link_id}/mediaguard", summary="MediaGuard-overzicht lezen (alleen lezen)")
+@router.get(
+    "/{link_id}/mediaguard",
+    summary="MediaGuard-overzicht voor een kijker of AV1-encodeerstatus voor home-control-hub",
+    dependencies=werklast.BEVEILIGING,
+    responses={
+        **werklast.FOUTEN,
+        200: {"description": "Encodeerstatus bij werklast.lezen. Kijkers ontvangen Overzicht."},
+        404: {"description": "Geen MediaGuard-koppeling met dit ID"},
+    },
+)
 def read_mediaguard(
-    link_id: uuid.UUID, db: DB, _: Viewer, response: Response, settings: SettingsDep, vault: VaultDep
-) -> mediaguard_lezen.Overzicht:
-    """Vijf cijfers en de noodstop uit de MediaGuard-connector; bij twijfel `onbekend` met reden, nooit 0."""
-    row = _link(db, link_id)
-    if row.app_id != mediaguard.APP_ID:
+    link_id: uuid.UUID,
+    request: Request,
+    db: DB,
+    principal: werklast.Lezer,
+    response: Response,
+    settings: SettingsDep,
+    vault: VaultDep,
+) -> mediaguard_lezen.Overzicht | mediaguard_lezen.Encodeerstatus:
+    """De dienst leest alleen running en paused per CPU- en GPU-baan, met brontijd en geldigheid."""
+    row = db.scalar(select(AdapterLink).where(AdapterLink.id == link_id, AdapterLink.app_id == mediaguard.APP_ID))
+    if row is None:
         raise HubError(404, "not_found", "Geen MediaGuard-koppeling gevonden.")
     response.headers["Cache-Control"] = "no-store"
+    if principal.kind == "service":
+        werklast.toets_parameters(request)
+        if not confirmed_binding(db, settings, row, current_target(db)):
+            raise HubError(403, "forbidden", "De MediaGuard-koppeling kan niet worden bevestigd.")
+        meting = mediaguard_lezen.lees_encodeerstatus(db, settings, vault, row, uuid.UUID(trace_id_of(request)))
+        werklast.registreer(db, request, principal, "mediaguard.encoding.read", link_id=str(link_id))
+        return meting
     return mediaguard_lezen.lees_overzicht(db, settings, vault, row, uuid.uuid4())
 
 
