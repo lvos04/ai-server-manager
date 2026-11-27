@@ -112,6 +112,10 @@ MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/actions/{request_id}/open-in-mso"): "viewer",
     ("GET", "/api/v1/adapterkoppelingen"): "kind",
     ("GET", "/api/v1/adapterkoppelingen/my-house"): "viewer",
+    ("GET", "/api/v1/adapterkoppelingen/jelly-leon/registraties"): "admin",
+    ("GET", "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/bibliotheek"): "viewer",
+    ("GET", "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/items"): "viewer",
+    ("GET", "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/evidence/{bewijs_id}"): "viewer",
     ("POST", "/api/v1/adapterkoppelingen"): "admin",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}"): "kind",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}/huis"): "viewer",
@@ -250,6 +254,8 @@ def _call(client: Any, method: str, path: str, headers: dict[str, str] | None = 
         kwargs["json"] = {}
     if path == "/connector/v1/items":
         path += "?type=decision"
+    elif path.endswith("/jelly-leon/items"):
+        path += "?type=backups"
     return client.request(method, _url(path), **kwargs)
 
 

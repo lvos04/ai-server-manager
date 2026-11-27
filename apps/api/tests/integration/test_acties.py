@@ -982,6 +982,7 @@ def test_vrije_afwijzing_wordt_als_vaste_code_bewaard_en_teruggelezen(stack: Sta
         assert audit.details["reden_code"] == "overig" and reden not in str(audit.details)
 
 
+@pytest.mark.usefixtures("oude_cataloguspreview")
 def test_geheime_sleutel_direct_onder_de_waarden_van_een_catalogusapp_staat_er_als_sterretjes(stack: Stack) -> None:
     """S-P2-040, herstelronde 2 (R-VEILIG-5; ADR-0030 besluit 32): een waarde onder een geheim-achtige sleutel staat er
     als ``***``, ook als die sleutel direct onder ``values`` van een catalogusapp staat; in het antwoord op het

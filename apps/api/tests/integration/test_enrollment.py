@@ -177,7 +177,7 @@ def test_geen_herhaling_na_verlopen_of_intrekken(admin: Any, app: Any, clean_db:
     ],
 )
 def test_verzoek_met_fout_veld_geeft_422(admin: Any, app: Any, change: dict[str, Any], veld: str) -> None:
-    body = enroll_body("jelly-leon", token=_token(admin, "jelly-leon")) | change
+    body = enroll_body("jelly-leon-platform", token=_token(admin)) | change
     r = _anon(app).post("/api/v1/services/enroll", json=body)
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "validation_error"
@@ -191,14 +191,14 @@ def test_verzoek_met_fout_veld_geeft_422(admin: Any, app: Any, change: dict[str,
 
 @pytest.mark.parametrize("missing", ["version", "base_url", "public_key_jwk", "app_id"])
 def test_verplichte_velden(admin: Any, app: Any, missing: str) -> None:
-    body = enroll_body("jelly-leon", token=_token(admin, "jelly-leon"))
+    body = enroll_body("jelly-leon-platform", token=_token(admin))
     body.pop(missing)
     assert _anon(app).post("/api/v1/services/enroll", json=body).status_code == 422
 
 
 def test_jwk_strikt(admin: Any, app: Any) -> None:
     anon = _anon(app)
-    tok = _token(admin, "jelly-leon")
+    tok = _token(admin)
     good = service_jwk()
     other = service_jwk()
     for bad in (
@@ -215,11 +215,11 @@ def test_jwk_strikt(admin: Any, app: Any) -> None:
         {"kty": "OKP", "crv": "Ed25519"},
         {**good, "x": 12},
     ):
-        r = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token=tok, jwk=bad))  # type: ignore[arg-type]
+        r = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=tok, jwk=bad))  # type: ignore[arg-type]
         assert r.status_code == 422, (bad, r.text)
     # kid mag ontbreken; de Hub berekent en bewaart de thumbprint
     no_kid = {k: v for k, v in good.items() if k != "kid"}
-    r = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token=tok, jwk=no_kid))
+    r = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=tok, jwk=no_kid))
     assert r.status_code == 200, r.text
     stored = admin.get("/api/v1/services").json()["items"][0]["public_key_jwk"]
     assert stored == good
@@ -227,16 +227,18 @@ def test_jwk_strikt(admin: Any, app: Any) -> None:
 
 def test_precies_een_geheim_en_koppelcodeformaat(admin: Any, app: Any) -> None:
     anon = _anon(app)
-    tok = _token(admin, "jelly-leon")
-    code = admin.post("/api/v1/services/pairing-codes", json={"app_id": "jelly-leon"}).json()["koppelcode"]
-    assert anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon")).status_code == 422
-    both = enroll_body("jelly-leon", token=tok, code=code)
+    tok = _token(admin)
+    code = admin.post("/api/v1/services/pairing-codes", json={"app_id": "jelly-leon-platform"}).json()["koppelcode"]
+    assert anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform")).status_code == 422
+    both = enroll_body("jelly-leon-platform", token=tok, code=code)
     assert anon.post("/api/v1/services/enroll", json=both).status_code == 422
     for bad in ("ABCD-EFGH-JKM", "ABCD-EFGH-JKMNP", "UUUU-UUUU-UUUU", "", "A" * 33):
-        r = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", code=bad))
+        r = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", code=bad))
         assert r.status_code == 422, bad
     # 422 telt niet mee voor de rate-limit en gebruikt de code niet: daarna slaagt hij gewoon (genormaliseerd).
-    ok = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", code=code.lower().replace("-", " ")))
+    ok = anon.post(
+        "/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", code=code.lower().replace("-", " "))
+    )
     assert ok.status_code == 200, ok.text
 
 
@@ -263,6 +265,35 @@ def test_koppelcode_en_executor(admin: Any, app: Any, settings: Any) -> None:
     assert admin.post("/api/v1/services/pairing-codes", json={"app_id": "ai-server-manager"}).status_code == 422
 
 
+def test_oude_pluginregistratie_geeft_geen_enrollment_of_inkomend_dienstrecht(
+    admin: Any, app: Any, clean_db: str
+) -> None:
+    """Een grant en token van vóór de overstap op pollen geven de plugin geen inkomende toegang."""
+    anon = _anon(app)
+    gebruikt, ongebruikt = _token(admin), _token(admin)
+    jwk = service_jwk()
+    res = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=gebruikt, jwk=jwk))
+    assert res.status_code == 200
+    diensttoken = res.json()["service_token"]
+    with psycopg.connect(clean_db) as conn:
+        # Geef de lokaal aangemaakte historische rijen de oude pluginidentiteit.
+        assert (
+            conn.execute(
+                "UPDATE enrollment_grant SET app_id = 'jelly-leon' WHERE app_id = 'jelly-leon-platform'"
+            ).rowcount
+            == 2
+        )
+        assert (
+            conn.execute("UPDATE service SET app_id = 'jelly-leon' WHERE app_id = 'jelly-leon-platform'").rowcount == 1
+        )
+    for token in (gebruikt, ongebruikt):
+        geweigerd = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token=token, jwk=jwk))
+        assert geweigerd.status_code == 401 and geweigerd.json()["code"] == "invalid_enrollment"
+    assert anon.get("/api/v1/services/self", headers=_bearer(diensttoken)).status_code == 401
+    with psycopg.connect(clean_db) as conn:
+        assert conn.execute("SELECT count(*) FROM service_token").fetchone() == (1,)
+
+
 def test_verkeerde_app_en_verlopen_token(admin: Any, app: Any, clean_db: str) -> None:
     anon = _anon(app)
     tok = _token(admin, "home-control-hub")
@@ -278,15 +309,15 @@ def test_verkeerde_app_en_verlopen_token(admin: Any, app: Any, clean_db: str) ->
 def test_rate_limit_per_bron_ip_met_retry_after(admin: Any, app: Any) -> None:
     attacker, other = _anon(app, documentatieadres(66)), _anon(app, documentatieadres(67))
     for _ in range(10):
-        r = attacker.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token="enr_" + "C" * 43))
+        r = attacker.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token="enr_" + "C" * 43))
         assert r.status_code == 401
     # 422 telt niet mee, maar ook een geldige poging krijgt nu 429 met Retry-After (nooit eerder opnieuw)
-    tok = _token(admin, "jelly-leon")
-    r = attacker.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token=tok))
+    tok = _token(admin)
+    r = attacker.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=tok))
     assert r.status_code == 429 and r.json()["code"] == "rate_limited"
     assert 1 <= int(r.headers["Retry-After"]) <= 900
     # Een ander bron-IP heeft een eigen teller; een geslaagde enrollment wist die teller.
-    assert other.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token=tok)).status_code == 200
+    assert other.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=tok)).status_code == 200
 
 
 def test_rotatie_oud_token_vervalt_10_min_na_eerste_gebruik(admin: Any, app: Any, clean_db: str, settings: Any) -> None:
@@ -334,7 +365,7 @@ def test_rotatie_oud_token_vervalt_10_min_na_eerste_gebruik(admin: Any, app: Any
 
 def test_rotatie_aanvragen_door_beheerder_geeft_202_zonder_token(admin: Any, app: Any) -> None:
     anon = _anon(app)
-    svc = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token=_token(admin, "jelly-leon"))).json()
+    svc = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=_token(admin))).json()
     tok = svc["service_token"]
     assert admin.post(f"/api/v1/services/{svc['service_id']}/rotate").status_code == 400  # Idempotency-Key verplicht
     key = idem()
@@ -355,7 +386,7 @@ def test_rotatie_aanvragen_door_beheerder_geeft_202_zonder_token(admin: Any, app
 
 def test_rotatie_melding_na_180_dagen(admin: Any, app: Any, clean_db: str) -> None:
     anon = _anon(app)
-    anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon", token=_token(admin, "jelly-leon")))
+    anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=_token(admin)))
     with psycopg.connect(clean_db, autocommit=True) as conn:
         conn.execute("UPDATE service_token SET created_at = now() - interval '181 days'")
     rot = admin.get("/api/v1/services").json()["items"][0]["rotatie"]
@@ -365,12 +396,8 @@ def test_rotatie_melding_na_180_dagen(admin: Any, app: Any, clean_db: str) -> No
 
 def test_intrekken_en_herinschrijving(admin: Any, app: Any) -> None:
     anon = _anon(app)
-    first = anon.post(
-        "/api/v1/services/enroll", json=enroll_body("jelly-leon", token=_token(admin, "jelly-leon"))
-    ).json()
-    second = anon.post(
-        "/api/v1/services/enroll", json=enroll_body("jelly-leon", token=_token(admin, "jelly-leon"))
-    ).json()
+    first = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=_token(admin))).json()
+    second = anon.post("/api/v1/services/enroll", json=enroll_body("jelly-leon-platform", token=_token(admin))).json()
     assert second["service_id"] == first["service_id"]  # service_id blijft gelijk bij opnieuw koppelen
     # 1.3 §3.6: het oude token blijft geldig tot het eerste gebruik van het nieuwe (geen Hub-Token-Rotation).
     old = anon.get("/connector/v1/discover", headers=_bearer(first["service_token"]))
