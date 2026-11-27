@@ -4045,6 +4045,41 @@
         "title": "QuietHours",
         "type": "object"
       },
+      "Rapport": {
+        "additionalProperties": false,
+        "properties": {
+          "commit": {
+            "pattern": "^[a-f0-9]{40}$",
+            "title": "Commit",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "toetsen": {
+            "items": {
+              "$ref": "#/components/schemas/Toets"
+            },
+            "title": "Toetsen",
+            "type": "array"
+          },
+          "versie": {
+            "maxLength": 32,
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+            "title": "Versie",
+            "type": "string"
+          }
+        },
+        "required": [
+          "versie",
+          "commit",
+          "observed_at",
+          "toetsen"
+        ],
+        "title": "Rapport",
+        "type": "object"
+      },
       "Readings": {
         "properties": {
           "av1": {
@@ -4276,6 +4311,57 @@
           "reden"
         ],
         "title": "RejectIn",
+        "type": "object"
+      },
+      "ReleaseStand": {
+        "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "rapport": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rapport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "default": "onbekend",
+            "enum": [
+              "onbekend",
+              "geblokkeerd",
+              "getoetst"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "versie": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versie"
+          }
+        },
+        "title": "ReleaseStand",
         "type": "object"
       },
       "RestoreTestIn": {
@@ -5852,6 +5938,44 @@
           "na_laatste_dag"
         ],
         "title": "Tijdvak",
+        "type": "object"
+      },
+      "Toets": {
+        "additionalProperties": false,
+        "properties": {
+          "aantal": {
+            "minimum": 0.0,
+            "title": "Aantal",
+            "type": "integer"
+          },
+          "categorie": {
+            "enum": [
+              "EX17",
+              "EX18",
+              "EX19",
+              "EX20",
+              "EX21",
+              "EX27"
+            ],
+            "title": "Categorie",
+            "type": "string"
+          },
+          "uitkomst": {
+            "enum": [
+              "in_orde",
+              "afwijking",
+              "onvolledig"
+            ],
+            "title": "Uitkomst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "categorie",
+          "uitkomst",
+          "aantal"
+        ],
+        "title": "Toets",
         "type": "object"
       },
       "TrueNasAppIn": {
@@ -8729,6 +8853,27 @@
           }
         },
         "summary": "Stel een geteste update voor via de pre-updatepoort",
+        "tags": [
+          "AI-diagnose"
+        ]
+      }
+    },
+    "/api/v1/ai/veiligheidsrapport": {
+      "get": {
+        "operationId": "lees_veiligheidsrapport_api_v1_ai_veiligheidsrapport_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseStand"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Kritieke veiligheidstoetsen van de draaiende release",
         "tags": [
           "AI-diagnose"
         ]

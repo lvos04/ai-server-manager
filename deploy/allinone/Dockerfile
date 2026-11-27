@@ -79,6 +79,10 @@ COPY --from=pg /out/pg/lib /usr/lib/postgresql/16
 COPY --from=pg /out/pg/share /usr/share/postgresql/16
 COPY --from=pg /out/lib /opt/pglibs
 COPY --from=build /install /usr/local
+COPY --chown=0:0 --chmod=0444 deploy/allinone/veiligheidsbewijs/ /usr/local/share/asm/veiligheid/
+COPY --chown=0:0 --chmod=0444 VERSION /usr/local/share/asm/veiligheid/versie
+RUN printf '%s\n' "$REVISION" > /usr/local/share/asm/veiligheid/commit \
+    && chmod 0444 /usr/local/share/asm/veiligheid/commit && chmod 0555 /usr/local/share/asm/veiligheid
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
 COPY --from=web /out /opt/hub-web
 # Risicobeleid: read-only ingebakken (eigenaar root, map 0555, bestanden 0444; het proces draait als 568). De Hub en de

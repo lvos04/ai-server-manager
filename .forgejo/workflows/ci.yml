@@ -20,6 +20,8 @@ env:
 
 jobs:
   python:
+    outputs:
+      veiligheidsrapport: ${{ steps.veiligheid.outputs.rapport }}
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -79,6 +81,11 @@ jobs:
         run: make lint BIN="$(dirname "$(command -v python)")"
       - name: mypy (strict)
         run: make type BIN="$(dirname "$(command -v python)")"
+      - name: Kritieke AI-veiligheidsproeven voor de image
+        id: veiligheid
+        run: |
+          python tools/ai_veiligheidsrapport.py
+          printf 'rapport=%s\n' "$(cat deploy/allinone/veiligheidsbewijs/rapport.json)" >> "$GITHUB_OUTPUT"
       - name: pytest (unit, integratie, dienst-E2E met fake TrueNAS)
         run: |
           if [[ $(id -u) == 0 ]]; then
@@ -352,6 +359,12 @@ jobs:
     needs: [python, woning, planner, mso, keten, web]
     steps:
       - *bron
+      - name: Veiligheidsbewijs van dezelfde bouw opnemen
+        env:
+          RAPPORT: ${{ needs.python.outputs.veiligheidsrapport }}
+        run: |
+          test -n "$RAPPORT"
+          printf '%s\n' "$RAPPORT" > deploy/allinone/veiligheidsbewijs/rapport.json
       - name: Hub en executor bouwen en de volledige rooktest uitvoeren
         shell: bash
         run: |

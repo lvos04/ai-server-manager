@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select
 
 from hub import audit
 from hub.actions import service, updateproef
-from hub.ai import aanbevelingen, chat, feedback, flowconcept, kennis, plan, runner, tegoed, triage
+from hub.ai import aanbevelingen, chat, feedback, flowconcept, kennis, plan, runner, tegoed, triage, veiligheid
 from hub.deps import DB, Admin, Cursor, Idem, Limit, Operator, SettingsDep, Viewer, decode_cursor, encode_cursor
 from hub.errors import HubError, trace_id_of
 from hub.models import AuditEvent, IdempotencyRecord, IncidentFeedback
@@ -248,6 +248,11 @@ def zandbak(concept_id: uuid.UUID, db: DB, principal: Operator) -> flowconcept.Z
         afwijkend=proef.details["afwijkend"],
         observed_at=proef.at,
     )
+
+
+@router.get("/veiligheidsrapport", summary="Kritieke veiligheidstoetsen van de draaiende release")
+def lees_veiligheidsrapport(_: Viewer) -> veiligheid.ReleaseStand:
+    return veiligheid.lees(veiligheid.BEWIJSMAP)
 
 
 @router.get("/aanbevelingen", summary="Runbookadviezen met de gemeten tijd tot herstel van het bronincident")

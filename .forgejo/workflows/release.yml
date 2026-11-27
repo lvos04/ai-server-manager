@@ -14,6 +14,24 @@ jobs:
   release:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      TESTDATABASE: asm_${{ github.run_id }}_release
+    services:
+      postgres:
+        image: docker.io/library/postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: asm_${{ github.run_id }}_${{ github.job }}
+        # Deze runner deelt het hostnetwerk. Elke job gebruikt een eigen lokale poort en herkenbare database.
+        cmd:
+          - bash
+          - -ec
+          - |
+            sleutel=$(printf '%s' "$POSTGRES_DB" | cksum)
+            export PGPORT=$((20000 + ${sleutel%% *} % 30000))
+            exec docker-entrypoint.sh postgres -p "$PGPORT" -c listen_addresses=localhost
+        options: >-
+          --health-cmd 'pg_isready -h /var/run/postgresql -p "$(sed -n 4p "$PGDATA/postmaster.pid")" -U postgres' --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -31,6 +49,28 @@ jobs:
           echo "RELEASE_COMMIT=$RELEASE_COMMIT" >> "$GITHUB_ENV"
           bash .forgejo/scripts/release-bijlagen.sh --controle
           echo "VERSION=$versie" >> "$GITHUB_ENV"
+      - uses: https://data.forgejo.org/actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Afhankelijkheden (exact vastgezet)
+        run: |
+          python -m pip install -r apps/api/requirements.lock -r apps/api/requirements-dev.lock
+          python -m pip install --no-deps -e apps/policy -e apps/api -e apps/executor
+          python -m pip check
+      - name: Eigen PostgreSQL-instantie op het runnernetwerk controleren
+        run: |
+          sleutel=$(printf '%s' "$TESTDATABASE" | cksum)
+          poort=$((20000 + ${sleutel%% *} % 30000))
+          basis="postgresql://postgres@localhost:$poort"
+          python -c 'import psycopg, sys; psycopg.connect(sys.argv[1], connect_timeout=5).close()' "$basis/$TESTDATABASE"
+          {
+            echo "PGPORT=$poort"
+            echo "HUB_TEST_ADMIN_URL=$basis/postgres"
+            echo "SHC_TEST_PG=$basis"
+          } >> "$GITHUB_ENV"
+      - name: Kritieke veiligheidsproeven van deze tag
+        if: steps.versie.outputs.publiceren == 'true'
+        run: python tools/ai_veiligheidsrapport.py
       - name: Beide versie-images publiceren met herkomstbewijs en SPDX
         if: steps.versie.outputs.publiceren == 'true'
         shell: bash
