@@ -2024,11 +2024,31 @@ def _huisuitkomst(db: Session, req: ActionRequest, conn: huis.Verbinding, actor:
     try:
         status, gegevens = huis.lees_bewijs(conn, req, (req.resultaat or {}).get("command_id"))
     except HubError:
+        if req.status == "uitgevoerd":
+            raise HubError(
+                409, "bewijs_ongeldig", "Het nieuwe bewijs bevestigt de vastgelegde uitvoering niet."
+            ) from None
         if req.status == "onbekend":
             raise HubError(409, "uitkomst_onbekend", "Er is nog geen passend bewijs van my_house.") from None
         # Bewaar de bon, ook als de eerste lezing van het bewijs mislukt.
         _sluit(db, req, "onbekend", {**(req.resultaat or {}), "code": "uitkomst_onbekend"}, actor=actor)
         raise Bewaard(502, "uitkomst_onbekend", "Lees het bewijs van my_house later opnieuw.") from None
+    if req.status == "uitgevoerd":
+        eerder = req.resultaat or {}
+        if status != "uitgevoerd" or any(gegevens.get(k) != v for k, v in eerder.items()):
+            raise HubError(409, "bewijs_ongeldig", "Het nieuwe bewijs wijkt af van de vastgelegde uitvoering.")
+        if "herstel" in gegevens and "herstel" not in eerder:
+            req.resultaat, req.bijgewerkt_op = gegevens, utcnow()
+            audit.record(
+                db,
+                actor_type="user",
+                actor_id=actor,
+                action="action.execution.herstel_bevestigd",
+                target_type="action_request",
+                target_id=str(req.id),
+                details={"command_id": gegevens["herstel"]["command_id"]},
+            )
+        return 200, weergave(db, req)
     if status == "bezig":
         req.resultaat = gegevens
         if req.status != status:
@@ -2052,7 +2072,9 @@ def haal_uitkomst_op(
     heeft_bon = woning and (req.resultaat or {}).get("command_id")
     if req.status == "bezig" and not heeft_bon and start + timedelta(seconds=limiet) > now:
         raise HubError(409, "nog_bezig", "Deze actie loopt nog. Wacht op het antwoord.")
-    if req.status not in ("onbekend", "bezig"):
+    if req.status not in ("onbekend", "bezig") and not (
+        heeft_bon and req.status == "uitgevoerd" and req.action_id == "zone.command"
+    ):
         raise HubError(409, "status_past_niet", "De uitkomst van dit verzoek is al bekend.", {"status": req.status})
     if woning:
         conn = huis.gebonden_verbinding(db, settings, vault, req)

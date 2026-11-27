@@ -387,7 +387,7 @@ def lees_bewijs(conn: Verbinding, req: ActionRequest, command_id: str | None) ->
         if data.get("recovery_required") is not False:
             return "onbekend", {**resultaat, "code": "uitkomst_onbekend"}
         return "mislukt", {**resultaat, "code": "readback_mislukt"}
-    if status != "confirmed" or data.get("rollback_command_id") is not None:
+    if status != "confirmed":
         raise ongeldig()
     before, after = data.get("before"), data.get("after")
     if (
@@ -405,7 +405,7 @@ def lees_bewijs(conn: Verbinding, req: ActionRequest, command_id: str | None) ->
     voor, na = _toestand(before), _toestand(after)
     if req.action_id != "zone.command" or _hash(after) != _hash({**before, "target_c": req.parameters.get("target_c")}):
         raise ongeldig()
-    return "uitgevoerd", {
+    bewijs = {
         **resultaat,
         "after_hash": data["after_hash"],
         "before": voor,
@@ -413,3 +413,29 @@ def lees_bewijs(conn: Verbinding, req: ActionRequest, command_id: str | None) ->
         "before_observed_at": eerst.isoformat(),
         "after_observed_at": laatst.isoformat(),
     }
+    herstel_id = data.get("rollback_command_id")
+    if herstel_id is not None:
+        herstel_id = _uuid(herstel_id)
+        hersteld_op = _tijd(data.get("rollback_after_observed_at"))
+        if (
+            herstel_id == identiteit
+            or data.get("rollback_status") != "confirmed"
+            or data.get("recovery_required") is not False
+            or not laatst <= hersteld_op <= utcnow()
+            or data.get("rollback_after_hash") != meta["before_hash"]
+            or _hash(data.get("rollback_after")) != meta["before_hash"]
+        ):
+            raise ongeldig()
+        bewijs["herstel"] = {
+            "command_id": herstel_id,
+            "status": "confirmed",
+            "after": voor,
+            "after_hash": meta["before_hash"],
+            "after_observed_at": hersteld_op.isoformat(),
+        }
+    elif any(
+        data.get(k) is not None
+        for k in ("rollback_status", "rollback_after", "rollback_after_hash", "rollback_after_observed_at")
+    ):
+        raise ongeldig()
+    return "uitgevoerd", bewijs

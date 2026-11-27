@@ -89,3 +89,35 @@ def test_mislukte_readback_met_open_herstel_blijft_onbekend(proef, herstel_nodig
     data.update(status="failed", recovery_required=herstel_nodig)
     uit, _ = huis.lees_bewijs(conn, req, data["command_id"])
     assert uit == status
+
+
+@pytest.mark.parametrize("fout", [None, "zelfde_opdracht", "andere_stand", "te_vroeg", "open", "andere_hash"])
+def test_herstelbewijs_hoort_bij_de_oorspronkelijke_opdracht(proef, fout):
+    req, data, conn = proef
+    data.update(
+        rollback_command_id=str(uuid4()),
+        rollback_status="confirmed",
+        recovery_required=False,
+        rollback_after=data["before"],
+        rollback_after_hash=data["before_hash"],
+        rollback_after_observed_at=data["after_observed_at"],
+    )
+    if fout == "zelfde_opdracht":
+        data["rollback_command_id"] = data["command_id"]
+    elif fout == "andere_stand":
+        data.update(rollback_after=data["after"], rollback_after_hash=data["after_hash"])
+    elif fout == "te_vroeg":
+        data["rollback_after_observed_at"] = data["before_observed_at"]
+    elif fout == "open":
+        data["rollback_status"] = "queued"
+    elif fout == "andere_hash":
+        data["rollback_after_hash"] = data["after_hash"]
+    if fout:
+        with pytest.raises(HubError, match="passend voorstel of bewijs"):
+            huis.lees_bewijs(conn, req, data["command_id"])
+    else:
+        status, bewijs = huis.lees_bewijs(conn, req, data["command_id"])
+        assert status == "uitgevoerd"
+        assert bewijs["command_id"] == data["command_id"] and bewijs["after"]["target_c"] == "22"
+        assert bewijs["herstel"]["command_id"] == data["rollback_command_id"]
+        assert bewijs["herstel"]["after"] == bewijs["before"]

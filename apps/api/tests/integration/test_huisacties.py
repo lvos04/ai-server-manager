@@ -243,6 +243,42 @@ def test_concept_heeft_geen_uitvoering(admin, gekoppeld):
     assert not any(path == "apply" for _, path in eigenaar.paden)
 
 
+@pytest.mark.parametrize("eerst_uitlezen", [False, True])
+def test_bevestigd_herstel_voor_of_na_eerste_uitlezing(admin, gekoppeld, eerst_uitlezen):
+    eigenaar, target, _, _ = gekoppeld
+    plan = voorstel(admin, target).json()
+    assert keur_goed(admin, plan).status_code == 200
+    assert voer_uit(admin, plan).status_code == 202
+    eigenaar.bevestig()
+    pad = f"/api/v1/actions/{plan['request_id']}/reconcile"
+    if eerst_uitlezen:
+        eerste = admin.post(pad, headers=idem())
+        assert eerste.status_code == 200 and "herstel" not in eerste.json()["resultaat"]
+    herstel_id = str(uuid.uuid4())
+    eigenaar.bewijs.update(
+        rollback_command_id=herstel_id,
+        rollback_status="confirmed",
+        recovery_required=False,
+        rollback_after=eigenaar.voor,
+        rollback_after_hash=eigenaar.bewijs["before_hash"],
+        rollback_after_observed_at=utcnow().isoformat(),
+    )
+    r = admin.post(pad, headers=idem())
+    assert r.status_code == 200
+    resultaat = r.json()["resultaat"]
+    assert r.json()["status"] == "uitgevoerd" and resultaat["command_id"] == eigenaar.bewijs["command_id"]
+    assert [
+        resultaat["before"]["target_c"],
+        resultaat["after"]["target_c"],
+        resultaat["herstel"]["after"]["target_c"],
+    ] == ["20", "22", "20"]
+    assert resultaat["herstel"]["command_id"] == herstel_id
+    assert admin.post(pad, headers=idem()).json() == r.json()
+    eigenaar.bewijs["rollback_command_id"] = str(uuid.uuid4())
+    assert admin.post(pad, headers=idem()).status_code == 409
+    assert haal(admin, plan)["resultaat"] == resultaat and eigenaar.aantal == 1
+
+
 @pytest.mark.parametrize("geval", ["ontbreekt", "toekomst", "gewijzigd"])
 def test_temperatuurvoorstel_weigert_onbewezen_voormeting(admin, gekoppeld, monkeypatch, geval):
     eigenaar, target, _, _ = gekoppeld
