@@ -601,6 +601,33 @@ In Chromium op 1440 px doorliep de lokale proef twintig stappen van de simulator
 
 `npx playwright test e2e/35-ai-schermen.spec.ts --project=desktop-1440` gaf de slotregel `24 passed (45.7s)`. Deze meting ging vooraf aan de aansluiting van eigen incidentfeedback. De schermmatrix in `apps/web/review/peil-review.spec.ts` omvat ook feedback bij een gekozen incident. De onafhankelijke ontwerpbeoordeling blijft open.
 
+### Eindmeting op df196ef · 27 november 2026
+
+De eerste meting meldde tekstoverlap tussen de geopende, begrensde tabel en **Overige posten** bij
+gevulde en verouderde gegevens. De kostentabel volgt nu de normale paginascroll. De herhaling met
+het brede systeemlettertype DejaVu Sans mat elke toestand in licht en donker op 320, 360, 390, 768,
+1024 en 1440 px.
+
+| Toestand | Metingen | Laagste tekstcontrast | Harde bevindingen | axe-overtredingen |
+| --- | ---: | ---: | ---: | ---: |
+| Leeg, zonder gekoppelde energiebron | 12 | 8,44 op 1 | 0 | 0 |
+| Bezig | 12 | 9,32 op 1 | 0 | 0 |
+| Fout | 12 | 9,32 op 1 | 0 | 0 |
+| Verouderd | 12 | 9,32 op 1 | 0 | 0 |
+| Gevuld | 12 | 9,32 op 1 | 0 | 0 |
+
+De 60 metingen leverden ook nul zachte bevindingen en nul meetfouten op. In de lege toestand telde
+de toetsenbordproef 21 focusstappen op 390 px en 27 op 1440 px, in beide thema’s. De focusring
+haalde minimaal 8,34 op 1. De gerichte browserproef opent de gevulde grafiektabel met het toetsenbord
+en controleert bron, kwaliteit en meetdekking bij het dubbele uur. Een proef met een fysieke schermlezer staat open.
+
+| Schermafdruk van de gevulde weergave | Licht | Donker |
+| --- | --- | --- |
+| Mobiel, 360 px | [Licht](../screenshots/p3/mobiel-360/kosten-licht.webp) | [Donker](../screenshots/p3/mobiel-360/kosten-donker.webp) |
+| Mobiel, 390 px | [Licht](../screenshots/p3/mobiel-390/kosten-licht.webp) | [Donker](../screenshots/p3/mobiel-390/kosten-donker.webp) |
+| Tablet, 768 px | [Licht](../screenshots/p3/tablet-768/kosten-licht.webp) | [Donker](../screenshots/p3/tablet-768/kosten-donker.webp) |
+| Desktop, 1440 px | [Licht](../screenshots/p3/desktop-1440/kosten-licht.webp) | [Donker](../screenshots/p3/desktop-1440/kosten-donker.webp) |
+
 ### S-P2-170 · Getypte doelnaam bij R3
 
 Beeldreview van 27 november 2026 op de acht simulatoropnamen uit `404160a`. Op 360 en 390 pixels staan de knoppen onder elkaar. Op 768 en 1440 pixels staan ‘Annuleren’ en ‘Verwijderen definitief’ naast elkaar. De tweede stap toont de gevolgen, de te typen doelnaam en ‘De naam klopt’ bij de ingevulde proefnaam. Het gefocuste invoerveld en de definitieve knop zijn op alle acht beelden volledig zichtbaar. De donkere weergave gebruikt een lichte gevaarknop en houdt het tekstlabel.
