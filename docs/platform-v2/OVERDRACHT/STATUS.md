@@ -478,3 +478,10 @@ De Testmatrix gebruikt voor deze integrale scenario’s de status `Geblokkeerd` 
 ### Uitkomst van de gate
 
 volgt — S-P3-910. De faseregel P3 staat op `Bezig` met `Sim-getest; NIET GEVALIDEERD (echte NAS)`.
+
+## CI bij de draaiboekversie van 27 november 2026
+
+Forgejo-run 102 op `1c610a6` en run 103 op `a8db16f` zijn geannuleerd. Forgejo-run 128 op
+`49b7149` eindigde met `success`. Het draaiboek in `NAS_ACCEPTATIE.md` heeft op de
+oorspronkelijke en de groen geteste commit dezelfde Git-blob
+`bcf2bd674c7e4f94a5c1c5837ae5c63fc606ecc0`. De praktijkacceptatie op de NAS blijft open.
