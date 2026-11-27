@@ -713,11 +713,11 @@
     "id": "C1.3-ASM-16",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
-    "bewijs": "commits 961e3ff, 7d84935, 0282f35; tests/e2e/test_executor_koppelen.py::test_hub_leest_de_koppelstatus_bij_de_dienst_ook_onleesbaar; apps/web/e2e/01-p1-opzet.spec.ts (scopes en koppelstatus per dienst); GitHub Actions ci run 42781617804 (commit 113ff15: python, web met Playwright-E2E en Peil-review, excel, images met rooktest groen) S-P2-200. tests/e2e/test_catalogus.py controleert expliciete adoptie en bronuitval, dezelfde app-ID’s en dezelfde gekoppelde opslag na herlezing. tests/e2e/test_catalogus_installeren.py controleert beheer na echte planreadback in de simulator. apps/api/tests/unit/test_catalogus_beheer.py toetst identiteitswisselingen en afwijkende digests. apps/web/tests/unit/beheerstatus.test.ts controleert de drie labels en onbekende of verouderde gegevens.",
+    "bewijs": "commits 961e3ff, 7d84935, 0282f35; tests/e2e/test_executor_koppelen.py::test_hub_leest_de_koppelstatus_bij_de_dienst_ook_onleesbaar; apps/web/e2e/01-p1-opzet.spec.ts (scopes en koppelstatus per dienst); GitHub Actions ci run 42781617804 (commit 113ff15: python, web met Playwright-E2E en Peil-review, excel, images met rooktest groen) S-P2-200. tests/e2e/test_catalogus.py controleert expliciete adoptie en bronuitval, dezelfde app-ID’s en dezelfde gekoppelde opslag na herlezing. tests/e2e/test_catalogus_installeren.py controleert beheer na echte planreadback in de simulator. apps/api/tests/unit/test_catalogus_beheer.py toetst identiteitswisselingen en afwijkende digests. apps/web/tests/unit/beheerstatus.test.ts controleert de drie labels en onbekende of verouderde gegevens. S-P2-200 op f3dc11f. De volledige browserproef doorliep de beheerstatusproef in e2e/36-beheerstatus-monitorplan.spec.ts op vier breedtes. Zie docs/ontwerp/PEIL_REVIEW.md voor de aanvullende meting op 1024 px.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): alleen lokale appstore- en inventarissimulators gebruikt.",
-    "opmerking": "De appslijst toont Geïmporteerd bij een bevestigde adoptie, Beheerd bij passende installatieregistratie en Niet beheerd bij een gelezen kandidaat of onbekende appstoreclassificatie. Ontbrekend beheerbewijs geeft Beheerstatus onbekend. Zie docs/ontwerp/HUB_P2_ONTWERP.md, S-040 bij de catalogus.",
+    "opmerking": "De appslijst toont Geïmporteerd bij een bevestigde adoptie, Beheerd bij passende installatieregistratie en Niet beheerd bij een gelezen kandidaat of onbekende appstoreclassificatie. Ontbrekend beheerbewijs geeft Beheerstatus onbekend. Zie docs/ontwerp/HUB_P2_ONTWERP.md, S-040 bij de catalogus. De appkaarten tonen de beheerstatus ook als de brede tabel onvoldoende ruimte heeft.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-27"
+    "bijgewerkt": "2026-11-28"
   },
   {
     "id": "C1.3-ASM-17",

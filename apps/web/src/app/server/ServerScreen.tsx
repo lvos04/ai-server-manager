@@ -243,7 +243,7 @@ export function ServerScreen() {
           {datasets.data?.items?.length ? (
             <>
               <TableWrap label="Datasets" houdFocusZichtbaar>
-                <table>
+                <table className="min-w-[36rem]">
                   <caption className="sr-only">Datasets</caption>
                   <thead>
                     <tr>

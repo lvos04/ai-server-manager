@@ -655,3 +655,5 @@ De browser las bij een uitgeschakeld flowconcept één passende gebeurtenis en n
 | Harde bevindingen en axe-overtredingen | 0 en 0 |
 
 De woordenlijst signaleerde de gedeelde kop ‘Vaste regels en runbooks’ op het overzicht en de twee chatweergaven. De kop en de bijbehorende laadmelding gebruiken nu ‘stappenplannen’. De onafhankelijke ontwerpbeoordeling staat open.
+
+De volledige browserproef op dezelfde bouw telde 485 doorlopen proeven. De wachttest voor een verlopen voorstel liep op desktop en was op de drie andere breedtes overgeslagen. De brede Peil-meting telde 988 metingen over 83 schermtoestanden, vijf harde bevindingen en nul axe-overtredingen. Bij de appslijst op 1024 px bedroeg de horizontale overloop 110 px met actuele gegevens en 83 px bij een offline simulator. De appslijst gebruikt de bestaande kaarten nu tot 1280 px. De kaarten tonen ook de beheerstatus en de link naar de app. Op de smalle serverpagina meldde de meting overlap tussen de laatste datasetrijen en het volgende onderdeel. De vijf datasetkolommen krijgen binnen hun eigen verschuifbare kader minimaal 36 rem. De toetsenbordproef voor de focusring op dit kader blijft van toepassing.

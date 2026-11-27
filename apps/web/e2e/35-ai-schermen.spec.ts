@@ -14,6 +14,7 @@ test("AI-overzicht leest de standaard en chat houdt de vaste regels beschikbaar 
   } }));
   await page.getByRole("link", { name: "Chat", exact: true }).click();
   await expect(page.getByText("Tegoed op. Externe hulp staat uit.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vaste regels en stappenplannen", exact: true })).toBeVisible();
   await expect(page.getByText("Dienst offline of crasht", { exact: true })).toBeVisible();
   await expect(page.getByRole("meter")).toHaveCount(0);
   await p2Afdrukken(page, info, "ai-chat-tegoed-op");

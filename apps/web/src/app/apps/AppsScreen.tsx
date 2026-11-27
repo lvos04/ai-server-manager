@@ -197,6 +197,7 @@ export function AppsScreen() {
             items={items}
             label="Apps in de catalogus"
             testId="app-lijst"
+            tabelVanaf={1280}
             sleutel={(a) => a.id}
             rijTestId={(a) => `app-${a.runtime_id}`}
             rijKlasse={a => invStale || a.gezondheid.verouderd || a.gezondheid.laatste_status ? "arcering border-2 border-dashed border-stale" : undefined}
