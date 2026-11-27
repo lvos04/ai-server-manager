@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 
 from hub import audit
-from hub.ai import kennis, plan, runner, tegoed, triage
+from hub.ai import flowconcept, kennis, plan, runner, tegoed, triage
 from hub.deps import DB, Admin, Cursor, Idem, Limit, Operator, SettingsDep, Viewer, decode_cursor, encode_cursor
 from hub.errors import HubError, trace_id_of
 from hub.models import AuditEvent, IdempotencyRecord
@@ -196,3 +196,10 @@ def maak_plan(
         return 201, voorstel
 
     return _afhandelen(request, idem, werk)
+
+
+@router.post("/flowconcept", summary="Ontwerp een uitgeschakelde flow met een lokale testgebeurtenis")
+def ontwerp_flow(body: flowconcept.FlowConcept, _: Operator, idem: Idem) -> JSONResponse:
+    if (replay := idem.replay()) is not None:
+        return replay
+    return idem.save(200, flowconcept.voorstel(body, idem.key))

@@ -91,3 +91,10 @@ Gotify draaien.
 > **Volledige NAS-uitval (EX23):** draaien Uptime Kuma en Gotify op dezelfde NAS, dan meldt **niemand** iets als de NAS
 > uitvalt. Daarvoor moeten ze op een andere, onafhankelijke host draaien (eigen stroom en netwerk). Ook dan kan de Hub
 > niet vaststellen dat die host echt onafhankelijk is: de status is nooit "gedekt".
+
+### Een flow voorstellen
+
+Een operator kan bij `POST /api/v1/ai/flowconcept` een gebeurtenis kiezen met `wanneer` en
+de lokale handeling `"dan": "toon_eventtype"`. Het antwoord bevat de beschrijving en een uitgeschakelde
+Node-RED-tab. De beheerder kan de tab in Node-RED importeren, het testevent inspecteren en zelf activeren.
+De debugnode toont uitsluitend het eventtype. De Hub accepteert alleen de vaste combinaties uit het API-schema.

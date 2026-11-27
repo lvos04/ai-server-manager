@@ -1525,6 +1525,31 @@
         "title": "EvidenceIn",
         "type": "object"
       },
+      "FlowConcept": {
+        "additionalProperties": false,
+        "properties": {
+          "dan": {
+            "const": "toon_eventtype",
+            "title": "Dan",
+            "type": "string"
+          },
+          "wanneer": {
+            "enum": [
+              "app.health.changed",
+              "alert.instance.fired",
+              "backup.run.failed"
+            ],
+            "title": "Wanneer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wanneer",
+          "dan"
+        ],
+        "title": "FlowConcept",
+        "type": "object"
+      },
       "GrantIn": {
         "additionalProperties": false,
         "properties": {
@@ -7490,6 +7515,56 @@
           }
         },
         "summary": "Verklaar een incident met vaste regels en zo nodig een begrensde analyse",
+        "tags": [
+          "AI-diagnose"
+        ]
+      }
+    },
+    "/api/v1/ai/flowconcept": {
+      "post": {
+        "operationId": "ontwerp_flow_api_v1_ai_flowconcept_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowConcept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ontwerp een uitgeschakelde flow met een lokale testgebeurtenis",
         "tags": [
           "AI-diagnose"
         ]

@@ -64,6 +64,7 @@ MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/ai/kennis/{incident_id}"): "viewer",
     ("POST", "/api/v1/ai/diagnose"): "operator",
     ("POST", "/api/v1/ai/plan"): "operator",
+    ("POST", "/api/v1/ai/flowconcept"): "operator",
     ("GET", "/api/v1/incidents"): "viewer",
     ("GET", "/api/v1/incidents/samenvatting"): "viewer",
     ("GET", "/api/v1/incidents/downloadketen/{wanted_id}"): "viewer",
