@@ -10,7 +10,7 @@ def test_rapport_terugval_en_akkoord_gaan_voor_de_overstap() -> None:
     tekst = " ".join(beslissing.casefold().split())
     voorbereiding, overstap, voorwaarden = tekst.partition("schakel pas over na")
     assert overstap, "A17 mist het beslismoment voor de overstap"
-    assert "het vastgelegde akkoord van de gebruiker" in voorwaarden
+    assert voorwaarden.strip().startswith("een werkende terugvalproef en het vastgelegde akkoord van de gebruiker.")
     proef, akkoord, beoordeling = voorbereiding.partition("vraag de gebruiker om uitdrukkelijk akkoord")
     assert akkoord, "Het akkoord van de gebruiker moet vóór de overstap staan"
     assert "op het rapport en op elk verschil afzonderlijk" in beoordeling
