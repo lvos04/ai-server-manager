@@ -594,3 +594,9 @@ Op 27 november 2026 doorliep de browserproef de geopende tabel op 360, 390, 768 
 De controle op horizontale overloop, de aanraakdoelen en axe bereikten in beide thema’s de
 schermafdruk. In de tweede proef herlaadde een tweede tabblad de budgetinstelling na een geweigerde
 wijziging. De afzonderlijke controles op het foutpaneel zijn aangescherpt om de HTTP-foutcode te toetsen.
+
+## Bouwmeting S-P2-200 op 27 november 2026
+
+In Chromium op 1440 px doorliep de lokale proef twintig stappen van de simulatoropzet en vier AI-schermproeven. Met uitgeput maandtegoed bleef de vaste diagnose bereikbaar. De knop **Repareer** opende de preview van het gekozen incident. De browser registreerde uitsluitend de diagnose- en planverzoeken. Zonder bron voor een veiligheidsrapport verscheen geen vrijgaveknop. Het uitgeschakelde flowconcept toonde de gekozen trigger en een uitleg over het ontbrekende zandbakresultaat.
+
+`npx playwright test e2e/35-ai-schermen.spec.ts --project=desktop-1440` gaf de slotregel `24 passed (45.7s)`. Deze meting ging vooraf aan de aansluiting van eigen incidentfeedback. De schermmatrix in `apps/web/review/peil-review.spec.ts` omvat ook feedback bij een gekozen incident. De onafhankelijke ontwerpbeoordeling blijft open.
