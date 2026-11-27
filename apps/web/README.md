@@ -42,7 +42,8 @@ Instellingen) met een kopbalk (Problemen-teller, AI, gebruikersmenu).
 Open **Kosten** en kies een periode, datum en meter. Op een telefoon staat **Kosten** onder **Meer**.
 De daggrafiek toont uren in de tijdzone van de woning. Week en maand tonen dagen.
 Met de pijltjestoetsen lees je de punten. **Toon als tabel** geeft per punt de waarde,
-meetkwaliteit, bron en meetdekking. **Onbekend** heeft een reden. Bij **Geschat** staat de aanname.
+meetkwaliteit, bron en meetdekking. De meetdekking telt uren van de meter. Ook bij een gemeten
+verbruik kunnen de stroomkosten onbekend zijn als het tarief ontbreekt. Bij **Geschat** staat de aanname.
 De aircometer hoort bij de gedeelde buitenunit.
 
 Onder **Budgetwaarschuwing** kan een beheerder een bedrag, valuta en periode instellen.

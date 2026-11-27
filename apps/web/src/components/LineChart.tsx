@@ -227,7 +227,10 @@ export function LineChart({
                 ))}
                 {verouderdSinds && last ? <ReferenceArea x1={verouderdSinds} x2={Math.min(verouderdTot ?? Infinity, Math.max(last, now))} fill={`url(#${uid}-verouderd)`} fillOpacity={1} ifOverflow="extendDomain" /> : null}
                 {reeksen.map((r) => (
-                  <Line key={r.key} type="linear" dataKey={r.key} stroke={r.kleur} strokeWidth={2} strokeDasharray={r.geschat ? "4 4" : undefined} dot={punttekst ? { r: 3, fill: r.kleur } : false} connectNulls={false} isAnimationActive={!reduced} />
+                  <Line key={r.key} type="linear" dataKey={r.key} stroke={r.kleur} strokeWidth={2}
+                    strokeDasharray={r.geschat ? "4 4" : undefined}
+                    dot={punttekst ? { r: r.geschat ? 4 : 3, fill: r.geschat ? "var(--card)" : r.kleur } : false}
+                    connectNulls={false} isAnimationActive={!reduced} />
                 ))}
                 {eindpunten.map((e) => (
                   <ReferenceDot
@@ -235,8 +238,8 @@ export function LineChart({
                     x={e.t}
                     y={e.v}
                     r={5}
-                    fill={e.r.kleur}
-                    stroke="var(--card)"
+                    fill={e.r.geschat ? "var(--card)" : e.r.kleur}
+                    stroke={e.r.geschat ? e.r.kleur : "var(--card)"}
                     strokeWidth={2}
                     // Direct label rechts uitgelijnd boven het eindpunt (Peil C-32): valt zo nooit buiten het plotvak.
                     label={
@@ -253,7 +256,8 @@ export function LineChart({
                 {kp ? <ReferenceLine x={kp.t} stroke="var(--foreground)" strokeWidth={1} /> : null}
                 {kp
                   ? reeksen.map((r) =>
-                      typeof kp[r.key] === "number" ? <ReferenceDot key={`k-${r.key}`} x={kp.t} y={kp[r.key] as number} r={6} fill={r.kleur} stroke="var(--card)" strokeWidth={2} /> : null,
+                      typeof kp[r.key] === "number" ? <ReferenceDot key={`k-${r.key}`} x={kp.t} y={kp[r.key] as number} r={6}
+                        fill={r.geschat ? "var(--card)" : r.kleur} stroke={r.geschat ? r.kleur : "var(--card)"} strokeWidth={2} /> : null,
                     )
                   : null}
               </RLineChart>

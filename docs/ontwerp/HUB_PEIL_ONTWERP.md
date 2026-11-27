@@ -843,7 +843,7 @@ Op 768 en 1440 px delen filters en totalen de beschikbare rij. De grafiek houdt 
 | Gevuld | Verbruik en variabele stroomkosten met eenheid, kwaliteitswoord, bron, meettijd en het aantal gemeten en geschatte uren van het tijdvak. Schattingen vermelden hun aanname. |
 
 De bestaande Peil-lijngrafiek C-32 toont uurpunten voor een dag en dagpunten voor een week of maand.
-Een stip en een onderbroken lijn markeren schattingen. Ontbrekende waarden blijven gaten.
+Een hol punt en een onderbroken lijn markeren schattingen. Ontbrekende waarden blijven gaten.
 Pijltjes, Home en End lezen de geselecteerde waarde met meetdekking. **Toon als tabel**
 biedt dezelfde gegevens met de woningdatum en bij uurpunten de tijdzone. Dienstkosten en het
 toegewezen cloudbudget hebben elk hun eigen herkomst en tellen niet mee in het stroombudget.
