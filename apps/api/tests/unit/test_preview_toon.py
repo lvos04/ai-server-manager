@@ -379,6 +379,27 @@ def test_paren_in_elke_schrijfwijze(paar: dict[str, Any], verwacht: dict[str, An
     assert preview._toon({"app": {"labels": [paar]}}) == {"app": {"labels": [verwacht]}}
 
 
+@pytest.mark.parametrize(
+    ("oud", "code", "uitleg"),
+    [
+        ({"message": "Het risico is te groot."}, "risico_te_groot", "Het risico is te groot."),
+        ({"message": "vrije-proefreden"}, "overig", "Reden niet weer te geven."),
+        ({"reden_code": "eerst_backup", "message": "vrije-proefreden"}, "eerst_backup", "Eerst een back-up maken."),
+        ({"reden_code": ["vreemd"], "message": "vrije-proefreden"}, "overig", "Reden niet weer te geven."),
+    ],
+)
+def test_oude_afwijzing_geeft_alleen_de_vaste_reden(oud: dict[str, Any], code: str, uitleg: str) -> None:
+    bewaard = {"code": "afgewezen", "door": "proefbeheerder", **oud}
+    antwoord = preview.idempotency_response({"status": "afgewezen", "resultaat": bewaard})
+    assert antwoord["resultaat"] == {
+        "code": "afgewezen",
+        "reden_code": code,
+        "message": uitleg,
+        "door": "proefbeheerder",
+    }
+    assert bewaard == {"code": "afgewezen", "door": "proefbeheerder", **oud}
+
+
 def test_overige_vrije_tekst_en_sleutels_gaan_door_redact_text() -> None:
     """Besluit regisseur punt 4: elke andere tekst gaat door ``redact_text`` (geen terugval ten opzichte van c359877),
     ook een sleutel; twee sleutels die daarna gelijk zijn, blijven allebei staan."""

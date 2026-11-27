@@ -361,11 +361,37 @@ def toon_bewaarde_preview(preview: dict[str, Any]) -> dict[str, Any]:
     return {k: _toon(w) if k in {"huidig", "wijziging"} else w for k, w in preview.items()}
 
 
+AFWIJSREDENEN = {
+    "doel_onjuist": "Het doel klopt niet.",
+    "wijziging_onnodig": "De wijziging is niet nodig.",
+    "risico_te_groot": "Het risico is te groot.",
+    "eerst_backup": "Eerst een back-up maken.",
+    "ander_moment": "Op een ander moment uitvoeren.",
+    "overig": "Reden niet weer te geven.",
+}
+
+
+def afwijzing(reden: object, door: str) -> dict[str, str]:
+    code = next((k for k, tekst in AFWIJSREDENEN.items() if reden in (k, tekst)), "overig")
+    return {"code": "afgewezen", "reden_code": code, "message": AFWIJSREDENEN[code], "door": redact_text(door)}
+
+
+def toon_resultaat(status: object, resultaat: Any) -> Any:
+    if status == "afgewezen" and isinstance(resultaat, dict):
+        door = resultaat.get("door")
+        return afwijzing(resultaat.get("reden_code", resultaat.get("message")), door if isinstance(door, str) else "")
+    return redact(resultaat)
+
+
 def idempotency_response(body: Any) -> Any:
     """Pas dezelfde weergave toe bij een herhaling van een historisch actieantwoord, ook de maskering van geneste
     geheimen in resultaat en foutdetails (R-VEILIG-3)."""
     if isinstance(body, dict):
-        body = {**body, **{k: redact(body[k]) for k in ("resultaat", "details") if k in body}}
+        body = body.copy()
+        if "resultaat" in body:
+            body["resultaat"] = toon_resultaat(body.get("status"), body["resultaat"])
+        if "details" in body:
+            body["details"] = redact(body["details"])
     if isinstance(body, dict) and isinstance(getoond := body.get("preview"), dict):
         return {**body, "preview": toon_bewaarde_preview(getoond)}
     return body

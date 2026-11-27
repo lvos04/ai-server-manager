@@ -48,7 +48,7 @@ from hub.actions import blokkades as blok_mod
 from hub.actions import huis, mso
 from hub.actions.beleid import get_policy
 from hub.actions.doel import Doel, DoelOnbekend, lees_doel
-from hub.actions.preview import SCHEMA, bouw, eigen_opdracht, toon_bewaarde_preview
+from hub.actions.preview import SCHEMA, afwijzing, bouw, eigen_opdracht, toon_bewaarde_preview, toon_resultaat
 from hub.catalog import kluis
 from hub.config import Settings
 from hub.deps import Principal
@@ -181,7 +181,7 @@ def weergave(db: Session, req: ActionRequest) -> dict[str, Any]:
         "preview": toon_bewaarde_preview(req.preview) if req.preview_hash else None,
         "blokkades": req.blokkades,
         "goedkeuring": _goedkeuring_dict(ap) if ap is not None else None,
-        "resultaat": redact(req.resultaat),  # ook een resultaat van vóór R-VEILIG-3
+        "resultaat": toon_resultaat(req.status, req.resultaat),
         "aangemaakt_op": iso(req.aangemaakt_op),
         "bijgewerkt_op": iso(req.bijgewerkt_op),
         "geldig_tot": iso(req.geldig_tot),
@@ -966,7 +966,8 @@ def wijs_af(db: Session, principal: Principal, req: ActionRequest, *, reden: str
     ).all():
         ap.vervallen_op, ap.vervallen_reden = now, "afgewezen"
     req.status, req.bijgewerkt_op = "afgewezen", now
-    req.resultaat = {"code": "afgewezen", "message": reden, "door": principal.name}
+    resultaat = afwijzing(reden, principal.name)
+    req.resultaat = resultaat
     _wis_waarden(req)
     audit.record(
         db,
@@ -975,7 +976,7 @@ def wijs_af(db: Session, principal: Principal, req: ActionRequest, *, reden: str
         action="action.approval.rejected",
         target_type="action_request",
         target_id=str(req.id),
-        details={"action_id": req.action_id, "doel": req.doel_sleutel, "reden": reden},
+        details={"action_id": req.action_id, "doel": req.doel_sleutel, "reden_code": resultaat["reden_code"]},
         trace_id=trace_id,
     )
     db.flush()

@@ -547,3 +547,10 @@ rand, nooit alleen kleur. `/api/v1/status` gaf in de toestand ontkoppeld de nieu
   een eigen knop "Vrijgeven").
 - Een tweede melding als de nieuwe Hub een andere vingerafdruk heeft dan vóór de ontkoppeling (R-VEILIG-7) is gedrag:
   vervolgpunt.
+
+## S-P2-160 · Weigeringsreden op S-062, S-063 en S-115
+
+Het scherm toont de gekozen vaste zin. Voor een andere reden verschijnt ‘Afgewezen — reden niet weer te geven’.
+De Hub geeft dezelfde vaste uitleg bij het opnieuw openen en bij het herhalen van een oude aanvraag.
+De HTML-proef staat in `apps/web/tests/unit/goedkeuringen.test.tsx`. De proef met opgeslagen antwoorden
+staat in `apps/api/tests/unit/test_preview_toon.py`.

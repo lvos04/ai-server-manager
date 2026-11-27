@@ -961,6 +961,27 @@ def _kijkers_tekst(stack: Stack, kijker: Any, rid: str) -> str:
 
 
 @pytest.mark.usefixtures("oude_cataloguspreview")
+def test_vrije_afwijzing_wordt_als_vaste_code_bewaard_en_teruggelezen(stack: Stack) -> None:
+    from hub.models import AuditEvent
+
+    voorstel = stel_voor(stack.admin, "app.install", app_target("huis"), _catalogus_waarden("huis", {}))
+    assert voorstel.status_code == 201
+    rid = voorstel.json()["request_id"]
+    pad = f"/api/v1/actions/{rid}"
+    headers = idem()
+    reden = "vrije-proefreden"
+    for _ in range(2):
+        geweigerd = stack.admin.post(f"{pad}/reject", json={"reden": reden}, headers=headers)
+        assert geweigerd.status_code == 200
+        assert geweigerd.json()["resultaat"]["reden_code"] == "overig" and reden not in geweigerd.text
+    assert stack.admin.get(pad).json()["resultaat"] == geweigerd.json()["resultaat"]
+    with stack.app.state.sessionmaker() as db:
+        actie = db.get(ActionRequest, uuid.UUID(rid))
+        audit = db.query(AuditEvent).filter_by(target_id=rid, action="action.approval.rejected").one()
+        assert actie.resultaat == geweigerd.json()["resultaat"]
+        assert audit.details["reden_code"] == "overig" and reden not in str(audit.details)
+
+
 def test_geheime_sleutel_direct_onder_de_waarden_van_een_catalogusapp_staat_er_als_sterretjes(stack: Stack) -> None:
     """S-P2-040, herstelronde 2 (R-VEILIG-5; ADR-0030 besluit 32): een waarde onder een geheim-achtige sleutel staat er
     als ``***``, ook als die sleutel direct onder ``values`` van een catalogusapp staat; in het antwoord op het

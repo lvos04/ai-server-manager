@@ -45,6 +45,14 @@ De wachtlijst en de overige leeslijsten gebruiken het tijdstip van de bron. Na v
 
 **Rechten.** `GET /api/v1/auth/me` levert de sessierol. De server beslist bij elke afzonderlijke handeling. Een kijker leest de toegestane overzichten, een operator stelt getypeerde acties voor en alleen een beheerder keurt R2/R3 goed. De kindschil houdt Home, Kijken, Zoeken en Ik. Een administratieve deep link verleent geen recht. Een mutatie gebruikt de bestaande sessie- en CSRF-afhandeling en dezelfde `Idempotency-Key` bij herhaling van hetzelfde verzoek. Bij een onzekere uitkomst leest de Hub eerst de stand terug.
 
+## Ontwerpbesluiten
+
+Op S-062, S-063 en S-115 krijgt een afgewezen voorstel de vaste reden die de beheerder koos.
+De Hub legt die keuze vast als `resultaat.reden_code`. De vijf keuzes zijn doel onjuist, wijziging onnodig,
+risico te groot, eerst een back-up maken en op een ander moment uitvoeren. Bij oudere voorstellen herkent
+de Hub de oorspronkelijke vijf zinnen. Andere invoer krijgt de code `overig`. Het scherm toont dan
+‘Afgewezen — reden niet weer te geven’. De nieuwe auditregel bevat de redencode.
+
 ## S-061 · Actie-preview
 
 **Bediening.** Vanuit de aanroepende app of het incident controleert de gebruiker één voorstel. Volg `design/ontwerptaal/prototypes/appdetail.html`, onderdeel ‘Waarom R2?’. C-19 toont doel, aanvragertype, uitvoerder, reikwijdte, verwachte onderbreking, vereiste back-up en terugval. C-20 toont Was/Wordt en de tekens voor gewijzigd, toegevoegd en verwijderd. C-08 legt de klasse van het beleid uit met `rule_ids`. Een afwijkende, geldige `risk_claim` staat apart. C-22 toont de vervaltijd.
