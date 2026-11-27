@@ -73,3 +73,24 @@ Het optionele programmabewijs staat achteraan.
 dezelfde onderdelen als de afvinklijst (rij-aantallen, tabel- en validatiebereiken, Dashboard-formules en fasenblok,
 databar, byte-gelijke andere bladen, idempotentie, weigeren van *Gereed*/*Geslaagd*, handmatig afvinken laten staan, routering van bewijs) en een test op
 de echte Excel in een tijdelijke kopie met de B03-invoer uit `docs/platform-v2/08_EXCEL/b03/`.
+
+### Telling van de P3-dekking
+
+De fasecontrole vergelijkt alle Excel-ID’s uit hoofdstuk 8. Sommige hebben hun bouw- of
+acceptatiestap in een andere fase. Voer de volgende telling uit vanuit de repowortel
+voor de slotregel van de werkboekcontrole.
+
+```sh
+python3 - <<'PY'
+import re
+from pathlib import Path
+
+plan = Path("docs/platform-v2/OVERDRACHT/UITVOERINGSPLAN/STAPPEN_P3.md")
+hoofdstuk = plan.read_text().split("### 8.1 Deel A", 1)[1]
+patroon = r"^\| (B\d\d-\d{3}|EX\d\d|APP-\d\d|I\d\d-\d\d-\d\d) \|([^\n]*)"
+rijen = re.findall(patroon, hoofdstuk, re.MULTILINE)
+ids = {code for code, _ in rijen}
+met_stap = {code for code, toelichting in rijen if re.search(r"\bS-P3-\d", toelichting)}
+print(f"{len(ids)} Excel-ID’s, {len(met_stap)} met P3-stap.")
+PY
+```
