@@ -33,7 +33,7 @@ class Served:
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
-        deadline = time.monotonic() + 15
+        deadline = time.monotonic() + 60  # ruim: op een drukke CI-runner startte uvicorn soms pas na 15 s
         while not self.server.started:
             if time.monotonic() > deadline:
                 raise RuntimeError("server start niet")
