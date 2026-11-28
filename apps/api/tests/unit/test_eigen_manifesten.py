@@ -104,7 +104,7 @@ def met_bevinding(tekst: str, code: str) -> str:
             lambda t: re.sub(r"^  digest: .+$", "  digest: null", t, flags=re.MULTILINE),
             "digest_pending_release_klopt_niet",
         ),
-        (lambda t: t.replace('  tag: "0.1.0"', '  tag: "latest"'), "latest_tag"),
+        (lambda t: t.replace('  tag: "0.1.2"', '  tag: "latest"'), "latest_tag"),
         (lambda t: t.replace("  method: custom_app", "  method: catalog_app"), "geen_custom_app"),
         (lambda t: t.replace("  license: GPL-3.0", "  license: null"), "licentie_niet_gpl3"),
         (lambda t: t + "compose: {}\n", "compose_verboden"),
