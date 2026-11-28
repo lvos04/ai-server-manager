@@ -22,7 +22,8 @@ jobs:
   python:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # 4581 tests duren ~26 min op een rustige runner; bij een gedeelde, drukke runner (run 222) bijna 2x zo lang, zonder hangende test.
+    timeout-minutes: 75
     services: &postgres_service
       postgres:
         image: docker.io/library/postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
