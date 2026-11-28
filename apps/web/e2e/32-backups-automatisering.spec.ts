@@ -138,8 +138,8 @@ test("pas na elke teruggelezen kloon gaat de robot aan; een afwijkende checksum 
   await page.goto("/backups/hersteltests");
   await ready(page);
   await page.getByRole("button", { name: "Hersteltest in zandbak starten" }).click();
-  expect(verzoeken).toEqual([ids]);
   await expect(page.getByText("Hersteltest mislukt", { exact: true })).toBeVisible();
+  expect(verzoeken).toEqual([ids]);
   await expect(page.getByText("De controlesom wijkt af. Het herstelpunt is ongezond.")).toBeVisible();
   await context.setOffline(true);
   try {
