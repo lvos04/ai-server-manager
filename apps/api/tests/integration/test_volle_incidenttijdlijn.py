@@ -54,6 +54,7 @@ def test_alle_51_sporen_bij_50_tijdlijnregels(admin, app, settings, historisch):
             if historisch:
                 # De oude motor markeerde beide bronnen als verwerkt. De volle tijdlijn kreeg geen extra rij.
                 extra.incident_verwerkt_op = vrij.incident_verwerkt_op = utcnow()
+                db.flush()
             else:
                 stats = engine.Stats()
                 engine.ingest(db, settings, utcnow(), stats)
@@ -175,7 +176,9 @@ def test_upgrade_koppelt_een_ouder_probleemspoor_zonder_correlatie(app, settings
         if stroom == "inbox":
             return _bericht(db, correlatie, opening=True, klasse=klasse)
         inhoud = {"correlation_id": correlatie} if correlatie else {}
-        return emit(db, "monitoring.mso_probe.failed", "app", "proef", inhoud, classification=klasse)
+        bron = emit(db, "monitoring.mso_probe.failed", "app", "proef", inhoud, classification=klasse)
+        db.flush()
+        return bron
 
     migrations.downgrade(settings.database_url, "0033")
     try:
