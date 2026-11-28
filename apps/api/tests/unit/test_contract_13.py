@@ -70,6 +70,40 @@ def test_wijzigingslog_noemt_elke_contractgroep() -> None:
     assert not ontbreekt, f"contractgroepen zonder punt in het wijzigingslog: {ontbreekt}"
 
 
+@pytest.mark.parametrize(
+    ("app_id", "upstream", "poort"),
+    [
+        ("stt", "rhasspy/wyoming-whisper", "10300"),
+        ("tts", "rhasspy/wyoming-piper", "10200"),
+        ("ollama", "ollama/ollama", "11434"),
+        ("mt", "library/python", "30470"),
+    ],
+)
+def test_optionele_app_heeft_een_eenduidige_pin_en_poort(app_id: str, upstream: str, poort: str) -> None:
+    tabel = _tekst(CONTRACT).split("\n## 2. Apps, images en poorten\n")[1].split("\n\nBestaande apps")[0]
+    rijen = [regel.strip("|").strip().split(" | ") for regel in tabel.splitlines() if regel.startswith("| ")]
+    [(eigenaar, naam, image, containerpoort, hostpoort)] = [rij for rij in rijen if rij[1].startswith(f"`{app_id}` ")]
+    assert "standaard uit" in f"{eigenaar} {naam}"
+    assert containerpoort == hostpoort == poort
+    [referentie] = re.findall(r"`(docker\.io/[^`]+)`", image)
+    patroon = re.escape(f"docker.io/{upstream}") + r":\d+\.\d+\.\d+(?:-[a-z0-9-]+)?@sha256:[0-9a-f]{64}"
+    assert re.fullmatch(patroon, referentie)
+    if app_id == "mt":
+        assert eigenaar == "zoeken-en-persoonlijke-ai"
+        assert image.startswith("`ghcr.io/lvos04/mt`, gebouwd op ")
+
+
+def test_producenten_en_licenties_volgen_de_genomen_besluiten() -> None:
+    tekst = _tekst(CONTRACT)
+    vast, openstaand = tekst.split("\n### 1.1 ")[1].split("\n### 1.2 ")
+    for besluit in ("BG-06", "BG-18", "Z-16"):
+        assert vast.count(f"\n| {besluit} |") == 1
+        assert besluit not in openstaand.split("\n## 2.")[0]
+    assert "Jelly Leon is de enige spraakproducent" in vast
+    assert "Embeddings staan uit" in vast
+    assert all(voorwaarde in vast for voorwaarde in ("CC-BY-4.0", "gemeten budget", "Apache-2.0", "MIT-licentie"))
+
+
 def test_conformiteit_noemt_elke_contractgroep() -> None:
     tekst = _tekst(CONFORMITEIT)
     ontbreekt = [g for g in _contractgroepen() if not re.search(rf"\b{g}\b", tekst)]
