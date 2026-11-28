@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 PV2 = Path(__file__).resolve().parents[4] / "docs" / "platform-v2"
-BRON_COMMIT = "1620a567d225c44d6547567642bfa4e78c5dad6c"
+BRON_COMMIT = "ca8c24cd096e12fb977d1a3380d5c966d05b43e2"
 PINS = {
     "PLATFORM_CONTRACTEN.md": "29776372449cb6b8ce74cef68bfd0291522d2c8939b5cb461a6a47d67e6655bb",
     "CONTRACT_1.4_CONFORMITEIT.md": "416fc2f6312eaa34c5e5d06d9ea2a0ff22ac92cb47759d4d5a35c3f20377bd22",

@@ -781,13 +781,13 @@
   },
   {
     "id": "C1.3-ASM-22",
-    "status": "Niet gestart",
-    "validatie": "Niet getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware)",
-    "bewijs": "",
-    "blokkade": "",
-    "opmerking": "Moment volgens CONTRACT_1.3_CONFORMITEIT.md: P5 (na BG-06/BG-18); niet in deze ronde.",
+    "status": "Bezig",
+    "validatie": "Unit-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware)",
+    "bewijs": "Broncommit ca8c24cd096e12fb977d1a3380d5c966d05b43e2. apps/api/tests/unit/test_contract_13.py controleert de vier upstream-pins, poorten, producent en genomen besluiten. test_contract_pin.py bewaakt de bronbytes. In de lokale driftproef werd één gewijzigd teken geweigerd. Metingen en CI staan in het bouwrapport S-P5-02.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): installatie en poortcontrole op de NAS staan open. NIET GEVALIDEERD (hardware): de vier apps zijn op de doelhardware niet beproefd.",
+    "opmerking": "Contract 1.4 legt na BG-06, BG-18 en Z-16 de rij voor mt, de enige spraakproducent en de uitgeschakelde embeddings vast. De upstream-pin bij mt is de bouwbasis. De eigen release-image (S-P5-103), validator (S-P5-72), manifesten (S-P5-86), het Hub-scherm (S-P5-63) en de contractkopieën per baan volgen.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-10"
+    "bijgewerkt": "2026-11-28"
   },
   {
     "id": "B02-005",
