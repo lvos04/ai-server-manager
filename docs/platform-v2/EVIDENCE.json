@@ -1080,6 +1080,16 @@
     "bijgewerkt": "2026-11-27"
   },
   {
+    "id": "B01-012",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-54, 1620a567d225, a57be4ef102f en 3e84bd865f27. apps/api/tests/integration/test_b01_012_export_herstel.py vergelijkt twee lokale Hub-API’s met aparte PostgreSQL-databases. Het proefherstel laat de administratie intact. De herhaling met hetzelfde bestand en een gelijktijdige aanvraag leveren één herstel op. De oorspronkelijke auditrijen behouden hun ID en hash. Verkeerde wachtzin, nieuwer schema, verbroken ketting en een bezet doel zijn geweigerd. De weigering bij de laatste databasecontrole draait zowel de administratie als de sleutelwissel terug.",
+    "blokkade": "De herstelwizard S-P5-55, de onafhankelijke reviews en verhuizing naar een echte tweede host staan open. NIET GEVALIDEERD (echte NAS).",
+    "opmerking": "Export, proefherstel en herstel getest tussen twee lokale testinstanties. De versleutelde Hub-sleutels behouden hun vingerafdruk. Een dienst vereist expliciete herkoppeling. De voor-na-proef las dezelfde kijkgegevens en MediaGuard-voortgang. Zie ADR-0036 en contract §4.5.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-11-28"
+  },
+  {
     "id": "EX28",
     "status": "Geblokkeerd",
     "validatie": "NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (echte NAS)",
@@ -1141,13 +1151,13 @@
   },
   {
     "id": "EX50",
-    "status": "Geblokkeerd",
-    "validatie": "NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
-    "bewijs": "my_house B06-008, infra/tests/allinone_herstelproef.py op 517cd5b (Forgejo-run 82), beschrijft het herstel van een versleutelde export tussen twee my_house-testinstanties in S-P3-735.",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "bewijs": "my_house B06-008, infra/tests/allinone_herstelproef.py op 517cd5b (Forgejo-run 82), beschrijft het herstel van een versleutelde export tussen twee my_house-testinstanties in S-P3-735. S-P5-54, 3e84bd865f27. apps/api/tests/integration/test_b01_012_export_herstel.py::test_twee_hosts_herhaalbaar_met_ander_adres toetst een ander D03-adres, behoud van de logische catalogus- en dienstkoppelingen en van de vingerafdruk. De herstelde Hub weigert het oude diensttoken en het eerder uitgegeven enrollment-token. Expliciet opnieuw koppelen levert een werkend nieuw token.",
     "blokkade": "Het integrale scenario S-P6-20 moet Hub, my_house en aanmelding naar een tweede testhost herstellen en de koppelingen na een adreswijziging controleren. N-P6-14 vraagt herhaling op een tweede echte omgeving.",
-    "opmerking": "S-P3-735 bewijst gegevensbehoud voor de eigen app. Een gezamenlijk herstel met de Hub en de aanmelddienst staat open.",
+    "opmerking": "De afzonderlijke simulaties van my_house en de Hub tonen gegevensbehoud. Een gezamenlijke verhuizing met de inlogdienst en herstel van my_house op de NAS staan open.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-24"
+    "bijgewerkt": "2026-11-28"
   },
   {
     "id": "REVIEW-ai-server-manager-nas-acceptatie",

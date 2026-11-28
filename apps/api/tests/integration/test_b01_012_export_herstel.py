@@ -22,7 +22,7 @@ from sqlalchemy import func, select, update
 
 from hub import audit, firststart, migrations, worker
 from hub.app import create_app
-from hub.backup import bundelformaat, bundeljob, draagbaar
+from hub.backup import bundelformaat, bundeljob, draagbaar, overdrachtsleutels
 from hub.catalog.discovery import discover
 from hub.inventory.collector import CollectResult, KindResult
 from hub.inventory.store import save_run
@@ -35,6 +35,10 @@ from hub.models import (
     HubSetting,
     IdempotencyRecord,
     Job,
+    MonitorSource,
+    NotificationChannel,
+    OidcConfig,
+    OidcIdentity,
     Service,
     ServiceToken,
     User,
@@ -395,6 +399,65 @@ def test_bestand_noodaccount_en_rollback_bij_databasecontrole(
         assert dochter != data and seed.encode() not in dochter
         bronmateriaal = bundelformaat.ontsleutel(data, WACHTZIN)["onderdelen"]["hub_sleutels"]
         assert bundelformaat.ontsleutel(dochter, WACHTZIN)["onderdelen"]["hub_sleutels"] == bronmateriaal
+    with doelapp.state.sessionmaker.begin() as db:
+        ontvangst = db.get_one(HubSetting, overdrachtsleutels.ONTVANGST)
+        ontvangst.waarde = {**ontvangst.waarde, "inhoud": "00"}
+    assert client.get("/readyz").status_code == 503
+    assert client.get("/api/v1/auth/jwks").status_code == 503
+
+
+def test_configuratie_en_sso_identiteit_wachten_op_nieuwe_koppeling(admin: Any, app: Any, tweede: Any) -> None:
+    doelapp, client, setup = tweede
+    with app.state.sessionmaker.begin() as db:
+        wie = User(username="externe-lezer", role="viewer", auth_bron="oidc", password_hash="!")
+        db.add(wie)
+        db.flush()
+        db.add(
+            OidcIdentity(issuer="https://identiteit.invalid", sub="proefsubject", user_id=wie.id, groepen=["lezers"])
+        )
+        db.add(
+            OidcConfig(
+                id=1,
+                issuer="https://identiteit.invalid",
+                client_id="hub-test",
+                ingeschakeld=True,
+                rolkoppelingen=[{"groep": "lezers", "rol": "viewer"}],
+            )
+        )
+        db.add(
+            MonitorSource(
+                soort="beszel",
+                naam="metingen",
+                basis_url="https://monitor.invalid",
+                aangemaakt_door="test",
+                bijgewerkt_door="test",
+            )
+        )
+        db.add(
+            NotificationChannel(
+                soort="gotify",
+                naam="meldingen",
+                basis_url="https://melding.invalid",
+                token_ref=make_ref("test", "melding"),
+                min_ernst="info",
+                max_per_venster=4,
+                venster_s=60,
+                aangemaakt_door="test",
+                bijgewerkt_door="test",
+            )
+        )
+    _, data = export(admin)
+    assert post(client, "/herstel", {**invoer(data), "doeladres": DOEL}, setup).status_code == 200
+    with doelapp.state.sessionmaker() as db:
+        extern = db.scalars(select(User).where(User.username == "externe-lezer")).one()
+        identiteit = db.scalars(select(OidcIdentity)).one()
+        assert (identiteit.user_id, identiteit.sub, identiteit.groepen) == (extern.id, "proefsubject", ["lezers"])
+        assert extern.role == "viewer" and extern.auth_bron == "oidc"
+        oidc = db.get_one(OidcConfig, 1)
+        assert (oidc.client_id, oidc.rolkoppelingen) == ("hub-test", [{"groep": "lezers", "rol": "viewer"}])
+        assert not oidc.ingeschakeld and oidc.issuer is None and oidc.client_secret_ref is None
+        for bron in (db.scalars(select(MonitorSource)).one(), db.scalars(select(NotificationChannel)).one()):
+            assert not bron.ingeschakeld and not bron.basis_url and bron.laatste_reden == draagbaar.REDEN
 
 
 def test_gelijktijdig_herstel_en_gewijzigd_doel(admin: Any, tweede: Any, monkeypatch: pytest.MonkeyPatch) -> None:
