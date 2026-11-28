@@ -49,6 +49,7 @@ EXEMPT = {
     "ai.py:verwijder_feedback": "B02-012: wissen van eigen feedback laat de audit intact (test_ai_feedback)",
     "auth.py:service_jwt": "geeft alleen een kortlevende JWT uit (exp ≤ 120 s), wijzigt niets",
     "breakglass.py:selftest": "zelftest zonder mutatie (contract 1.2 §4.1)",
+    "draagbaar.py:proefherstel": "leest de bundel en de doeltoestand (B01-012), schrijft geen audit- of herstelrij",
     "events.py:inbox": "events van diensten; het event zelf is het spoor (dedupe op event_id)",
     "events.py:propose": "501 capability_unavailable",
     "events.py:apply": "501 capability_unavailable",
@@ -61,7 +62,10 @@ EXEMPT = {
 AUDITING_HELPERS = {"_set_value", "_save", "_grant", "_record", "audit_action", "_audit"}
 # Routers die hun werk (en het auditrecord) in een servicemodule doen: ``alias.functie(...)`` telt als audit wanneer
 # die functie zelf ``audit.record`` aanroept, direct of via een eigen hulpfunctie in dezelfde module.
-SERVICE_MODULES = {"actions.py": ("service", API / "src" / "hub" / "actions" / "service.py")}
+SERVICE_MODULES = {
+    "actions.py": ("service", API / "src" / "hub" / "actions" / "service.py"),
+    "draagbaar.py": ("draagbaar", API / "src" / "hub" / "backup" / "draagbaar.py"),
+}
 
 
 def _auditing_functions(path: Path) -> set[str]:
