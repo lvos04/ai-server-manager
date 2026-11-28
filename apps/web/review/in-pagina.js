@@ -51,6 +51,9 @@
       const e = ch[k];
       const cs = getComputedStyle(e);
       const inside = over(rgba(cs.backgroundColor), backdrop);
+      // Een dekkende achtergrond zonder doorzichtigheid erboven bedekt de arcering van de voorouders: die pixels liggen
+      // niet achter de tekst (bv. de R2-code in een verouderde kaart). Arcering op dit element zelf telt hieronder wel.
+      if (rgba(cs.backgroundColor)[3] >= 1 && cumOpacity(e) === 1) alts.length = 0;
       if (cs.backgroundImage && cs.backgroundImage !== "none")
         for (const s of colorsIn(cs.backgroundImage)) {
           const c = rgba(s);
