@@ -13,6 +13,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from hub import audit, breakglass
+from hub.backup.overdrachtsleutels import ONTVANGST
 from hub.deps import (
     CSRF_COOKIE,
     DB,
@@ -31,7 +32,7 @@ from hub.deps import (
 from hub.errors import HubError, error_body
 from hub.firststart import mark_setup_completed, setup_pending, verify_setup_code
 from hub.keys import KeyRing
-from hub.models import AdapterLink, OidcConfig, Service, User, WebSession
+from hub.models import AdapterLink, HubSetting, OidcConfig, Service, User, WebSession
 from hub.security import (
     Role,
     clear_failures,
@@ -474,6 +475,15 @@ def service_jwt(
     keyring: Annotated[KeyRing, Depends(get_keyring)],
 ) -> JSONResponse:
     enrolled = db.scalars(select(Service).where(Service.app_id == body.audience, Service.status == "active")).first()
+    if enrolled is None and db.get(HubSetting, ONTVANGST) is not None:
+        # Ook de vaste audiences moeten na verhuizing opnieuw expliciet gekoppeld zijn.
+        adapter = db.scalar(
+            select(AdapterLink.id)
+            .where(AdapterLink.app_id == body.audience, AdapterLink.bevestigde_installatie.is_not(None))
+            .limit(1)
+        )
+        if body.audience != "jelly-leon" or adapter is None:
+            raise HubError(409, "opnieuw_koppelen_nodig", "Koppel deze dienst eerst op de herstelde Hub.")
     if enrolled is None and body.audience not in KNOWN_AUDIENCES:
         raise HubError(404, "unknown_audience", "Onbekende dienst; alleen ingeschreven platformdiensten.")
     assert principal.role is not None

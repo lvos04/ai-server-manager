@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import uuid
 from collections.abc import Callable, Iterator
@@ -21,6 +22,7 @@ from sqlalchemy.sql import ColumnElement
 from hub.adapters import mediaguard
 from hub.config import Settings
 from hub.errors import HubError
+from hub.firststart import WEB_KEY
 from hub.keys import KeyRing
 from hub.models import AdapterLink, IdempotencyRecord, OidcConfig, Service, ServiceToken, User, WebSession
 from hub.oidc import IDEMPOTENCY_ROUTES
@@ -33,6 +35,7 @@ SESSION_COOKIE = "hub_session"
 CSRF_COOKIE = "hub_csrf"
 CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+PROEFHERSTEL = "/api/v1/backups/draagbaar/proefherstel"
 
 
 def get_settings(request: Request) -> Settings:
@@ -47,25 +50,35 @@ def get_db(request: Request) -> Iterator[Session]:
         db.close()
 
 
-def get_keyring(request: Request) -> KeyRing:
-    return request.app.state.keyring()  # type: ignore[no-any-return]
+DB = Annotated[Session, Depends(get_db)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def get_vault(request: Request) -> Vault:
+def get_keyring(request: Request, db: DB) -> KeyRing:
     try:
-        return request.app.state.vault()  # type: ignore[no-any-return]
+        return request.app.state.keyring(db)  # type: ignore[no-any-return]
+    except (OSError, ValueError, VaultError):
+        raise HubError(
+            503,
+            "dependency_unavailable",
+            "De Hub-sleutelset is tijdelijk niet beschikbaar.",
+            headers={"Retry-After": "5"},
+        ) from None
+
+
+def get_vault(request: Request, db: DB) -> Vault:
+    try:
+        return request.app.state.vault(db)  # type: ignore[no-any-return]
     except (OSError, ValueError, VaultError):
         raise HubError(
             503, "dependency_unavailable", "De kluis is tijdelijk niet beschikbaar.", headers={"Retry-After": "5"}
         ) from None
 
 
-def get_readable_vault(request: Request) -> Vault | None:
-    return request.app.state.readable_vault()  # type: ignore[no-any-return]
+def get_readable_vault(request: Request, db: DB) -> Vault | None:
+    return request.app.state.readable_vault(db)  # type: ignore[no-any-return]
 
 
-DB = Annotated[Session, Depends(get_db)]
-SettingsDep = Annotated[Settings, Depends(get_settings)]
 ReadableVault = Annotated[Vault | None, Depends(get_readable_vault)]
 
 
@@ -106,6 +119,9 @@ def _service_principal(request: Request, db: Session, settings: Settings, token:
         raise HubError(401, "unauthorized", "Deze dienst of het service-token is ingetrokken.", {"reason": "revoked"})
     if row.expires_at is not None and row.expires_at <= now:
         raise HubError(401, "unauthorized", "Dit service-token is verlopen.", {"reason": "token_expired"})
+    if request.url.path == PROEFHERSTEL:
+        # De herstelroute weigert deze rol. Een leesproef activeert ook geen net uitgegeven token.
+        return Principal("service", str(svc.id), svc.app_id, service_app_id=svc.app_id, service_token_id=row.id)
     changed = False
     if row.first_used_at is None and row.grant_id is not None:
         # Eerste gebruik van een token uit een (her)koppeling (contract 1.3 §3.6): nu pas vervallen de oude tokens van
@@ -174,12 +190,14 @@ def _session_principal(request: Request, db: Session, settings: Settings) -> Pri
     if sess.auth_bron == "oidc" and not sess.break_glass:
         cfg = db.get(OidcConfig, 1)
         if cfg is None or not cfg.ingeschakeld or sess.oidc_config_versie != cfg.config_versie:
-            sess.revoked_at = now
-            db.commit()
+            if request.url.path != PROEFHERSTEL:
+                sess.revoked_at = now
+                db.commit()
             return None
     if now - sess.last_seen_at > timedelta(seconds=settings.session_idle_seconds):
-        sess.revoked_at = now
-        db.commit()
+        if request.url.path != PROEFHERSTEL:
+            sess.revoked_at = now
+            db.commit()
         return None
     user = db.get(User, sess.user_id)
     if user is None or user.disabled:
@@ -188,7 +206,7 @@ def _session_principal(request: Request, db: Session, settings: Settings) -> Pri
         sent = request.headers.get(CSRF_HEADER, "")
         if not sent or not constant_eq(sha256_hex(sent), sess.csrf_hash):
             raise HubError(403, "csrf_failed", "CSRF-controle mislukt: stuur de header X-CSRF-Token mee.")
-    if now - sess.last_seen_at > timedelta(seconds=60):
+    if now - sess.last_seen_at > timedelta(seconds=60) and request.url.path != PROEFHERSTEL:
         sess.last_seen_at = now
         db.commit()
     return Principal(
@@ -387,6 +405,10 @@ async def _idempotency(
     path = getattr(route, "path", request.url.path)
     scope = f"{who}:{request.method}:{path}"[:128]
     rhash = hashlib.sha256(f"{request.url.path}\n{canonical}".encode()).hexdigest()
+    if path.startswith("/api/v1/backups/draagbaar/"):
+        # Een kale bodyhash zou bij een export met uitsluitend een wachtzin offline te raden zijn.
+        host_key = (request.app.state.settings.secrets_dir / WEB_KEY).read_bytes()
+        rhash = hmac.digest(host_key, rhash.encode(), "sha256").hex()
     response_filter = None
     if (request.method, request.url.path) in IDEMPOTENCY_ROUTES:
         from hub.oidc.service import idempotency_response

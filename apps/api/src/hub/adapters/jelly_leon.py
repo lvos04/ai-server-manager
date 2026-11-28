@@ -265,7 +265,9 @@ class Adapter:
 
 
 def poll_links(db: Session, settings: Settings, keys: KeyRing) -> dict[str, int]:
-    ids = db.scalars(select(AdapterLink.id).where(AdapterLink.app_id == APP_ID).order_by(AdapterLink.id)).all()
+    ids = db.scalars(
+        select(AdapterLink.id).where(AdapterLink.app_id == APP_ID, AdapterLink.basis_url != "").order_by(AdapterLink.id)
+    ).all()
     nieuw = mislukt = 0
     for link_id in ids:
         link = db.scalar(select(AdapterLink).where(AdapterLink.id == link_id).with_for_update(skip_locked=True))

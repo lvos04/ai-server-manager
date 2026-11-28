@@ -30,6 +30,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from hub import APP_ID, audit
+from hub.backup.draagbaar import HERKOPPELEN, REDEN
 from hub.config import Settings
 from hub.deps import DB, Admin, Idem, Operator, Principal, ServiceP, SettingsDep, get_keyring
 from hub.errors import HubError
@@ -584,6 +585,8 @@ def koppelstatus(
         raise HubError(404, "not_found", "Dienst niet gevonden.")
     now = utcnow()
     out: dict[str, Any] = {"service_id": str(svc.id), "app_id": svc.app_id, "observed_at": iso(now)}
+    if svc.status == HERKOPPELEN:
+        return {**out, "status": REDEN, "reden": REDEN}
     if svc.status != "active":
         return {**out, "status": "ingetrokken_in_hub", "reden": "dienst_ingetrokken"}
     base, why = service_base_url(db, settings, svc)

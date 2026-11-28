@@ -10,9 +10,11 @@ from functools import lru_cache
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from hub import __version__, logsink
+from hub.backup.overdrachtsleutels import overgedragen
 from hub.breakglass import audit_missing_totp_on_start
 from hub.config import Settings, get_settings
 from hub.db import make_engine, make_sessionmaker
@@ -32,6 +34,7 @@ from hub.routers import (
     catalog,
     catalog_availability,
     catalog_plans,
+    draagbaar,
     events,
     health,
     incidents,
@@ -208,16 +211,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     factory = make_sessionmaker(engine)
 
     @lru_cache(maxsize=1)
-    def keyring() -> KeyRing:
+    def lokale_ring() -> KeyRing:
         return KeyRing.load(settings.secrets_dir)
 
     @lru_cache(maxsize=1)
-    def vault() -> Vault:
+    def lokale_kluis() -> Vault:
         return Vault.from_file(settings.secrets_dir / "vault.key")
 
-    def readable_vault() -> Vault | None:
+    def keyring(db: Session | None = None) -> KeyRing:
+        if db is None:
+            with factory() as eigen:
+                return keyring(eigen)
+        set_ = overgedragen(db, settings.secrets_dir)
+        return set_.ring() if set_ else lokale_ring()
+
+    def vault(db: Session | None = None) -> Vault:
+        if db is None:
+            with factory() as eigen:
+                return vault(eigen)
+        set_ = overgedragen(db, settings.secrets_dir)
+        return set_.vault() if set_ else lokale_kluis()
+
+    def readable_vault(db: Session | None = None) -> Vault | None:
         with suppress(OSError, ValueError, VaultError):
-            return vault()
+            return vault(db)
         return None
 
     @asynccontextmanager
@@ -241,13 +258,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.warning("oude SSO-fouttekst bij start niet opgeschoond: %s", type(exc).__name__)
         try:
             with factory() as db:
-                audit_missing_secret_on_start(db, readable_vault())
+                audit_missing_secret_on_start(db, readable_vault(db))
                 db.commit()
         except Exception as exc:
             log.warning("SSO-beschikbaarheid bij start niet geaudit: %s", type(exc).__name__)
         try:
             with factory.begin() as db:
-                audit_missing_totp_on_start(db, readable_vault())
+                audit_missing_totp_on_start(db, readable_vault(db))
         except Exception as exc:
             log.warning("Nood-TOTP bij start niet geaudit: %s", type(exc).__name__)
         handler = logsink.install(factory, "hub-api", vault, settings.log_hub_level)
@@ -321,6 +338,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         alerts.router,
         notifications.router,
         backups.router,
+        draagbaar.router,
         incidents.router,
         runbooks.router,
         actions.router,

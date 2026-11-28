@@ -31,6 +31,7 @@ from hub.adapters.binding import (
 )
 from hub.adapters.health import stored_health
 from hub.backup.appdekking import Meting, huisrapport
+from hub.backup.draagbaar import REDEN
 from hub.config import Settings
 from hub.deps import (
     CSRF_HEADER,
@@ -185,6 +186,8 @@ def _view(row: AdapterLink, *, bound: bool) -> MediaGuardLinkView | LinkView:
             observed_at=contacttijd,
             laatste_status=row.laatste_status if contacttijd else None,
         )
+    if not row.basis_url:
+        measurement = basis.Measurement(status="unknown", reason_code=REDEN)
     is_mso = row.app_id == mso.APP_ID
     view = LinkView(
         id=row.id,
@@ -837,8 +840,10 @@ def update_link(
     if body.doel_bevestigd:
         base, peers, installatie = _destination(db, settings, target, base, secret, nas)
         _unique_target(db, catalog_app_id, except_id=row.id)
-        if row.app_id == jelly_leon.APP_ID and (
-            installatie != row.bevestigde_installatie or catalog_app_id != row.catalog_app_id
+        if (
+            row.app_id == jelly_leon.APP_ID
+            and row.basis_url
+            and (installatie != row.bevestigde_installatie or catalog_app_id != row.catalog_app_id)
         ):
             raise HubError(
                 409,

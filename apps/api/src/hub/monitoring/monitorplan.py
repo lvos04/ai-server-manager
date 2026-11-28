@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from hub.backup.overdrachtsleutels import actieve_ring
 from hub.config import Settings
 from hub.keys import load_private
 from hub.models import AuditEvent, CatalogApp
@@ -174,14 +175,19 @@ def uit_cache(entry: Mapping[str, Any], app_id: str, sha: Any, sleutel: Ed25519P
     return {**schoon, "bronbewijs": bewijs}
 
 
-def lees_monitor(bron: Mapping[str, Any], app_id: str, settings: Settings) -> dict[str, Any]:
+def lees_monitor(bron: Mapping[str, Any], app_id: str, settings: Settings, db: Session | None = None) -> dict[str, Any]:
     """Eigen of laatst bekende catalogus-entry. Een oud blok zonder bewijs wacht op de volgende synchronisatie."""
     blok = bron.get("monitor")
     if isinstance(blok, dict) and bron.get("app_id", app_id) == app_id:
         sha = blok.get("manifest_sha256")
         if blok.get("status") == "ok" and geldige_hash(sha):
             try:
-                sleutel = load_private(settings.secrets_dir / "hub-identity.ed25519").public_key()
+                identiteit = (
+                    actieve_ring(db, settings.secrets_dir).identity
+                    if db is not None
+                    else load_private(settings.secrets_dir / "hub-identity.ed25519")
+                )
+                sleutel = identiteit.public_key()
                 schoon = uit_cache(bron, app_id, sha, sleutel)
                 if schoon is not None:
                     return schoon
@@ -203,7 +209,7 @@ def _bron(row: CatalogApp, settings: Settings) -> tuple[dict[str, Any] | None, s
         status = appstore.get("status")
         reden = appstore.get("reden") if status == "unknown" else status if status == "niet_in_appstore" else None
         return None, str(reden or "manifest_onbekend")[:64]
-    blok = lees_monitor(bron, row.app_id or row.runtime_id, settings)
+    blok = lees_monitor(bron, row.app_id or row.runtime_id, settings, Session.object_session(row))
     if blok["status"] != "ok":
         return None, blok["reden"]
     return blok, ""

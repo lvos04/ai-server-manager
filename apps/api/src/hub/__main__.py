@@ -62,10 +62,9 @@ def cmd_worker(args: argparse.Namespace) -> int:
     s = get_settings()
     if args.once:
         from hub.db import make_engine, make_sessionmaker
-        from hub.vault import Vault
 
         engine = make_engine(s.database_url)
-        done = worker.run_once(make_sessionmaker(engine), s, Vault.from_file(s.secrets_dir / "vault.key"))
+        done = worker.run_once(make_sessionmaker(engine), s)
         print(json.dumps(done, indent=2, default=str))
         engine.dispose()
         return 0
@@ -137,12 +136,13 @@ def cmd_herstel_lokale_beheerder(args: argparse.Namespace) -> int:
     from sqlalchemy.exc import SQLAlchemyError
 
     from hub import audit, breakglass
+    from hub.backup.overdrachtsleutels import actieve_kluis
     from hub.db import make_engine, make_sessionmaker
     from hub.errors import HubError
     from hub.models import User
     from hub.routers.auth import USERNAME_PATTERN, _check_password_policy
     from hub.security import Role, hash_password
-    from hub.vault import Vault, VaultError
+    from hub.vault import VaultError
 
     settings = get_settings()
     naam = args.gebruikersnaam
@@ -165,13 +165,15 @@ def cmd_herstel_lokale_beheerder(args: argparse.Namespace) -> int:
     except HubError as exc:
         print(exc.message, file=sys.stderr)
         return 1
+    engine = make_engine(settings.database_url)
     try:
-        vault = Vault.from_file(settings.secrets_dir / "vault.key")
+        with make_sessionmaker(engine)() as db:
+            vault = actieve_kluis(db, settings.secrets_dir)
     except (OSError, ValueError, VaultError):
+        engine.dispose()
         print("De Hub-kluissleutel kan niet worden gelezen.", file=sys.stderr)
         return 1
 
-    engine = make_engine(settings.database_url)
     try:
         with make_sessionmaker(engine).begin() as db:
             breakglass.lock_local_recovery(db)

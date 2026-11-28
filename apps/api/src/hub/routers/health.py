@@ -10,10 +10,12 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import select, text
 
 from hub import APP_ID, __version__
+from hub.backup.overdrachtsleutels import overgedragen
 from hub.deps import DB, SettingsDep
 from hub.firststart import setup_pending
 from hub.migrations import current_revision, head_revision
 from hub.models import User
+from hub.vault import VaultError
 
 router = APIRouter(tags=["gezondheid"])
 
@@ -48,6 +50,11 @@ def readyz(request: Request, db: DB, settings: SettingsDep) -> JSONResponse:
             "policy-signing.ed25519",
         )
     )
+    if ok and secrets_ok:
+        try:
+            overgedragen(db, settings.secrets_dir)
+        except (OSError, ValueError, VaultError):
+            secrets_ok = False
     checks.append({"name": "geheimen", "status": "ok" if secrets_ok else "down"})
     ok = ok and secrets_ok
     return JSONResponse({"status": "ready" if ok else "not_ready", "checks": checks}, status_code=200 if ok else 503)

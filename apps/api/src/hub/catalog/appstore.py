@@ -29,10 +29,12 @@ APPSTORE_APP_ID = "appstore-en-fork"
 MAX_PAGES = 10
 
 
-def _filter_monitor(bron: dict[str, Any], app_id: str, settings: Settings, *, openbaar: bool) -> dict[str, Any]:
+def _filter_monitor(
+    bron: dict[str, Any], app_id: str, settings: Settings, *, openbaar: bool, db: Session | None
+) -> dict[str, Any]:
     out = {k: v for k, v in bron.items() if k != "laatst_bekend"}
     if "monitor" in out:
-        blok = monitorplan.lees_monitor(bron, app_id, settings)
+        blok = monitorplan.lees_monitor(bron, app_id, settings, db)
         if openbaar:
             blok.pop("bronbewijs", None)
         out["monitor"] = blok
@@ -42,10 +44,10 @@ def _filter_monitor(bron: dict[str, Any], app_id: str, settings: Settings, *, op
 def openbaar_detail(row: CatalogApp, settings: Settings) -> dict[str, Any]:
     bron = row.appstore or {"status": "unknown", "reden": "nog_niet_gesynchroniseerd"}
     app_id = row.app_id or row.runtime_id
-    out = _filter_monitor(bron, app_id, settings, openbaar=True)
+    out = _filter_monitor(bron, app_id, settings, openbaar=True, db=Session.object_session(row))
     vorig = bron.get("laatst_bekend")
     if isinstance(vorig, dict):
-        out["laatst_bekend"] = _filter_monitor(vorig, app_id, settings, openbaar=True)
+        out["laatst_bekend"] = _filter_monitor(vorig, app_id, settings, openbaar=True, db=Session.object_session(row))
     return out
 
 
@@ -56,7 +58,9 @@ def _unknown(reason: str, now: datetime, row: CatalogApp, settings: Settings, de
     previous = row.appstore or {}
     bekend = previous if previous.get("status") in ("gekoppeld", "niet_in_appstore") else previous.get("laatst_bekend")
     if isinstance(bekend, dict):
-        out["laatst_bekend"] = _filter_monitor(bekend, row.app_id or row.runtime_id, settings, openbaar=False)
+        out["laatst_bekend"] = _filter_monitor(
+            bekend, row.app_id or row.runtime_id, settings, openbaar=False, db=Session.object_session(row)
+        )
     return out
 
 

@@ -94,7 +94,7 @@ class Service(Base):
     __tablename__ = "service"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     app_id: Mapped[str] = mapped_column(String(64), unique=True)
-    status: Mapped[str] = mapped_column(String(16), default="active")  # active|revoked
+    status: Mapped[str] = mapped_column(String(16), default="active")  # active|revoked|herkoppelen
     version: Mapped[str] = mapped_column(String(64), default="")
     base_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     public_key_jwk: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)

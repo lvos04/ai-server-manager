@@ -623,6 +623,49 @@
         "title": "Beoordeling",
         "type": "object"
       },
+      "BundelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bestand_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Voor een lokaal geplaatst privébestand in backups/invoer.",
+            "title": "Bestand Id"
+          },
+          "bundel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Base64 van het gedownloade .hub-bestand.",
+            "title": "Bundel"
+          },
+          "wachtzin": {
+            "format": "password",
+            "maxLength": 512,
+            "minLength": 12,
+            "title": "Wachtzin",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "wachtzin"
+        ],
+        "title": "BundelIn",
+        "type": "object"
+      },
       "CatalogPin": {
         "additionalProperties": false,
         "properties": {
@@ -1228,6 +1271,83 @@
         "title": "CoverageView",
         "type": "object"
       },
+      "D03Waarde": {
+        "additionalProperties": false,
+        "properties": {
+          "hostnamen": {
+            "items": {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Hostnamen",
+            "type": "array"
+          },
+          "https_poort": {
+            "anyOf": [
+              {
+                "maximum": 65535.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leeg = standaard HTTPS-poort.",
+            "title": "Https Poort"
+          },
+          "nas_adres": {
+            "description": "LAN-IP of hostnaam van TrueNAS (zonder http:// of poort).",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Nas Adres",
+            "type": "string"
+          },
+          "open_poorten_firewall": {
+            "items": {
+              "maximum": 65535.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 64,
+            "title": "Open Poorten Firewall",
+            "type": "array"
+          },
+          "tunnel": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tunnel"
+          },
+          "vpn": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vpn"
+          }
+        },
+        "required": [
+          "nas_adres"
+        ],
+        "title": "D03Waarde",
+        "type": "object"
+      },
       "Device": {
         "properties": {
           "compatibility": {
@@ -1820,6 +1940,38 @@
         "title": "EvidenceIn",
         "type": "object"
       },
+      "ExportIn": {
+        "additionalProperties": false,
+        "properties": {
+          "wachtzin": {
+            "format": "password",
+            "maxLength": 512,
+            "minLength": 12,
+            "title": "Wachtzin",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "wachtzin"
+        ],
+        "title": "ExportIn",
+        "type": "object"
+      },
+      "ExportJob": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "ExportJob",
+        "type": "object"
+      },
       "FlowConcept": {
         "additionalProperties": false,
         "properties": {
@@ -1923,6 +2075,75 @@
           "observed_at"
         ],
         "title": "HeartbeatIn",
+        "type": "object"
+      },
+      "HerstelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bestand_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Voor een lokaal geplaatst privébestand in backups/invoer.",
+            "title": "Bestand Id"
+          },
+          "bundel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Base64 van het gedownloade .hub-bestand.",
+            "title": "Bundel"
+          },
+          "doeladres": {
+            "$ref": "#/components/schemas/D03Waarde"
+          },
+          "wachtzin": {
+            "format": "password",
+            "maxLength": 512,
+            "minLength": 12,
+            "title": "Wachtzin",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "wachtzin",
+          "doeladres"
+        ],
+        "title": "HerstelIn",
+        "type": "object"
+      },
+      "Herstelresultaat": {
+        "properties": {
+          "keyset_fingerprint": {
+            "title": "Keyset Fingerprint",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "hersteld",
+              "al_hersteld"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "keyset_fingerprint"
+        ],
+        "title": "Herstelresultaat",
         "type": "object"
       },
       "HersteltestIn": {
@@ -3402,16 +3623,6 @@
         "title": "OidcIn",
         "type": "object"
       },
-      "Onderdeel": {
-        "enum": [
-          "wanted_diagnose",
-          "downloadfouten",
-          "foutredenen",
-          "categoriediagnose",
-          "compatibiliteit"
-        ],
-        "type": "string"
-      },
       "OplosIn": {
         "additionalProperties": false,
         "properties": {
@@ -3938,6 +4149,65 @@
           "resultaat"
         ],
         "title": "ProefIn",
+        "type": "object"
+      },
+      "Proefplan": {
+        "properties": {
+          "doel_leeg": {
+            "title": "Doel Leeg",
+            "type": "boolean"
+          },
+          "doeladres_nodig": {
+            "title": "Doeladres Nodig",
+            "type": "boolean"
+          },
+          "herstelbaar": {
+            "title": "Herstelbaar",
+            "type": "boolean"
+          },
+          "keyset_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyset Fingerprint"
+          },
+          "onderdelen": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/hub__routers__draagbaar__Onderdeel"
+            },
+            "title": "Onderdelen",
+            "type": "object"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "uitkomst": {
+            "enum": [
+              "toepasbaar",
+              "ongeldig",
+              "doel_niet_leeg",
+              "al_hersteld"
+            ],
+            "title": "Uitkomst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "herstelbaar",
+          "onderdelen",
+          "keyset_fingerprint",
+          "uitkomst",
+          "doel_leeg",
+          "doeladres_nodig"
+        ],
+        "title": "Proefplan",
         "type": "object"
       },
       "ProposalIn": {
@@ -5044,7 +5314,7 @@
             "title": "Observed At"
           },
           "onderdeel": {
-            "$ref": "#/components/schemas/Onderdeel"
+            "$ref": "#/components/schemas/hub__incidents__downloadketen__Onderdeel"
           },
           "oorzaakcode": {
             "anyOf": [
@@ -6471,6 +6741,16 @@
         "title": "Zone",
         "type": "object"
       },
+      "hub__incidents__downloadketen__Onderdeel": {
+        "enum": [
+          "wanted_diagnose",
+          "downloadfouten",
+          "foutredenen",
+          "categoriediagnose",
+          "compatibiliteit"
+        ],
+        "type": "string"
+      },
       "hub__routers__alerts__SnoozeIn": {
         "additionalProperties": false,
         "properties": {
@@ -6553,6 +6833,46 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "hub__routers__draagbaar__Onderdeel": {
+        "properties": {
+          "aantal": {
+            "title": "Aantal",
+            "type": "integer"
+          },
+          "aanwezig": {
+            "title": "Aanwezig",
+            "type": "boolean"
+          },
+          "leesbaar": {
+            "title": "Leesbaar",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version"
+          },
+          "wijziging": {
+            "title": "Wijziging",
+            "type": "string"
+          }
+        },
+        "required": [
+          "aanwezig",
+          "leesbaar",
+          "schema_version",
+          "aantal",
+          "wijziging"
+        ],
+        "title": "Onderdeel",
+        "type": "object"
+      },
       "hub__routers__incidents__SnoozeIn": {
         "additionalProperties": false,
         "properties": {
@@ -6588,6 +6908,12 @@
         "description": "Service-token van de ingeschreven dienst",
         "scheme": "bearer",
         "type": "http"
+      },
+      "EersteStart": {
+        "description": "Eerste-startcode voor een verse beheeraanmelding op de lege doelhost.",
+        "in": "header",
+        "name": "X-Hub-Setupcode",
+        "type": "apiKey"
       },
       "HubSessie": {
         "in": "cookie",
@@ -10715,6 +11041,538 @@
           }
         },
         "summary": "Dekking per app en dataset (lokaal, extern, DB-export, hersteltest, RPO/RTO)",
+        "tags": [
+          "back-up en herstel"
+        ]
+      }
+    },
+    "/api/v1/backups/draagbaar/export": {
+      "post": {
+        "operationId": "export_api_v1_backups_draagbaar_export_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HubSessie": []
+          }
+        ],
+        "summary": "Start een versleutelde export met een recente beheeraanmelding",
+        "tags": [
+          "back-up en herstel"
+        ]
+      }
+    },
+    "/api/v1/backups/draagbaar/export/{job_id}": {
+      "get": {
+        "operationId": "downloaden_api_v1_backups_draagbaar_export__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HubSessie": []
+          }
+        ],
+        "summary": "Haal het versleutelde bundelbestand op",
+        "tags": [
+          "back-up en herstel"
+        ]
+      }
+    },
+    "/api/v1/backups/draagbaar/herstel": {
+      "post": {
+        "operationId": "herstel_api_v1_backups_draagbaar_herstel_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Verplicht bij aanmelding met een sessiecookie.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HerstelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Herstelresultaat"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HubSessie": []
+          },
+          {
+            "EersteStart": []
+          }
+        ],
+        "summary": "Herstel de bundel eenmalig op een lege eerste-start-Hub",
+        "tags": [
+          "back-up en herstel"
+        ]
+      }
+    },
+    "/api/v1/backups/draagbaar/proefherstel": {
+      "post": {
+        "operationId": "proefherstel_api_v1_backups_draagbaar_proefherstel_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Verplicht bij aanmelding met een sessiecookie.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proefplan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HubSessie": []
+          },
+          {
+            "EersteStart": []
+          }
+        ],
+        "summary": "Controleer de bundel en toon de verwachte wijzigingen",
         "tags": [
           "back-up en herstel"
         ]

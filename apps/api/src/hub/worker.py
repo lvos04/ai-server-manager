@@ -17,12 +17,14 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
 from hub import logsink
+from hub.backup import bundeljob, overdrachtsleutels
 from hub.backup.selfbackup import run_self_backup
 from hub.catalog.appstore import sync_appstore
 from hub.catalog.availability import refresh_if_due
 from hub.catalog.discovery import discover
 from hub.config import Settings
 from hub.events.envelope import emit
+from hub.firststart import setup_pending
 from hub.inventory.collector import ALL_KINDS
 from hub.inventory.store import latest_run, prune_runs, save_run
 from hub.keys import KeyRing
@@ -34,6 +36,7 @@ from hub.models import (
     LoginAttempt,
     Notification,
     SelfBackup,
+    User,
     WebSession,
     WorkerHeartbeat,
 )
@@ -192,25 +195,26 @@ def cleanup(db: Session) -> None:
     db.commit()
 
 
-def _keyring(settings: Settings) -> KeyRing | None:
-    try:
-        return KeyRing.load(settings.secrets_dir)
-    except (OSError, ValueError):
-        return None
-
-
 def run_once(
     factory: sessionmaker[Session],
     settings: Settings,
-    vault: Vault,
+    vault: Vault | None = None,
     *,
     schedule: bool = True,
     keyring: KeyRing | None = None,
 ) -> list[dict[str, Any]]:
     """Eén ronde: hartslag, plannen, alle wachtende jobs uitvoeren. Geeft de uitgevoerde jobs terug (voor tests)."""
     done: list[dict[str, Any]] = []
-    keyring = keyring or _keyring(settings)
     with factory() as db:
+        if schedule and setup_pending(settings.secrets_dir) and db.scalar(select(User.id).limit(1)) is None:
+            heartbeat(db, {"eerste_start": True})
+            return []
+        vault = vault or overdrachtsleutels.actieve_kluis(db, settings.secrets_dir)
+        if keyring is None:
+            try:
+                keyring = overdrachtsleutels.actieve_ring(db, settings.secrets_dir)
+            except (ValueError, OSError):
+                keyring = None
         heartbeat(db, {"laatste_ronde": iso(utcnow())})
         if schedule:
             _enqueue_if_due(db, settings)
@@ -230,6 +234,7 @@ def run_once(
             job.result, job.finished_at = result, utcnow()
             db.commit()
             done.append({"id": str(job.id), "kind": job.kind, **result})
+        bundeljob.opruimen(db, settings)
         cleanup(db)
     if schedule:
         refresh_if_due(factory, settings, vault)
@@ -245,16 +250,19 @@ def main(settings: Settings) -> int:
 
     engine = make_engine(settings.database_url)
     factory = make_sessionmaker(engine)
-    keyring = KeyRing.load(settings.secrets_dir)  # faalt vroeg als geheimen ontbreken
-    vault = Vault.from_file(settings.secrets_dir / "vault.key")
-    handler = logsink.install(factory, "hub-worker", lambda: vault, settings.log_hub_level)
+
+    def kluis() -> Vault:
+        with factory() as db:
+            return overdrachtsleutels.actieve_kluis(db, settings.secrets_dir)
+
+    handler = logsink.install(factory, "hub-worker", kluis, settings.log_hub_level)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     log.info("worker gestart (interval %.0f s)", settings.worker_poll_seconds)
     while not stop.is_set():
         try:
-            for j in run_once(factory, settings, vault, keyring=keyring):
+            for j in run_once(factory, settings):
                 log.info("job %s (%s): %s %s", j["id"], j["kind"], j.get("status"), j.get("reason_code") or "")
         except DBAPIError as exc:  # KLEIN-33: zonder de DETAIL-regel van PostgreSQL
             log.error(

@@ -206,7 +206,9 @@ def discover(db: Session, settings: Settings, *, now: datetime | None = None) ->
     datasets = ds_st.get("data") if isinstance(ds_st.get("data"), list) else None
     observed = _parse(st.get("observed_at")) or now
     run = latest_run(db, url)
-    services = list(db.scalars(select(Service).where(Service.status == "active")))
+    # Ook een overgedragen naam blijft herkenbaar zodra de nieuwe host dezelfde app en image meet.
+    # Het dienstregister controleert de afzonderlijke herkoppeling vóór elk contact.
+    services = list(db.scalars(select(Service).where(Service.status.in_(("active", "herkoppelen")))))
     rows = {r.runtime_id: r for r in db.scalars(select(CatalogApp))}
     res = DiscoveryResult(status="ok", observed_at=iso(observed))
     seen: set[str] = set()
