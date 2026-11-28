@@ -143,5 +143,6 @@ if (i > 0) writeFileSync(process.argv[i + 1], JSON.stringify({ totaal, schermen:
 const fouten = Object.values(compact).reduce((n, c) => n + c.fouten.length, 0);
 if (process.argv.includes("--streng") && (totaal.harde > 0 || fouten > 0 || totaal.metingen === 0)) {
   console.error(`\nPeil-review NIET in orde: ${totaal.harde} harde bevindingen, ${fouten} meetfouten, ${totaal.metingen} metingen.`);
-  process.exit(1);
+  // Geen process.exit: dat kapt stdout naar een pipe (tee in CI) af en verbergt dan juist de harde bevindingen.
+  process.exitCode = 1;
 }
