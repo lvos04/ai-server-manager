@@ -2,6 +2,26 @@
 
 Alle noemenswaardige wijzigingen. Versies volgen `VERSION`; images krijgen exact deze tag (nooit `latest`).
 
+## [0.1.2] — 2026-11-28 (Hub en executor)
+
+- **Eerste start van de Hub op een TrueNAS-dataset met preset Apps.** Op een dataset met NFSv4-ACL stopte de Hub
+  bij de eerste start omdat ZFS de rechtenwijziging weigerde. De Hub controleert nu de rechten van zijn eigen
+  mappen en geeft bij een weigering een duidelijke opstartfout in plaats van te stoppen op de rechtenwijziging. De
+  sleutels van de webserver zitten niet meer in de image.
+- **Leesrechten volgens contract 1.4.** MediaGuard leest alleen de poolstatus en home-control-hub alleen de
+  NAS-belasting en de AV1-banen, gebonden aan de bevestigde installatie. Na deze update vraagt elke bestaande
+  MediaGuard- en MSO-koppeling eenmalig een nieuwe meting en herbevestiging door de beheerder (veilige kant:
+  tot dan geen leestoegang).
+- **Goedkeuren met handtekening.** MSO-wijzigingen en woningacties naar my_house gaan alleen via een door de
+  beheerder goedgekeurd, ondertekend voorstel; klimaatacties vereisen een bevestigde lokale bediening.
+- **Incidenten en AI-diagnose.** Diagnosekosten blijven binnen het D09-maandplafond; incidenten met een gevoelige
+  bron en hun logsporen zijn afgeschermd volgens de strengste bronklasse (migraties 0027 tot en met 0034, zonder
+  verlies van bestaande gegevens). AI blijft standaard uit.
+- **Energie en kosten** per meter met herkomst en budgetmelding, en het verhuizen van de Hub met een versleutelde,
+  draagbare bundel (nieuwe dienstkoppelingen vereist).
+- Executor: de Hub-vingerafdruk wordt bij het koppelen strikter gecontroleerd (alleen letters en cijfers).
+- Validatie: Sim-getest; NIET GEVALIDEERD op een echte NAS.
+
 ## [0.1.1] — 2026-11-26 (executor)
 
 - **Koppelen op een TrueNAS-dataset met preset Apps.** Op een dataset met NFSv4-ACL negeert ZFS de rechten `0600`

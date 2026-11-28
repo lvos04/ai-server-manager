@@ -68,7 +68,7 @@ RUN set -eu; npx next build; \
 
 # ---------------------------------------------------------------- runtime
 FROM ${PYTHON_IMAGE}
-ARG VERSION=0.1.0
+ARG VERSION=0.1.2
 ARG REVISION=onbekend
 LABEL org.opencontainers.image.title="ai-server-manager" \
       org.opencontainers.image.description="AI Server Manager — Hub, alles-in-één (web-UI, database, API, worker, AI-runner)" \
