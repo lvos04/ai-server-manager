@@ -1150,6 +1150,11 @@ voor S-P2-050b. Bron op jelly-leon-platform `418c591c4518893b5fa6f00f554cb6a524a
 
 ### 4.5 Sleutelpinning, vingerafdruk en rotatie
 
+- **Verhuizing met de draagbare Hub-bundel (B01-012).** De bestaande identiteitssleutel, JWT-sleutel en
+  policy-sleutel van de Hub gaan mee in de met de wachtzin van de beheerder versleutelde bundel. De herstelde Hub
+  heeft dezelfde sleutelset-vingerafdruk. Elke dienst en adapter staat na herstel op **opnieuw koppelen nodig**.
+  De beheerder bevestigt op de doelhost het nieuwe adres en koppelt elke dienst expliciet volgens §3.6 of §2.3.
+  Pas daarna kan de Hub voor die koppeling diensttokens of dienstsleutels gebruiken. De bron blijft beschikbaar.
 - **Vertrouwensset** van een dienst = de gepinde sleutels uit `hub-link.json` (`pins.jwt` voor JWT's, `pins.policy` voor
   `ExecutionRequest`s). Een JWT met een `kid` buiten de gepinde set → 401 `unknown_key`. Vergelijking op de sleutel
   zelf (`x`), niet alleen op `kid`.
