@@ -497,3 +497,13 @@ exitcode van de geannuleerde run 1.
 set -o pipefail
 ci.sh wacht ai-server-manager ee9c7bc9a6f5b5d1befcf42d4603ca53bf0c1ecf | awk -F '\t' 'NF == 4 {print "Forgejo-run", $1, $2}'
 ```
+
+## B03 golf 1: besluit BG-07 (gebruiker, keuzemenu, 2026-11-29)
+
+- **Batchmodules op de NAS uit** tot er een NAS-meting is. De gebruiker koos optie (b): strikt na elkaar binnen 4 CPU's
+  en 4 GiB (manifest `resources`: 4 CPU's, 4096 MiB). In de code staan de batchmodules (Quality, Segments) standaard uit.
+- Aan pas na JLT-66 op de NAS (P6) en een herhaling van S-G2-50 met 2 gelijktijdige transcodes.
+- Lokaal gemeten piek (JLT-66, S-G1-40, ontwikkelmachine met iGPU): 1,07 GB geheugen en 1,59 kernen. De ontwikkelmachine is
+  geen NAS: op de NAS NIET GEVALIDEERD.
+- Bron: `docs/platform-v2/02_BOUWPLANNEN/B03_BESLUITEN.md`, BG-07; in jelly-leon `deploy/manifest/jelly-leon.manifest.yaml`
+  en `deploy/truenas/CUSTOM_APP.md`.
