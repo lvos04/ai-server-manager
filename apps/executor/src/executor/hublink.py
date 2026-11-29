@@ -29,7 +29,6 @@ import os
 import re
 import socket
 import ssl
-import stat
 import threading
 import time
 import uuid
@@ -45,7 +44,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from executor.adres import AdresOngeldig, resolve_allowed
 from executor.adres import validate_hub_url as _validate_hub_url
-from executor.geheimbestand import alleen_eigenaar, eigen_geheim
+from executor.geheimbestand import eigen_geheim, prive
 from executor.statuspagina import HERSTEL
 
 SCHEMA_VERSION = "1.3"
@@ -234,8 +233,8 @@ class HubLinkStore:
         except OSError:
             return None  # o.a. een symlink of geen leesrecht
         try:
-            if not eigen_geheim(fd):
-                return None  # verkeerde eigenaar of rechten (0600 van de eigen gebruiker, of de ACL van de dataset)
+            if not eigen_geheim(fd, self.path):
+                return None  # verkeerde eigenaar of rechten (0600, of een privé NFSv4-ACL; zie executor.geheimbestand)
             raw = os.read(fd, 1024 * 1024 + 1)
         finally:
             os.close(fd)
@@ -294,8 +293,7 @@ class HubLinkStore:
         with contextlib.suppress(OSError):
             kopie = os.open(bewaard, os.O_RDONLY | os.O_NOFOLLOW)
             try:
-                if stat.S_ISREG(os.fstat(kopie).st_mode):
-                    os.fchmod(kopie, 0o600)
+                prive(kopie, bewaard)  # ook een te ruime ACL; geen gewoon bestand → OSError, dan blijft het zo
             finally:
                 os.close(kopie)
 
@@ -354,12 +352,15 @@ class HubLinkStore:
         tmp = self.dir / f".{FILE_NAME}.{uuid.uuid4().hex}"
         out = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
-            alleen_eigenaar(out)  # een ACL-dataset negeert de 0600 van open() (zie executor.geheimbestand)
-            os.write(out, (json.dumps(data, indent=1, sort_keys=True) + "\n").encode())
-            os.fsync(out)
+            try:
+                prive(out, tmp, nieuw=True)  # vóór de inhoud: een ACL-dataset negeert de 0600 van open()
+                os.write(out, (json.dumps(data, indent=1, sort_keys=True) + "\n").encode())
+                os.fsync(out)
+            finally:
+                os.close(out)
+            os.replace(tmp, self.path)
         finally:
-            os.close(out)
-        os.replace(tmp, self.path)
+            tmp.unlink(missing_ok=True)
         dfd = os.open(self.dir, os.O_RDONLY)
         try:
             os.fsync(dfd)

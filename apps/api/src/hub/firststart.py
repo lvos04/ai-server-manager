@@ -27,10 +27,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from asm_policy.bestandsrechten import herstelstap, prive_map, prive_rechten
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-from hub.bestandsrechten import herstelstap, prive_map, prive_rechten
 
 ED25519_KEYS = ("hub-identity.ed25519", "jwt-signing.ed25519", "policy-signing.ed25519")
 VAULT_KEY = "vault.key"

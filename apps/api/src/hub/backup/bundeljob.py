@@ -8,13 +8,13 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 
+from asm_policy.bestandsrechten import prive_map, prive_rechten
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from hub import audit
 from hub.backup import draagbaar
 from hub.backup.bundelformaat import MAX_BUNDEL, versleutel
-from hub.bestandsrechten import prive_map, prive_rechten
 from hub.config import Settings
 from hub.errors import HubError
 from hub.firststart import _write_secret

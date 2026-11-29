@@ -1,4 +1,4 @@
-"""Privébestanden op POSIX en TrueNAS-datasets met een overgeërfde NFSv4-ACL."""
+"""Privébestanden op POSIX en TrueNAS-datasets met een overgeërfde NFSv4-ACL (gedeeld door Hub en executor)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ _ZFS_ACL = "system.nfs4_acl_xdr"
 _NFS_ACL = "system.nfs4_acl"
 _SPECIAAL = {1: b"OWNER@", 2: b"GROUP@", 3: b"EVERYONE@"}
 _GROEP = 0x40
+_OVERERVEN = 0x03  # FILE_INHERIT | DIRECTORY_INHERIT
 _ALLEEN_OVERERVEN = 0x08
 # READ_ATTRIBUTES, READ_NAMED_ATTRS, READ_ACL, SYNCHRONIZE: ZFS geeft dit group@ en everyone@ in elke triviale ACL
 # (acl_trivial_access_masks), ook bij 0600/0700 en na Strip ACL. Het geeft geen toegang tot de inhoud.
@@ -57,8 +58,12 @@ def _acl_regels(data: bytes, naam: str, eigenaar: int) -> Iterator[tuple[int, in
         raise ValueError("Onvolledige of extra ACL-gegevens.")
 
 
-def _acl_is_prive(data: bytes, naam: str, eigenaar: int) -> bool:
-    """Alleen de eigenaar mag meer dan metadata lezen. Eerdere DENY-regels blijven per recht gelden."""
+def _acl_is_prive(data: bytes, naam: str, eigenaar: int, *, map_: bool = False) -> bool:
+    """Alleen de eigenaar, root en groep 544 mogen meer dan metadata lezen. Eerdere DENY-regels gelden per recht.
+
+    Zoals zfs_zaccess_aces_check geldt INHERIT_ONLY alleen bij een map niet voor het object zelf. Wat een map laat
+    overerven krijgt elk nieuw bestand erin (zfs_acl_inherit), zonder de DENY-regels van de map: dat telt dus mee.
+    """
     geweigerd: dict[tuple[bool, bytes], int] = {}
     try:
         for soort, vlag, masker, wie in _acl_regels(data, naam, eigenaar):
@@ -67,9 +72,13 @@ def _acl_is_prive(data: bytes, naam: str, eigenaar: int) -> bool:
             groep = bool(vlag & _GROEP)
             if groep and wie in (b"OWNER@", b"EVERYONE@"):
                 return False
-            if vlag & _ALLEEN_OVERERVEN or (groep, wie) in _TOEGESTAAN:
-                continue
             partij = (groep, wie)
+            if partij in _TOEGESTAAN:
+                continue
+            if soort == 0 and map_ and vlag & _OVERERVEN and masker & ~_METADATA:
+                return False
+            if map_ and vlag & _ALLEEN_OVERERVEN:
+                continue
             if soort == 1:
                 geweigerd[partij] = geweigerd.get(partij, 0) | masker
             elif masker & ~(_METADATA | geweigerd.get(partij, 0) | geweigerd.get((False, b"EVERYONE@"), 0)):
@@ -111,27 +120,34 @@ def _modus(fd: int, mode: int, eigenaar: int) -> int:
     return stat.S_IMODE(st.st_mode)
 
 
-def prive_rechten(fd: int, mode: int, eigenaar: int, *, nieuw: bool = False) -> bool:
+def prive_rechten(fd: int, mode: int, eigenaar: int, *, nieuw: bool = False, apparaat: int | None = None) -> bool:
     """Controleer de geopende inode en meld of de rechten naar de gevraagde modus zijn aangescherpt.
 
     Met een NFSv4-ACL beslist de ACL; een te ruime ZFS-ACL wordt vervangen door de triviale ACL van ``mode``.
-    chmod helpt daar niet: aclmode restricted weigert het en passthrough laat benoemde regels staan.
+    chmod helpt daar niet: aclmode restricted weigert het en passthrough laat benoemde regels staan. Met ``apparaat``
+    (st_dev van de eigen dataset) wordt een ACL buiten die dataset (geneste dataset of mount) nooit vervangen.
     """
     voor = _modus(fd, mode, eigenaar)
+    map_ = mode == 0o700
     acls = _nfs4_acl(fd)
     if acls:
-        if all(_acl_is_prive(data, naam, eigenaar) for naam, data in acls):
+        if all(_acl_is_prive(data, naam, eigenaar, map_=map_) for naam, data in acls):
             return False
         if [naam for naam, _ in acls] != [_ZFS_ACL]:
             raise PermissionError("De NFSv4-ACL geeft anderen toegang en is niet automatisch aan te scherpen.")
+        if apparaat is not None and os.fstat(fd).st_dev != apparaat:
+            raise PermissionError(
+                "De NFSv4-ACL geeft anderen toegang; dit pad ligt buiten de eigen dataset en wordt niet automatisch "
+                "aangescherpt."
+            )
         try:
-            os.setxattr(fd, _ZFS_ACL, _triviale_acl(mode == 0o700))
+            os.setxattr(fd, _ZFS_ACL, _triviale_acl(map_))
         except OSError as exc:
             raise PermissionError(
                 f"De NFSv4-ACL geeft anderen toegang en aanscherpen mislukte ({exc.strerror})."
             ) from exc
         _modus(fd, mode, eigenaar)
-        if not all(_acl_is_prive(data, naam, eigenaar) for naam, data in _nfs4_acl(fd)):
+        if not all(_acl_is_prive(data, naam, eigenaar, map_=map_) for naam, data in _nfs4_acl(fd)):
             raise PermissionError("De NFSv4-ACL bewijst na aanscherpen geen afgeschermde toegang.")
         return True
     if not nieuw and voor == mode:
@@ -152,14 +168,21 @@ def herstelstap(path: Path, eigenaar: int, mode: int) -> str:
     )
 
 
-def prive_map(path: Path, eigenaar: int, *, postgres: bool = False) -> None:
+def gevonden(fd: int) -> str:
+    st = os.fstat(fd)
+    return f"Gevonden: eigenaar {st.st_uid}, modus {stat.S_IMODE(st.st_mode):04o}."
+
+
+def prive_map(path: Path, eigenaar: int, *, postgres: bool = False, apparaat: int | None = None) -> None:
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY)
-        try:
-            prive_rechten(fd, 0o700, eigenaar)
-            if postgres and stat.S_IMODE(os.fstat(fd).st_mode) not in (0o700, 0o750):
-                raise PermissionError("PostgreSQL vereist maprechten 0700 of 0750.")
-        finally:
-            os.close(fd)
     except PermissionError as exc:
         raise PermissionError(f"{path}: {exc} {herstelstap(path, eigenaar, 0o700)}") from exc
+    try:
+        prive_rechten(fd, 0o700, eigenaar, apparaat=apparaat)
+        if postgres and stat.S_IMODE(os.fstat(fd).st_mode) not in (0o700, 0o750):
+            raise PermissionError("PostgreSQL vereist maprechten 0700 of 0750.")
+    except PermissionError as exc:
+        raise PermissionError(f"{path}: {exc} {gevonden(fd)} {herstelstap(path, eigenaar, 0o700)}") from exc
+    finally:
+        os.close(fd)

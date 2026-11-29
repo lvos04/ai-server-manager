@@ -29,10 +29,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from asm_policy.bestandsrechten import prive_map
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from hub.bestandsrechten import prive_map
 from hub.config import Settings
 from hub.models import SelfBackup
 from hub.timeutil import iso, utcnow
