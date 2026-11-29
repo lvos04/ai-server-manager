@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import base64
-import contextlib
 import os
 import secrets
-import stat
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from asm_policy.bestandsrechten import herstelstap, prive_map
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from executor.geheimbestand import alleen_eigenaar
+from executor.geheimbestand import apparaat, prive
 
 IDENTITY = "executor-identity.ed25519"
 VAULT_KEY = "vault.key"
@@ -24,17 +24,40 @@ class FirstStartError(RuntimeError):
 
 
 def _write_exclusive(path: Path, data: bytes) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    """Rechten eerst, dan inhoud; pas daarna publiceren (``link`` overschrijft nooit). Een geweigerd geheim blijft niet
+    achter: het tijdelijke bestand is dan nog leeg en wordt altijd opgeruimd."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
-        alleen_eigenaar(fd)  # een ACL-dataset negeert de 0600 van open()
-        os.write(fd, data)
-        os.fsync(fd)
+        try:
+            prive(fd, path, nieuw=True)
+            os.write(fd, data)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.link(tmp, path)
     finally:
-        os.close(fd)
+        Path(tmp).unlink(missing_ok=True)
 
 
-def _validate(path: Path) -> None:
-    raw = path.read_bytes()
+def _read_existing(path: Path) -> bytes:
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as exc:
+        raise FirstStartError(
+            f"Bestaand geheim {path} kan niet veilig worden geopend ({exc.strerror}; een symlink is niet toegestaan). "
+            f"{herstelstap(path, os.geteuid(), 0o600)} Het geheim wordt niet overschreven."
+        ) from exc
+    with os.fdopen(fd, "rb") as stream:
+        try:
+            prive(fd, path)
+        except PermissionError as exc:
+            raise FirstStartError(
+                f"Bestaand geheim {path.name} kan niet veilig worden gelezen: {exc} Het geheim wordt niet overschreven."
+            ) from exc
+        return stream.read()
+
+
+def _validate(path: Path, raw: bytes) -> None:
     if not raw.strip():
         raise FirstStartError(f"{path.name} bestaat maar is leeg; bewust niet overschreven.")
     if path.name == VAULT_KEY:
@@ -65,21 +88,30 @@ def _vault_key() -> bytes:
 
 def ensure_secrets(secrets_dir: Path) -> list[str]:
     secrets_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if stat.S_IMODE(secrets_dir.stat().st_mode) & 0o077:
-        with contextlib.suppress(PermissionError):  # NFSv4-ACL met aclmode=restricted weigert chmod
-            os.chmod(secrets_dir, 0o700)
+    try:
+        prive_map(secrets_dir, os.geteuid(), apparaat=apparaat(secrets_dir))
+    except OSError as exc:  # ook een symlink als map (ELOOP/ENOTDIR)
+        melding = (
+            str(exc)
+            if isinstance(exc, PermissionError)
+            else (
+                f"{secrets_dir}: {exc.strerror} (een symlink is niet toegestaan). "
+                f"{herstelstap(secrets_dir, os.geteuid(), 0o700)}"
+            )
+        )
+        raise FirstStartError(f"{melding} Bestaande geheimen worden nooit overschreven.") from exc
     created: list[str] = []
     gens: dict[str, Callable[[], bytes]] = {IDENTITY: _identity_pem, VAULT_KEY: _vault_key}
     for name, gen in gens.items():
         path = secrets_dir / name
-        if path.exists():
-            _validate(path)
-            if stat.S_IMODE(path.stat().st_mode) & 0o077:
-                with contextlib.suppress(PermissionError):  # idem; de ACL van de dataset bepaalt het dan
-                    os.chmod(path, 0o600)
-        else:
+        if os.path.lexists(path):
+            _validate(path, _read_existing(path))
+            continue
+        try:
             _write_exclusive(path, gen())
-            created.append(name)
+        except PermissionError as exc:
+            raise FirstStartError(f"Nieuw geheim {name} niet aangemaakt: {exc}") from exc
+        created.append(name)
     return created
 
 

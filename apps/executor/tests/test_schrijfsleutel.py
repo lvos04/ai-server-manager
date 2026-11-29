@@ -1068,10 +1068,12 @@ def test_sleutelopslag_met_verkeerde_rechten_eigenaar_of_inhoud_is_onleesbaar(
     elif soort == "andere_eigenaar":
         echte = geheimbestand.eigen_geheim
 
-        def van_een_ander(fd: int) -> bool:  # alleen voor naslink.json; hub-link.json blijft van de eigen gebruiker
+        def van_een_ander(
+            fd: int, pad: Path
+        ) -> bool:  # alleen naslink.json; hub-link.json blijft van de eigen gebruiker
             with monkeypatch.context() as m:
                 m.setattr(geheimbestand, "os", _AndereEigenaar())
-                return echte(fd)
+                return echte(fd, pad)
 
         monkeypatch.setattr(naslink_mod, "eigen_geheim", van_een_ander)
     else:
@@ -1395,32 +1397,16 @@ def _lege_executor(tmp_path: Path) -> tuple[TestClient, Settings]:
     return TestClient(create_app(settings), base_url=BASE), settings
 
 
-def _acl_dataset(monkeypatch: pytest.MonkeyPatch, *, chmod: str, herkend: bool) -> None:
-    """Bootst een ZFS-dataset met NFSv4-ACL na (TrueNAS-preset Apps; ZFS met NFSv4-ACL is lokaal niet beschikbaar):
-    elk nieuw bestand krijgt 0770 uit de overgeërfde ACE's (``aclinherit=passthrough`` negeert de 0600 van open()).
-    ``chmod``: ``werkt`` (aclmode=passthrough), ``geweigerd`` (aclmode=restricted) of ``genegeerd``. ``herkend``: of
-    de NFSv4-ACL zichtbaar is als xattr (``system.nfs4_acl_xdr``)."""
-    import errno
+def _acl_dataset(monkeypatch: pytest.MonkeyPatch, settings: Settings, *, aclmode: str, aanscherpen: bool = True) -> Any:
+    """Bootst een ZFS-dataset met NFSv4-ACL na (TrueNAS-preset Apps; lokaal niet beschikbaar): elk nieuw bestand erft
+    de preset-ACL met builtin_users (545) MODIFY. De bestaande map en sleutels hebben al de triviale ACL."""
+    from nfs4_nabootsing import NepZfs, acl, preset_apps, triviaal
 
-    import executor.geheimbestand as geheimbestand
-
-    echte_open, echte_fchmod = os.open, os.fchmod
-
-    def open_acl(path: Any, flags: int, mode: int = 0o777, *args: Any, **kwargs: Any) -> int:
-        fd = echte_open(path, flags, mode, *args, **kwargs)
-        if flags & os.O_CREAT and stat.S_ISREG(os.fstat(fd).st_mode):
-            echte_fchmod(fd, 0o770)
-        return fd
-
-    def fchmod_acl(fd: int, mode: int) -> None:
-        if chmod == "geweigerd":
-            raise PermissionError(errno.EPERM, "Operation not permitted")
-        if chmod == "werkt":
-            echte_fchmod(fd, mode)
-
-    monkeypatch.setattr(os, "open", open_acl)
-    monkeypatch.setattr(os, "fchmod", fchmod_acl)
-    monkeypatch.setattr(geheimbestand, "nfs4_acl", lambda fd: herkend)
+    zfs = NepZfs(monkeypatch, lambda isdir: preset_apps(isdir, aclmode, os.geteuid()), aclmode=aclmode)
+    zfs.aanscherpen = aanscherpen
+    for p in (settings.secrets_dir, *settings.secrets_dir.iterdir()):
+        zfs.acl[NepZfs.sleutel_van(p)] = acl(*triviaal(p.is_dir(), stat.S_IMODE(p.stat().st_mode)))
+    return zfs
 
 
 def test_koppelen_op_een_lege_appdata(tmp_path: Path, andere_hub: AndereHub) -> None:
@@ -1436,29 +1422,30 @@ def test_koppelen_op_een_lege_appdata(tmp_path: Path, andere_hub: AndereHub) -> 
     assert json.loads(pad.read_text())["confirmed_at"]
 
 
-@pytest.mark.parametrize(("chmod", "herkend"), [("werkt", False), ("geweigerd", True), ("genegeerd", True)])
+@pytest.mark.parametrize("aclmode", ["restricted", "passthrough"])
 def test_koppelen_op_een_acl_dataset(
-    tmp_path: Path, andere_hub: AndereHub, monkeypatch: pytest.MonkeyPatch, chmod: str, herkend: bool
+    tmp_path: Path, andere_hub: AndereHub, monkeypatch: pytest.MonkeyPatch, aclmode: str
 ) -> None:
-    """Gebruikersmelding 0.1.0: op een dataset met preset Apps gaf POST /koppelen een 500 (KoppelstatusOnleesbaar bij
-    het teruglezen) en bleef de executor onleesbaar. Nu: fchmod 0600 na aanmaken; waar de ACL dat weigert of negeert,
-    accepteert de leescontrole de rechten van de dataset."""
-    _acl_dataset(monkeypatch, chmod=chmod, herkend=herkend)
+    """Gebruikersmelding 0.1.0: op een dataset met preset Apps gaf POST /koppelen een 500. Nu koppelt de executor en
+    krijgt hub-link.json vóór de inhoud de triviale ACL van 0600, zonder de geërfde regel voor builtin_users (545)."""
+    from nfs4_nabootsing import acl, triviaal
+
     c, settings = _lege_executor(tmp_path)
+    zfs = _acl_dataset(monkeypatch, settings, aclmode=aclmode)
     r = andere_hub.koppelen(c)
     assert r.status_code == 200 and "Gekoppeld met de Hub." in r.text, r.text
     assert status(c)["koppeling"]["state"] == "gekoppeld"
-    modus = stat.S_IMODE((settings.secrets_dir / "hub-link.json").stat().st_mode)
-    assert modus == (0o600 if chmod == "werkt" else 0o770)
+    pad = settings.secrets_dir / "hub-link.json"
+    assert zfs.van(pad) == acl(*triviaal(False, 0o600)) and stat.S_IMODE(pad.stat().st_mode) == 0o600
 
 
 def test_koppelen_laat_nooit_een_onleesbaar_bestand_achter(
     tmp_path: Path, andere_hub: AndereHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Kan de executor het net geschreven bestand niet teruglezen (hier: ACL weigert chmod en is niet herkenbaar),
+    """Kan de executor het nieuwe bestand niet privé maken (hier: te ruime geërfde ACL en geen recht om die te zetten),
     dan een vaste melding in plaats van een kale 500, en terug naar 'nooit gekoppeld': geen bestand, formulier terug."""
-    _acl_dataset(monkeypatch, chmod="geweigerd", herkend=False)
     c, settings = _lege_executor(tmp_path)
+    _acl_dataset(monkeypatch, settings, aclmode="restricted", aanscherpen=False)
     r = andere_hub.koppelen(c)
     assert r.status_code == 503 and code_van(r) == "koppelbestand_niet_opgeslagen", r.text
     assert 'role="alert"' in r.text and "Internal Server Error" not in r.text
@@ -1468,27 +1455,28 @@ def test_koppelen_laat_nooit_een_onleesbaar_bestand_achter(
     assert 'action="/koppelen"' in c.get("/").text
 
 
-def test_geheimbestand_regels(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ook op een ACL-dataset blijven wereld-schrijfbaar en een andere eigenaar onleesbaar; zonder ACL alleen 0600."""
+def test_geheimbestand_regels(tmp_path: Path) -> None:
+    """Zonder NFSv4-ACL: alleen 0600 van de eigen gebruiker, nooit wereld-schrijfbaar (ACL: test_geheimen_nfs4)."""
     import executor.geheimbestand as geheimbestand
 
     pad = tmp_path / "geheim"
     pad.write_text("x")
-    echte_acl = geheimbestand.nfs4_acl
 
-    def oordeel(modus: int, *, acl: bool) -> bool:
+    def oordeel(modus: int) -> bool:
         pad.chmod(modus)
-        monkeypatch.setattr(geheimbestand, "nfs4_acl", lambda fd: acl)
         fd = os.open(pad, os.O_RDONLY | os.O_NOFOLLOW)
         try:
-            return geheimbestand.eigen_geheim(fd)
+            return geheimbestand.eigen_geheim(fd, pad)
         finally:
             os.close(fd)
 
-    assert oordeel(0o600, acl=False) and not oordeel(0o640, acl=False) and not oordeel(0o660, acl=False)
-    assert oordeel(0o770, acl=True) and stat.S_IMODE(pad.stat().st_mode) == 0o600  # aangescherpt waar het kan
-    assert not oordeel(0o666, acl=True) and not oordeel(0o602, acl=True)
-    assert not echte_acl(os.open(tmp_path, os.O_RDONLY))  # gewoon bestandssysteem: geen NFSv4-ACL
+    assert oordeel(0o600) and not oordeel(0o640) and not oordeel(0o660) and not oordeel(0o602)
+    assert stat.S_IMODE(pad.stat().st_mode) == 0o602  # zonder ACL niet stil aangescherpt
+    fd = os.open(tmp_path, os.O_RDONLY)
+    try:
+        assert not geheimbestand.nfs4_acl(fd)  # gewoon bestandssysteem: geen NFSv4-ACL
+    finally:
+        os.close(fd)
 
 
 # ------------------------------------------------------------------ koppelbestand resetten (zonder shell)

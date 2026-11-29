@@ -28,7 +28,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from executor.firststart import VAULT_KEY
-from executor.geheimbestand import alleen_eigenaar, eigen_geheim
+from executor.geheimbestand import eigen_geheim, prive
 
 FILE_NAME = "naslink.json"
 LOCK_NAME = ".naslink.lock"
@@ -110,7 +110,7 @@ class NasLinkStore:
         except OSError:
             return None
         try:
-            if not eigen_geheim(fd):
+            if not eigen_geheim(fd, self.path):
                 return None
             raw = os.read(fd, 64 * 1024 + 1)
         finally:
@@ -150,12 +150,15 @@ class NasLinkStore:
             tmp = self.dir / f".{FILE_NAME}.{uuid.uuid4().hex}"
             out = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
-                alleen_eigenaar(out)  # een ACL-dataset negeert de 0600 van open()
-                os.write(out, (json.dumps(data, indent=1, sort_keys=True) + "\n").encode())
-                os.fsync(out)
+                try:
+                    prive(out, tmp, nieuw=True)  # vóór de inhoud: een ACL-dataset negeert de 0600 van open()
+                    os.write(out, (json.dumps(data, indent=1, sort_keys=True) + "\n").encode())
+                    os.fsync(out)
+                finally:
+                    os.close(out)
+                os.replace(tmp, self.path)
             finally:
-                os.close(out)
-            os.replace(tmp, self.path)
+                tmp.unlink(missing_ok=True)
         finally:
             fcntl.flock(fd, fcntl.LOCK_UN)
             os.close(fd)

@@ -173,7 +173,7 @@ def test_beperkte_acl_eerste_start_en_herstart(tmp_path, monkeypatch, attribuut)
 @pytest.mark.parametrize("chmod_geweigerd", [False, True], ids=["zonder-effect", "geweigerd"])
 @pytest.mark.parametrize("bewijs", ["onbekend", "afgekapt", "groepslezen", "rechtenwijziging", "geen-attribuut"])
 def test_priverechten_vergen_bewijs_op_dezelfde_inode(tmp_path, monkeypatch, attribuut, chmod_geweigerd, bewijs):
-    from hub.bestandsrechten import prive_rechten
+    from asm_policy.bestandsrechten import prive_rechten
 
     bestand = tmp_path / "proef"
     bestand.touch()
@@ -208,7 +208,7 @@ def test_priverechten_vergen_bewijs_op_dezelfde_inode(tmp_path, monkeypatch, att
 @pytest.mark.parametrize("attribuut", ["system.nfs4_acl_xdr", "system.nfs4_acl"])
 @pytest.mark.parametrize("eerst_weigeren", [False, True])
 def test_volgorde_van_effectieve_acl_rechten(tmp_path, monkeypatch, attribuut, eerst_weigeren):
-    from hub.bestandsrechten import prive_rechten
+    from asm_policy.bestandsrechten import prive_rechten
 
     bestand = tmp_path / "proef"
     bestand.touch(mode=0o600)
@@ -268,7 +268,7 @@ def test_acl_versoepelt_type_en_wereldschrijfrechten_niet(tmp_path, monkeypatch,
 def test_acl_vervangt_eigenaar_of_postgresrechten_niet(tmp_path, monkeypatch):
     import os
 
-    from hub.bestandsrechten import prive_map
+    from asm_policy.bestandsrechten import prive_map
 
     tmp_path.chmod(0o770)
     monkeypatch.setattr(os, "getxattr", _eigen_acl)

@@ -49,7 +49,8 @@ scan uit besluit 3).
 Rechten hoef je niet aan te passen: bij de eerste start maakt de app gebruiker `568` (apps) eigenaar van zijn eigen
 submappen en verder van niets. Op een dataset met preset *Apps* (NFSv4-ACL) zet de Hub op `postgres/`, `secrets/` en
 `backups/` en op de geheimen zelf de ACL die TrueNAS na *Strip ACL* zou zetten (`0700` voor mappen, `0600` voor
-bestanden): alleen gebruiker 568 kan ze dan lezen, naast root. De rest van de dataset houdt de ACL van de preset.
+bestanden): alleen gebruiker 568 kan ze dan lezen, naast root. De executor doet hetzelfde voor zijn `secrets/` en
+de geheimen daarin, alleen binnen zijn eigen dataset. De rest van de dataset houdt de ACL van de preset.
 
 ## 2. Formulier 1 — Hub (`ai-server-manager`)
 
@@ -250,8 +251,10 @@ executor niets uit en zet hij het bestand nooit zelf terug (fail-closed).
 
 Onleesbaar is: kapotte of onvolledige inhoud, een andere hoofdversie, een symlink, een andere eigenaar dan de executor
 zelf (gebruiker 568), schrijfrechten voor iedereen, of rechten voor groep of anderen (alleen `0600` is goed). Op een
-dataset met NFSv4-ACL (TrueNAS-preset *Apps*) bepaalt de ACL de rechten van nieuwe bestanden; daar zet de executor
-`0600` waar de ACL dat toestaat en accepteert hij anders de rechten van de dataset (vanaf executor 0.1.1). Bij `sleutelopslag_onleesbaar` ook: een
+dataset met NFSv4-ACL (TrueNAS-preset *Apps*) mogen alleen owner@, gebruiker 568, root en groep builtin_administrators
+meer dan attributen lezen. Een te ruime ACL (zoals builtin_users met Modify uit de preset) zet de executor zelf terug
+naar de ACL van *Strip ACL* met `0600`; lukt dat niet, dan is het bestand onleesbaar en noemt de log van de executor
+het pad, de eigenaar, de modus en de herstelstap. Bij `sleutelopslag_onleesbaar` ook: een
 `/appdata/secrets/vault.key` die de opgeslagen sleutel niet opent (bijvoorbeeld omdat `vault.key` weg was en de executor
 bij de start een nieuwe maakte).
 
@@ -324,7 +327,7 @@ trek de oude in (Credentials → API Keys): de oude sleutel staat versleuteld in
 |---|---|
 | `FOUT: /appdata bestaat niet` | De Storage-regel ontbreekt of Mount Path is niet exact `/appdata`. |
 | `FOUT: geen schrijfrechten op /appdata/...` | *Custom User* staat aan met een andere gebruiker: zet het uit, of geef 568 schrijfrechten. |
-| `FOUT: Rechtencontrole voor postgres, secrets of backups mislukt` of `Bestaand geheim ... kan niet veilig worden gelezen` | De melding noemt het pad en de herstelstap. Meestal kan de Hub de ACL niet zelf aanscherpen (eigenaar is niet 568, of de ACL ontneemt de eigenaar het recht om de ACL te wijzigen). Geef het genoemde pad eigenaar 568 (apps) en haal leesrecht voor everyone@, group@ en andere gebruikers of groepen weg (root en groep builtin_administrators mogen), of kies *Strip ACL* met modus 0700 voor mappen en 0600 voor bestanden. |
+| `FOUT: Rechtencontrole voor postgres, secrets of backups mislukt` of `Bestaand geheim ... kan niet veilig worden gelezen` (Hub of executor) | De melding noemt het pad en de herstelstap. Meestal kan de Hub de ACL niet zelf aanscherpen (eigenaar is niet 568, of de ACL ontneemt de eigenaar het recht om de ACL te wijzigen). Geef het genoemde pad eigenaar 568 (apps) en haal leesrecht voor everyone@, group@ en andere gebruikers of groepen weg (root en groep builtin_administrators mogen), of kies *Strip ACL* met modus 0700 voor mappen en 0600 voor bestanden. |
 | `AI-runner niet gestart` | De container draait niet als root (Custom User aan). Geen probleem in deze versie: AI staat uit. |
 | Browser toont "De Hub-API is (nog) niet bereikbaar" | De app start nog op (database/migraties); wacht tot de app *Running/healthy* is. Blijft het, kijk in de Logs. |
 | Web-UI meldt "Offline-schil: niet actief" | Verwacht via `http://`: offline gebruik en installeren als app vereisen HTTPS (volgt met D17). |

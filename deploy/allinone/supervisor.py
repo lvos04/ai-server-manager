@@ -34,7 +34,7 @@ import threading
 import time
 from pathlib import Path
 
-from hub.bestandsrechten import prive_map
+from asm_policy.bestandsrechten import prive_map
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rechten import drop_bounding_set  # noqa: E402
