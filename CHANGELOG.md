@@ -2,6 +2,17 @@
 
 Alle noemenswaardige wijzigingen. Versies volgen `VERSION`; images krijgen exact deze tag (nooit `latest`).
 
+## [0.1.3] — 2026-11-29 (Hub en executor)
+
+- **Hub start op een dataset met preset Apps en na Strip ACL.** De Hub toetst de ACL van zijn mappen `postgres/`,
+  `secrets/` en `backups/` en zet een te ruime ACL terug naar alleen de eigenaar. De inhoud blijft gelijk.
+- **Executor schermt zijn geheimen af op een dataset met preset Apps.** Geheimen en koppelbestanden in `secrets/`
+  erfden de regel van de dataset (builtin_users Modify). De executor toetst nu de ACL-inhoud en zet een te ruime ACL
+  terug naar alleen de eigenaar. Lukt dat niet, dan stopt hij met een melding met pad, gevonden eigenaar en modus en
+  een herstelstap. Bestaande geheimen worden nooit overschreven.
+- De ACL-toets is gedeeld tussen Hub en executor en geldt nu ook voor overerfbare regels zoals ZFS die toepast.
+- Validatie: Sim-getest; NIET GEVALIDEERD op een echte NAS.
+
 ## [0.1.2] — 2026-11-28 (Hub en executor)
 
 - **Eerste start van de Hub op een TrueNAS-dataset met preset Apps.** Op een dataset met NFSv4-ACL stopte de Hub
