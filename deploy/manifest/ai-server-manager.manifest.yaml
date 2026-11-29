@@ -12,13 +12,13 @@ description_nl: >-
   dienstenregister, aanmelden en rollen, enrollment van eigen diensten, events-inbox, back-updekking en een
   geverifieerde back-up van de eigen database, met de Nederlandstalige web-UI (PWA) op dezelfde poort. AI staat
   standaard uit.
-version: "0.1.2"
+version: "0.1.3"
 install:
   method: custom_app
 image:
   repository: ghcr.io/lvos04/ai-server-manager
-  tag: "0.1.2"
-  digest: "sha256:52389ea19dac4e2ce3d2073b7a5fa7136534c5d2f94c50f5a9a5ab6962e51944"
+  tag: "0.1.3"
+  digest: "sha256:feab6bb57dc99c7a7bbfd62001b4c0ed3f00b3a6cc2a031884414a56de8ae038"
 custom_app:
   storage:
     - name: appdata

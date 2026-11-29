@@ -42,7 +42,7 @@ Echte NAS-, hardware- en accounttests zijn in deze bouwomgeving niet mogelijk. Z
 ## Installeren (gebruiker)
 
 Uitsluitend als **standaard TrueNAS Custom App** (formulier: image + tag, poort, opslag) — nooit via YAML of compose.
-Installeer de Hub en de executor op `0.1.2`. Neem voor elke app de volledige tag met digest over uit
+Installeer de Hub en de executor op `0.1.3`. Neem voor elke app de volledige tag met digest over uit
 stap 0. De handleiding beschrijft ook de terugval als het formulier `@` weigert. **NIET GEVALIDEERD op een echte NAS**.
 [Formulieren voor Hub en executor](deploy/truenas/CUSTOM_APP.md#0-image-en-tag-publiek-met-digest)
 

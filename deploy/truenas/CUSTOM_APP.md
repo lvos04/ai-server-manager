@@ -17,16 +17,16 @@ geen compose-bestand, geen terminal en geen `install.sh`.
 
 Neem de **Repository** en de volledige **Tag** over uit de rij van de app die je installeert. De digest na `@`
 legt de inhoud van de image vast. Beide imagemanifesten zijn zonder aanmelding opvraagbaar bij GHCR.
-[Releasebijlage 0.1.2 (Hub en executor)](https://github.com/lvos04/ai-server-manager/releases/download/v0.1.2/digests.json)
+[Releasebijlage 0.1.3 (Hub en executor)](https://github.com/lvos04/ai-server-manager/releases/download/v0.1.3/digests.json)
 
 | Custom App | Repository | Tag |
 |---|---|---|
-| Hub | `ghcr.io/lvos04/ai-server-manager` | `0.1.2@sha256:52389ea19dac4e2ce3d2073b7a5fa7136534c5d2f94c50f5a9a5ab6962e51944` |
-| Executor | `ghcr.io/lvos04/ai-server-manager-executor` | `0.1.2@sha256:38bb7050689713ecbeba03fde19104f1361967bcbf0710ec8b8e1dd07bd64f2a` |
+| Hub | `ghcr.io/lvos04/ai-server-manager` | `0.1.3@sha256:feab6bb57dc99c7a7bbfd62001b4c0ed3f00b3a6cc2a031884414a56de8ae038` |
+| Executor | `ghcr.io/lvos04/ai-server-manager-executor` | `0.1.3@sha256:8911a9cce039d31a528cb03db50ae7a7efd2c7c0e2e5db369b11de2535712888` |
 
 > **NIET GEVALIDEERD (echte NAS):** of het TrueNAS-formulier een tag met `@` accepteert en of TrueNAS met zo'n tag nog
 > updates detecteert, is niet op een echte NAS getest (contract 1.3 §2.2). Weigert het formulier de tag, vul dan
-> alleen de exacte versie in (`0.1.2` voor de Hub en de executor). De Hub leest na elke installatie of
+> alleen de exacte versie in (`0.1.3` voor de Hub en de executor). De Hub leest na elke installatie of
 > update via de executor de digest terug en stopt bij een afwijking.
 
 **Terugval bij een privépakket.** Voor een privépakket stel je in TrueNAS een registry-login in via
