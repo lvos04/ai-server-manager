@@ -14,8 +14,15 @@ _NFS_ACL = "system.nfs4_acl"
 _SPECIAAL = {1: b"OWNER@", 2: b"GROUP@", 3: b"EVERYONE@"}
 _GROEP = 0x40
 _ALLEEN_OVERERVEN = 0x08
-_METADATA = 0x00120080  # READ_ATTRIBUTES, READ_ACL, SYNCHRONIZE
+# READ_ATTRIBUTES, READ_NAMED_ATTRS, READ_ACL, SYNCHRONIZE: ZFS geeft dit group@ en everyone@ in elke triviale ACL
+# (acl_trivial_access_masks), ook bij 0600/0700 en na Strip ACL. Het geeft geen toegang tot de inhoud.
+_METADATA = 0x00120088
 _BEKENDE_RECHTEN = 0x001F01FF
+# Naast de eigenaar: root en de TrueNAS-beheerdersgroep builtin_administrators (544).
+_TOEGESTAAN = {(False, b"OWNER@"), (False, b"0"), (True, b"544")}
+# Eigenaarsrechten van de triviale ZFS-ACL voor 0600 (bestand) en 0700 (map), zonder overerving.
+_EIGENAAR_BESTAND = 0x001E019F
+_EIGENAAR_MAP = 0x001E01FF
 
 
 def _acl_regels(data: bytes, naam: str, eigenaar: int) -> Iterator[tuple[int, int, int, bytes]]:
@@ -60,7 +67,7 @@ def _acl_is_prive(data: bytes, naam: str, eigenaar: int) -> bool:
             groep = bool(vlag & _GROEP)
             if groep and wie in (b"OWNER@", b"EVERYONE@"):
                 return False
-            if vlag & _ALLEEN_OVERERVEN or wie == b"OWNER@":
+            if vlag & _ALLEEN_OVERERVEN or (groep, wie) in _TOEGESTAAN:
                 continue
             partij = (groep, wie)
             if soort == 1:
@@ -72,53 +79,87 @@ def _acl_is_prive(data: bytes, naam: str, eigenaar: int) -> bool:
     return True
 
 
-def _nfs4_acl(fd: int, eigenaar: int) -> bool:
-    gevonden = False
+def _nfs4_acl(fd: int) -> list[tuple[str, bytes]]:
+    gevonden = []
     for naam in (_ZFS_ACL, _NFS_ACL):
         try:
-            data = os.getxattr(fd, naam)
+            gevonden.append((naam, os.getxattr(fd, naam)))
         except OSError as exc:
             if exc.errno in (errno.ENODATA, errno.ENOTSUP):
                 continue
             raise PermissionError("De NFSv4-ACL is niet leesbaar.") from exc
-        if not _acl_is_prive(data, naam, eigenaar):
-            raise PermissionError("De NFSv4-ACL bewijst geen afgeschermde toegang.")
-        gevonden = True
     return gevonden
+
+
+def _triviale_acl(map_: bool) -> bytes:
+    """Wat ZFS na Strip ACL voor 0700/0600 zet: daardoor werkt chmod ook weer onder aclmode restricted."""
+    regels = ((_EIGENAAR_MAP if map_ else _EIGENAAR_BESTAND, 0, 1), (_METADATA, _GROEP, 2), (_METADATA, 0, 3))
+    return struct.pack(">II", 0, len(regels)) + b"".join(
+        struct.pack(">5I", 0, vlag, 1, masker, wie) for masker, vlag, wie in regels
+    )
 
 
 def _modus(fd: int, mode: int, eigenaar: int) -> int:
     st = os.fstat(fd)
     juist_type = stat.S_ISDIR(st.st_mode) if mode == 0o700 else stat.S_ISREG(st.st_mode)
     if not juist_type or st.st_uid != eigenaar or st.st_mode & stat.S_IWOTH:
-        raise PermissionError("Onveilig bestandstype, eigenaar of schrijfrecht voor anderen.")
+        raise PermissionError(
+            f"Onveilig bestandstype, eigenaar of schrijfrecht voor anderen (eigenaar {st.st_uid}, "
+            f"modus {stat.S_IMODE(st.st_mode):04o}; verwacht een {'map' if mode == 0o700 else 'gewoon bestand'} "
+            f"van gebruiker {eigenaar})."
+        )
     return stat.S_IMODE(st.st_mode)
 
 
 def prive_rechten(fd: int, mode: int, eigenaar: int, *, nieuw: bool = False) -> bool:
-    """Controleer de geopende inode en meld alleen een waargenomen aanscherping naar de gevraagde modus."""
+    """Controleer de geopende inode en meld of de rechten naar de gevraagde modus zijn aangescherpt.
+
+    Met een NFSv4-ACL beslist de ACL; een te ruime ZFS-ACL wordt vervangen door de triviale ACL van ``mode``.
+    chmod helpt daar niet: aclmode restricted weigert het en passthrough laat benoemde regels staan.
+    """
     voor = _modus(fd, mode, eigenaar)
-    if not nieuw and voor == mode:
-        _nfs4_acl(fd, eigenaar)  # Ook een benoemde gebruiker kan rechten hebben die de modus niet toont.
-        return False
-    try:
-        os.fchmod(fd, mode)
-    except PermissionError:
+    acls = _nfs4_acl(fd)
+    if acls:
+        if all(_acl_is_prive(data, naam, eigenaar) for naam, data in acls):
+            return False
+        if [naam for naam, _ in acls] != [_ZFS_ACL]:
+            raise PermissionError("De NFSv4-ACL geeft anderen toegang en is niet automatisch aan te scherpen.")
+        try:
+            os.setxattr(fd, _ZFS_ACL, _triviale_acl(mode == 0o700))
+        except OSError as exc:
+            raise PermissionError(
+                f"De NFSv4-ACL geeft anderen toegang en aanscherpen mislukte ({exc.strerror})."
+            ) from exc
         _modus(fd, mode, eigenaar)
-        if not _nfs4_acl(fd, eigenaar):
-            raise
+        if not all(_acl_is_prive(data, naam, eigenaar) for naam, data in _nfs4_acl(fd)):
+            raise PermissionError("De NFSv4-ACL bewijst na aanscherpen geen afgeschermde toegang.")
+        return True
+    if not nieuw and voor == mode:
         return False
+    os.fchmod(fd, mode)
     na = _modus(fd, mode, eigenaar)
-    if not _nfs4_acl(fd, eigenaar) and na != mode:
+    if na != mode:
         raise PermissionError("De gevraagde privérechten zijn na chmod niet bevestigd.")
-    return na == mode and voor != na
+    return voor != na
+
+
+def herstelstap(path: Path, eigenaar: int, mode: int) -> str:
+    return (
+        f"Herstel: geef {path} eigenaar {eigenaar} (apps) en modus {mode:04o}. Bij een NFSv4-ACL (preset Apps): "
+        f"alleen owner@, gebruiker {eigenaar}, root en groep builtin_administrators (544) mogen meer dan "
+        "attributen lezen; verwijder everyone@, group@ en andere gebruikers of groepen met leesrecht, "
+        "of kies Strip ACL."
+    )
 
 
 def prive_map(path: Path, eigenaar: int, *, postgres: bool = False) -> None:
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY)
     try:
-        prive_rechten(fd, 0o700, eigenaar)
-        if postgres and stat.S_IMODE(os.fstat(fd).st_mode) not in (0o700, 0o750):
-            raise PermissionError("PostgreSQL vereist maprechten 0700 of 0750.")
-    finally:
-        os.close(fd)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY)
+        try:
+            prive_rechten(fd, 0o700, eigenaar)
+            if postgres and stat.S_IMODE(os.fstat(fd).st_mode) not in (0o700, 0o750):
+                raise PermissionError("PostgreSQL vereist maprechten 0700 of 0750.")
+        finally:
+            os.close(fd)
+    except PermissionError as exc:
+        raise PermissionError(f"{path}: {exc} {herstelstap(path, eigenaar, 0o700)}") from exc
