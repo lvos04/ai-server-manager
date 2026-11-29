@@ -308,11 +308,12 @@ function Header({ problemen }: { problemen: number | null }) {
         </Link>
         <Link
           href="/zoeken"
-          className="hidden min-h-touch items-center gap-2 rounded-lg px-3 font-semibold text-foreground no-underline hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--primary)] lg:inline-flex [&_svg]:size-5"
+          className="hidden min-h-touch min-w-touch items-center justify-center gap-2 rounded-lg px-3 font-semibold text-foreground no-underline hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--primary)] lg:inline-flex [&_svg]:size-5"
           aria-current={pathname === "/zoeken" ? "page" : undefined}
         >
           <Search aria-hidden="true" />
-          Zoeken
+          {/* Op 1024 px past de kop alleen met een pictogram; de naam blijft voor schermlezers. */}
+          <span className="sr-only xl:not-sr-only">Zoeken</span>
         </Link>
         <UserMenu />
       </div>
