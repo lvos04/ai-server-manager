@@ -17008,6 +17008,226 @@
         ]
       }
     },
+    "/api/v1/zoeken": {
+      "get": {
+        "operationId": "zoek_api_v1_zoeken_get",
+        "parameters": [
+          {
+            "description": "De zoekvraag; wordt niet bewaard.",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "De zoekvraag; wordt niet bewaard.",
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Bronsoort.",
+            "in": "query",
+            "name": "soort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "files",
+                    "immich",
+                    "jellyfin",
+                    "logs"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bronsoort.",
+              "title": "Soort"
+            }
+          },
+          {
+            "description": "Eén bron (id uit een eerder resultaat).",
+            "in": "query",
+            "name": "bron",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Eén bron (id uit een eerder resultaat).",
+              "title": "Bron"
+            }
+          },
+          {
+            "description": "Gewijzigd in de bron op of na.",
+            "in": "query",
+            "name": "gewijzigd_na",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Gewijzigd in de bron op of na.",
+              "title": "Gewijzigd Na"
+            }
+          },
+          {
+            "description": "Gewijzigd in de bron vóór.",
+            "in": "query",
+            "name": "gewijzigd_voor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Gewijzigd in de bron vóór.",
+              "title": "Gewijzigd Voor"
+            }
+          },
+          {
+            "description": "next_cursor van de zoekdienst.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor van de zoekdienst.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Zoek Api V1 Zoeken Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Zoeken in de bronnen die deze gebruiker mag doorzoeken (de zoekdienst beslist; R0)",
+        "tags": [
+          "zoeken"
+        ]
+      }
+    },
+    "/api/v1/zoeken/antwoord": {
+      "get": {
+        "operationId": "antwoord_api_v1_zoeken_antwoord_get",
+        "parameters": [
+          {
+            "description": "De zoekvraag; wordt niet bewaard.",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "De zoekvraag; wordt niet bewaard.",
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Antwoord Api V1 Zoeken Antwoord Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Antwoordkaart: passages met bron en, alleen met een lokale taalmodel-app, een antwoord",
+        "tags": [
+          "zoeken"
+        ]
+      }
+    },
     "/connector/v1/apply": {
       "post": {
         "operationId": "apply_connector_v1_apply_post",

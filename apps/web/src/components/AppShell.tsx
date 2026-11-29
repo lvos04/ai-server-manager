@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CircleUserRound, ClipboardCheck, Inbox, KeyRound, LifeBuoy, LogOut, Server, WifiOff } from "lucide-react";
+import { Bot, CircleUserRound, ClipboardCheck, Inbox, KeyRound, LifeBuoy, LogOut, Search, Server, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -306,6 +306,14 @@ function Header({ problemen }: { problemen: number | null }) {
           <Bot aria-hidden="true" />
           AI
         </Link>
+        <Link
+          href="/zoeken"
+          className="hidden min-h-touch items-center gap-2 rounded-lg px-3 font-semibold text-foreground no-underline hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--primary)] lg:inline-flex [&_svg]:size-5"
+          aria-current={pathname === "/zoeken" ? "page" : undefined}
+        >
+          <Search aria-hidden="true" />
+          Zoeken
+        </Link>
         <UserMenu />
       </div>
     </header>
@@ -444,7 +452,9 @@ function Guard({ children }: { children: ReactNode }) {
   }
 
   let content: ReactNode;
-  if (state.status === "auth") content = isKindPath(pathname) && pathname !== "/" ? <NietVoorRol /> : children;
+  if (state.status === "auth")
+    // /zoeken heeft ook een scherm voor volwassenen (S-P5-57); de pagina kiest op rol.
+    content = isKindPath(pathname) && !["/", "/zoeken"].includes(pathname) ? <NietVoorRol /> : children;
   else if (state.status === "error")
     content = <ErrorPanel error={state.error} onRetry={() => void refresh()} title="Geen verbinding met de Hub" />;
   else content = <Loading text={state.status === "loading" ? "Aanmelding controleren…" : "Doorsturen…"} />;
@@ -465,7 +475,7 @@ function Guard({ children }: { children: ReactNode }) {
   );
 }
 
-/** Kindroutes (/kijken, /zoeken, /ik) bestaan alleen in de kindschil. */
+/** Kindroutes (/kijken, /ik) bestaan alleen in de kindschil; /zoeken kiest zelf op rol. */
 function NietVoorRol() {
   return (
     <section className="flex flex-col gap-3">

@@ -36,10 +36,11 @@ export const DESKTOP_NAV: NavItem[] = [
   { href: "/instellingen", label: "Instellingen", icon: "settings" },
 ];
 
-/** "Meer" op mobiel: alles uit de zijbalk dat niet in de ondernavigatie staat, plus de onboarding. */
+/** "Meer" op mobiel: alles uit de zijbalk dat niet in de ondernavigatie staat, plus de onboarding en Zoeken (S-P5-57). */
 export const MORE_LINKS: NavItem[] = [
   { href: "/onboarding", label: "Onboarding (D01–D18)", icon: "wizard" },
   ...DESKTOP_NAV.filter((i) => i.href !== "/"),
+  { href: "/zoeken", label: "Zoeken", icon: "zoeken" },
 ];
 
 /** Kindschil (besluit gebruiker O-05): Home · Kijken · Zoeken · Ik, op elke breedte; verder niets. */

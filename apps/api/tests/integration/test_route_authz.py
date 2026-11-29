@@ -147,6 +147,9 @@ MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/kosten"): "viewer",
     ("GET", "/api/v1/kosten/budget"): "viewer",
     ("PUT", "/api/v1/kosten/budget"): "admin",
+    # S-P5-57: elke rol, ook kind; de zoekdienst beslist met de doorgegeven gebruikerscontext wat iemand ziet.
+    ("GET", "/api/v1/zoeken"): "kind",
+    ("GET", "/api/v1/zoeken/antwoord"): "kind",
     ("GET", "/api/v1/metrics/series"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/metrics/query"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/alerts"): "viewer",

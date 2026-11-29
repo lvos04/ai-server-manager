@@ -1168,5 +1168,45 @@
     "opmerking": "document; geen uitvoering. Het draaiboek is op geen enkele NAS doorlopen. De TrueNAS-menunamen komen uit jelly-leon-platform/install/truenas/INSTALLATIE.md en zijn niet op de NAS van de gebruiker gecontroleerd.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-26"
+  },
+  {
+    "id": "B07-003",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-57 Hub-scherm /zoeken: apps/api/tests/integration/test_zoeken.py (nagebootste zoekdienst die de Hub-JWT controleert); apps/web/tests/unit/zoeken.test.tsx, apps/web/e2e/37-zoeken.spec.ts (360/390/768/1440, licht en donker, axe), apps/web/review/peil-review.spec.ts (zoeken, zoeken-onbekend, zoeken-gevuld, zoeken-antwoord-uit, zoeken-weet-niet).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte bronnen en echte accounts op de NAS.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst. Zoekformulier met soort, bron en datumfilters, resultaten met bron, bronwijziging, indexmoment en reden van zichtbaarheid, paginering via de cursor van de dienst en een melding bij snapshot_changed. Zonder gekoppelde of bereikbare dienst toont het scherm onbekend met reden, nooit een lege lijst.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-11-29"
+  },
+  {
+    "id": "B07-004",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-57 antwoordkaart: apps/api/tests/integration/test_zoeken.py (nagebootste zoekdienst die de Hub-JWT controleert); apps/web/tests/unit/zoeken.test.tsx, apps/web/e2e/37-zoeken.spec.ts (360/390/768/1440, licht en donker, axe), apps/web/review/peil-review.spec.ts (zoeken, zoeken-onbekend, zoeken-gevuld, zoeken-antwoord-uit, zoeken-weet-niet).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte bronnen en echte accounts op de NAS.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst. Antwoordkaart via GET /api/v1/zoeken/antwoord: citaten linken naar de passage, een citaat zonder passage wordt weggelaten, zekerheid nooit 'zeker'. Zonder lokale taalmodel-app toont de kaart 'Geen antwoord: de antwoordfunctie staat uit' en alleen de passages met bron.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-11-29"
+  },
+  {
+    "id": "B07-005",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-57 'ik weet het niet': apps/web/tests/unit/zoeken.test.tsx; apps/web/review/peil-review.spec.ts (zoeken-weet-niet).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte bronnen en echte accounts op de NAS.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst. Bij geen_antwoord, bron_ontbreekt, geweigerd en andere afwijzingen, en bij een antwoord zonder geldig citaat, toont de kaart 'Ik weet het niet' met de reden van de dienst. Tekst uit bronnen wordt als tekst getoond, nooit als HTML.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-11-29"
+  },
+  {
+    "id": "EX36",
+    "status": "Bezig",
+    "validatie": "Sim-geslaagd; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-57 schermdeel: apps/api/tests/integration/test_zoeken.py (nagebootste zoekdienst die de Hub-JWT controleert)::test_ex36_kind_krijgt_eigen_context_en_hub_filtert_niet; apps/web/tests/unit/zoeken.test.tsx, apps/web/e2e/37-zoeken.spec.ts (360/390/768/1440, licht en donker, axe), apps/web/review/peil-review.spec.ts (zoeken, zoeken-onbekend, zoeken-gevuld, zoeken-antwoord-uit, zoeken-weet-niet).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte bronnen en echte accounts op de NAS.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst. De Hub stuurt per aanroep een nieuwe gebruikers-JWT met sub en rol (ook kind); de nagebootste dienst antwoordt per context anders en een kind krijgt in resultaten en antwoordkaart niets uit een verboden bron. De Hub filtert niet zelf na. Een kind houdt de kinderschil op /zoeken.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-11-29"
   }
 ]

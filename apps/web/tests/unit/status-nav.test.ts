@@ -32,6 +32,7 @@ describe("navigatie exact volgens 08_UI", () => {
     const hrefs = MORE_LINKS.map((i) => i.href);
     for (const item of DESKTOP_NAV.filter((i) => i.href !== "/")) expect(hrefs).toContain(item.href);
     expect(hrefs).toContain("/onboarding");
+    expect(hrefs).toContain("/zoeken");
   });
 
   it("actief menu-item", () => {

@@ -51,6 +51,7 @@ from hub.routers import (
     onboarding,
     runbooks,
     services,
+    zoeken,
 )
 from hub.vault import Vault, VaultError
 
@@ -345,6 +346,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ai.router,
         logs.router,
         events.router,
+        zoeken.router,
     ):
         app.include_router(r)
     return app

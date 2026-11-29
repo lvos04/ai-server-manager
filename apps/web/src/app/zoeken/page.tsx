@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { KindZoeken } from "../KindScreens";
+import { ZoekenOpRol } from "./ZoekenOpRol";
 
 export const metadata: Metadata = { title: "Zoeken" };
 
 export default function Page() {
-  return <KindZoeken />;
+  return <ZoekenOpRol />;
 }

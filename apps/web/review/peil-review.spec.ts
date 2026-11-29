@@ -129,6 +129,32 @@ const SCHERMEN: Scherm[] = [
       }
     },
   })),
+  // S-P5-57: zoeken met antwoordkaart (nagebootste zoekdienst; zonder mock is de dienst niet gekoppeld = onbekend).
+  { naam: "zoeken", rol: "beheerder", pad: "/zoeken" },
+  ...(["onbekend", "gevuld", "antwoord-uit", "weet-niet"] as const).map((toestand) => ({
+    naam: "zoeken-" + toestand, rol: "beheerder" as const, pad: "/zoeken",
+    voor: async (page: Page) => {
+      const bron = { id: "11111111-1111-4111-8111-111111111111", naam: "Gezinsmap", soort: "files" };
+      const item = (n: number, titel: string) => ({ chunk_id: `c${n}`, bron, titel, fragment: `Over de «draak» ${n}.`,
+        bron_gewijzigd: "2026-11-01T09:00:00Z", laatst_geindexeerd: "2026-11-28T09:00:00Z",
+        zichtbaar_omdat: { uitleg_nl: "Gedeeld met het gezin." } });
+      if (toestand !== "onbekend") {
+        await page.route("**/api/v1/zoeken?*", (route) => route.fulfill({ json: { status: "ok", resultaat: {
+          items: [item(1, "Draken"), item(2, "Notitie")], totaal: 4, next_cursor: "verder", observed_at: new Date().toISOString(),
+          fragment_markering: { start: "«", eind: "»" } } } }));
+        await page.route("**/api/v1/zoeken/antwoord?*", (route) => route.fulfill({ json: { status: "ok", resultaat: {
+          passages: [{ ...item(1, "Draken"), id: "P1" }],
+          onzekerheid: { niveau: "laag", uitleg_nl: "Eén passage dekt het antwoord." },
+          antwoord: toestand === "gevuld" ? { status: "beschikbaar", tekst: "Draken vliegen boven de map [P1].", citaten: ["P1"] }
+            : toestand === "antwoord-uit" ? { status: "capability_unavailable", tekst: null, melding_nl: "Er is geen lokale taalmodel-app ingesteld." }
+              : { status: "bron_ontbreekt", tekst: null, melding_nl: "Geen passage dekt het antwoord." } } } }));
+      }
+      await page.getByLabel("Zoekvraag").fill("draak");
+      await page.getByRole("main").getByRole("button", { name: "Zoeken", exact: true }).click();
+      await expect(page.getByTestId("antwoordkaart").getByText(/Antwoord zoeken/)).toHaveCount(0);
+      await expect(page.getByTestId("zoekresultaten").getByText(/Zoeken…/)).toHaveCount(0);
+    },
+  })),
   { naam: "niet-gevonden", rol: "beheerder", pad: "/bestaat-niet" },
   {
     naam: "gebruikersmenu-open",
