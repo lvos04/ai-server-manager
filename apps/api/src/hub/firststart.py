@@ -30,7 +30,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from hub.bestandsrechten import prive_map, prive_rechten
+from hub.bestandsrechten import herstelstap, prive_map, prive_rechten
 
 ED25519_KEYS = ("hub-identity.ed25519", "jwt-signing.ed25519", "policy-signing.ed25519")
 VAULT_KEY = "vault.key"
@@ -174,8 +174,8 @@ def ensure_secrets(
             raw, tightened = _read_secret(path)
         except OSError as exc:
             raise FirstStartError(
-                f"Bestaand geheim {name} kan niet veilig worden gelezen. "
-                "Controleer het bestandstype, de eigenaar en de rechten."
+                f"Bestaand geheim {name} kan niet veilig worden gelezen: {exc} "
+                f"{herstelstap(path, os.geteuid(), 0o600)} Het geheim wordt niet overschreven."
             ) from exc
         _validate_existing(path, raw)
         if tightened:

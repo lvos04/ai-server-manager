@@ -47,7 +47,9 @@ scan uit besluit 3).
 | `<pool>/<apps-map>/ai-server-manager-executor` | executor: eigen identiteit en vault (gescheiden van de Hub) |
 
 Rechten hoef je niet aan te passen: bij de eerste start maakt de app gebruiker `568` (apps) eigenaar van zijn eigen
-submappen en verder van niets.
+submappen en verder van niets. Op een dataset met preset *Apps* (NFSv4-ACL) zet de Hub op `postgres/`, `secrets/` en
+`backups/` en op de geheimen zelf de ACL die TrueNAS na *Strip ACL* zou zetten (`0700` voor mappen, `0600` voor
+bestanden): alleen gebruiker 568 kan ze dan lezen, naast root. De rest van de dataset houdt de ACL van de preset.
 
 ## 2. Formulier 1 — Hub (`ai-server-manager`)
 
@@ -322,6 +324,7 @@ trek de oude in (Credentials → API Keys): de oude sleutel staat versleuteld in
 |---|---|
 | `FOUT: /appdata bestaat niet` | De Storage-regel ontbreekt of Mount Path is niet exact `/appdata`. |
 | `FOUT: geen schrijfrechten op /appdata/...` | *Custom User* staat aan met een andere gebruiker: zet het uit, of geef 568 schrijfrechten. |
+| `FOUT: Rechtencontrole voor postgres, secrets of backups mislukt` of `Bestaand geheim ... kan niet veilig worden gelezen` | De melding noemt het pad en de herstelstap. Meestal kan de Hub de ACL niet zelf aanscherpen (eigenaar is niet 568, of de ACL ontneemt de eigenaar het recht om de ACL te wijzigen). Geef het genoemde pad eigenaar 568 (apps) en haal leesrecht voor everyone@, group@ en andere gebruikers of groepen weg (root en groep builtin_administrators mogen), of kies *Strip ACL* met modus 0700 voor mappen en 0600 voor bestanden. |
 | `AI-runner niet gestart` | De container draait niet als root (Custom User aan). Geen probleem in deze versie: AI staat uit. |
 | Browser toont "De Hub-API is (nog) niet bereikbaar" | De app start nog op (database/migraties); wacht tot de app *Running/healthy* is. Blijft het, kijk in de Logs. |
 | Web-UI meldt "Offline-schil: niet actief" | Verwacht via `http://`: offline gebruik en installeren als app vereisen HTTPS (volgt met D17). |
