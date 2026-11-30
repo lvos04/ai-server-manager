@@ -240,7 +240,7 @@ def _melding_strip_acl(melding: str, pad: Path) -> None:
 
 
 def test_verse_preset_apps_restricted_weigert_met_strip_acl(tmp_path, monkeypatch):
-    """Melding 30-11: op een verse preset Apps (restricted) geeft aanscherpen EPERM. Niet omzeild; wel de herstelstap."""
+    """Melding 30-11: op een verse preset Apps (restricted) geeft aanscherpen EPERM. Niet omzeild; wel herstelstap."""
     ik = os.geteuid()
     zfs = NepZfs(monkeypatch, lambda isdir: preset_apps(isdir, "restricted", ik))
     d = tmp_path / "secrets"
