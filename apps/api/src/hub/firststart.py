@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from asm_policy.bestandsrechten import herstelstap, prive_map, prive_rechten
+from asm_policy.bestandsrechten import gevonden, herstelstap, prive_map, prive_rechten
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -109,7 +109,10 @@ def _validate_existing(path: Path, raw: bytes) -> None:
 def _read_secret(path: Path) -> tuple[bytes, bool]:
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
-        tightened = prive_rechten(fd, 0o600, os.geteuid())
+        try:
+            tightened = prive_rechten(fd, 0o600, os.geteuid())
+        except PermissionError as exc:
+            raise PermissionError(f"{exc} {gevonden(fd)}") from exc
         return stream.read(), tightened
 
 
@@ -149,7 +152,10 @@ def ensure_secrets(
     """Maak ontbrekende geheimen; nooit overschrijven. Geeft de (nieuwe) setupcode terug zolang setup open is."""
     result = FirstStartResult()
     secrets_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    prive_map(secrets_dir, os.geteuid())
+    try:
+        prive_map(secrets_dir, os.geteuid())
+    except PermissionError as exc:
+        raise FirstStartError(f"{exc} Bestaande geheimen worden nooit overschreven.") from exc
 
     if (secrets_dir / SETUP_DONE).exists() and not (secrets_dir / "policy-signing.ed25519").is_file():
         raise FirstStartError(

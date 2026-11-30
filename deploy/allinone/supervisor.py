@@ -11,6 +11,8 @@ Regels:
   Start de container niet als root, dan draait alles als die gebruiker en start de AI-runner niet (AI staat in deze
   versie toch uit).
 - Duidelijke Nederlandse fout + pauze bij een niet-beschrijfbare /appdata, i.p.v. een snelle crashloop.
+- Kloppen de rechten van postgres/, secrets/, backups/ of de geheimen niet (bv. preset Apps zonder Strip ACL), dan
+  wacht de Hub ("wacht op rechtenherstel", health unhealthy), controleert elke 30 s opnieuw en gaat zelf door.
 - Een oude postmaster.pid na een harde stop wordt verwijderd (de container is de enige gebruiker).
 - Kinderen die stoppen worden met backoff herstart; SIGTERM stopt web → worker → api → database netjes.
 - Als PID 1 ruimt de bewaker ook verweesde processen (zombies) op; er draait dus geen root-init meer.
@@ -20,6 +22,7 @@ Regels:
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import grp
 import os
@@ -32,9 +35,10 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
-from asm_policy.bestandsrechten import prive_map
+from asm_policy.bestandsrechten import herstelstap, prive_map
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rechten import drop_bounding_set  # noqa: E402
@@ -53,6 +57,7 @@ WEB_RUNTIME_DIR = Path("/run/hub-web")
 DB_URL = f"postgresql+psycopg://hub@/hub?host={SOCKET_DIR}"
 MANAGED = ("postgres", "secrets", "backups", "logs")
 STOP = threading.Event()
+WACHT = 30  # s tussen twee rechtencontroles
 
 
 def log(msg: str) -> None:
@@ -136,20 +141,6 @@ def prepare_dirs() -> None:
                             os.lchown(name, UID, GID)
                         except OSError:
                             pass
-    for sub in (PGDATA, DATA / "secrets", DATA / "backups", DATA / "logs"):
-        try:
-            sub.mkdir(mode=0o700, parents=True, exist_ok=True)
-            if root:
-                os.chown(sub, UID, GID, follow_symlinks=False)
-        except PermissionError:
-            fail(f"geen schrijfrechten op {sub}. Laat 'Custom User' uit (de Hub regelt de rechten) of geef gebruiker "
-                 f"{UID} (apps) schrijfrechten op de dataset.")
-    try:
-        prive_map(PGDATA, UID, postgres=True)
-        prive_map(DATA / "secrets", UID)
-        prive_map(DATA / "backups", UID)  # V-085: de exports bevatten de hele database
-    except PermissionError as exc:
-        fail(f"Rechtencontrole voor postgres, secrets of backups mislukt: {exc}")
     SOCKET_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(SOCKET_DIR, 0o700)
     if root:
@@ -159,12 +150,41 @@ def prepare_dirs() -> None:
         if root:
             os.chown(WEB_RUNTIME_DIR, UID, GID, follow_symlinks=False)
         prive_map(WEB_RUNTIME_DIR, UID)
+
+
+def rechtencontrole() -> str | None:
+    """Eigen mappen en hun rechten; None als alles klopt, anders de melding (pad, regels, errno en herstelstap)."""
+    for sub in (PGDATA, DATA / "secrets", DATA / "backups", DATA / "logs"):
+        try:
+            sub.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if os.getuid() == 0:
+                os.chown(sub, UID, GID, follow_symlinks=False)
+        except PermissionError:
+            return (f"geen schrijfrechten op {sub}. Laat 'Custom User' uit (de Hub regelt de rechten). "
+                    f"{herstelstap(sub, UID, 0o700)}")
+    try:
+        prive_map(PGDATA, UID, postgres=True)
+        prive_map(DATA / "secrets", UID)
+        prive_map(DATA / "backups", UID)  # V-085: de exports bevatten de hele database
+    except PermissionError as exc:
+        return f"Rechtencontrole voor postgres, secrets of backups mislukt: {exc}"
     probe = subprocess.run(
         [sys.executable, "-c", f"open('{DATA}/.hub-write-test','w').close();import os;os.remove('{DATA}/.hub-write-test')"],
         preexec_fn=demote, capture_output=True, check=False,
     )
     if probe.returncode != 0:
-        fail(f"gebruiker {UID} kan niet schrijven in {DATA}. Pas de rechten van de dataset aan (Apps-gebruiker).")
+        return f"gebruiker {UID} kan niet schrijven in {DATA}. {herstelstap(DATA, UID, 0o700)}"
+    return None
+
+
+def wacht_op_rechtenherstel(controle: Callable[[], str | None]) -> None:
+    """Nooit stoppen of een crashlus: health blijft unhealthy (geen API) tot de controle slaagt."""
+    while (melding := controle()) is not None:
+        log("FOUT: " + melding)
+        log(f"wacht op rechtenherstel: health blijft unhealthy; nieuwe controle over {WACHT} s, daarna gaat de Hub "
+            "zelf door (opnieuw starten is niet nodig)")
+        if STOP.wait(WACHT):
+            sys.exit(0)
 
 
 def env_for(extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -224,10 +244,23 @@ def init_database() -> None:
             pid.unlink()
         return
     log("eerste start: database aanmaken")
+    # Een lege map maakt initdb liever zelf: op een bestaande map doet het chmod, en dat weigert ZFS bij aclmode
+    # restricted met een (toegestane) niet-triviale ACL. rmdir verwijdert alleen een lege map.
+    with contextlib.suppress(OSError):
+        PGDATA.rmdir()
     rc = run_once("initdb", ["initdb", "-D", str(PGDATA), "-U", "hub", "--auth-local=trust", "--auth-host=reject",
                              "--encoding=UTF8", "--locale=C.UTF-8", "--no-instructions"])
     if rc != 0:
         fail("initdb mislukt (zie log hierboven)")
+
+    def postgres_prive() -> str | None:
+        try:
+            prive_map(PGDATA, UID, postgres=True)
+        except PermissionError as exc:
+            return f"Rechtencontrole voor postgres na initdb mislukt: {exc}"
+        return None
+
+    wacht_op_rechtenherstel(postgres_prive)
 
 
 def postgres_child() -> Child:
@@ -269,6 +302,13 @@ def has_schema() -> bool:
 def main() -> None:
     log(f"AI Server Manager — Hub (alles-in-één) · data {DATA} · poort {PORT}")
     started_as_root = os.getuid() == 0
+
+    def shutdown(signum: int, _frame: object) -> None:
+        log(f"signaal {signum}: netjes stoppen")
+        STOP.set()
+
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
     prepare_dirs()
     # Contract 1.3 §2.2 (C1.3-ASM-01): na de eigenaarschapsstap de bounding set legen, vóór er een kindproces start
     # (ook de AI-runner erft hem leeg). De effectieve set van dit proces blijft tot de wissel hieronder, zodat setuid
@@ -276,8 +316,15 @@ def main() -> None:
     if started_as_root and not drop_bounding_set():
         fail("de bounding set (capabilities) kon niet worden geleegd; de Hub start niet als root door.")
     py = sys.executable
-    if run_once("first-start-init", [py, "-m", "hub", "init"]) != 0:
-        fail("first-start-init mislukt (zie de melding hierboven); geheimen worden nooit overschreven")
+
+    def rechten_en_geheimen() -> str | None:
+        if melding := rechtencontrole():
+            return melding
+        if run_once("first-start-init", [py, "-m", "hub", "init"]) != 0:
+            return "first-start-init mislukt (zie de melding hierboven); geheimen worden nooit overschreven"
+        return None
+
+    wacht_op_rechtenherstel(rechten_en_geheimen)
 
     ai_runner: Child | None = None
     if started_as_root:
@@ -329,13 +376,6 @@ def main() -> None:
                                "NODE_ENV": "production", "NEXT_TELEMETRY_DISABLED": "1"}))
     for c in children:
         c.start()
-
-    def shutdown(signum: int, _frame: object) -> None:
-        log(f"signaal {signum}: netjes stoppen")
-        STOP.set()
-
-    signal.signal(signal.SIGTERM, shutdown)
-    signal.signal(signal.SIGINT, shutdown)
 
     backoff: dict[str, float] = {}
     warned_ai = False

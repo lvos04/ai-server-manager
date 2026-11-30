@@ -46,11 +46,22 @@ scan uit besluit 3).
 | `<pool>/<apps-map>/ai-server-manager` | Hub: ingebouwde database, `secrets/`, `backups/`, `audit/` (anker van het auditspoor) |
 | `<pool>/<apps-map>/ai-server-manager-executor` | executor: eigen identiteit en vault (gescheiden van de Hub) |
 
-Rechten hoef je niet aan te passen: bij de eerste start maakt de app gebruiker `568` (apps) eigenaar van zijn eigen
-submappen en verder van niets. Op een dataset met preset *Apps* (NFSv4-ACL) zet de Hub op `postgres/`, `secrets/` en
-`backups/` en op de geheimen zelf de ACL die TrueNAS na *Strip ACL* zou zetten (`0700` voor mappen, `0600` voor
-bestanden): alleen gebruiker 568 kan ze dan lezen, naast root. De executor doet hetzelfde voor zijn `secrets/` en
-de geheimen daarin, alleen binnen zijn eigen dataset. De rest van de dataset houdt de ACL van de preset.
+**Direct daarna, bij elke dataset: Strip ACL (recursief) met eigenaar apps:apps (568).** Dit is de voorgeschreven weg.
+**Datasets** → kies de dataset → *Permissions* → **Edit** → **Strip ACL**. Zet *User* en *Group* op `apps`, vink
+*Apply User*, *Apply Group* en *Apply permissions recursively* aan en kies **Save**. Doe dit vóór de eerste start, en
+ook bij een bestaande dataset die nog de ACL van de preset heeft (maak eerst een snapshot; geheimen, database en
+koppelingen blijven staan).
+
+Waarom: de preset *Apps* geeft group@ en builtin_users (545) Modify, en bij aclmode restricted weigert ZFS dat de app
+die ACL zelf aanscherpt (EPERM). Na *Strip ACL* maakt de app bij de eerste start gebruiker `568` (apps) eigenaar van
+zijn eigen submappen en zet hij `postgres/`, `secrets/` en `backups/` op `0700` en de geheimen op `0600`.
+
+Elke app accepteert ook een NFSv4-ACL waarin alleen owner@, gebruiker 568 (apps), root en groep
+builtin_administrators (544) meer dan attributen krijgen. Elke andere regel (group@, everyone@, builtin_users 545 of
+een andere gebruiker of groep) maakt dat de app weigert. Hij stopt dan niet, maar **wacht op rechtenherstel**: de
+status is *unhealthy*, de log noemt pad, eigenaar, modus, de regels die weg moeten, de errno en de herstelstap
+"Strip ACL (recursief) op de dataset <naam> in TrueNAS", en de app controleert elke 30 s opnieuw. Na de Strip ACL gaat
+hij zelf door; opnieuw starten is niet nodig. Bestaande geheimen worden nooit overschreven of weggegooid.
 
 ## 2. Formulier 1 — Hub (`ai-server-manager`)
 
@@ -252,9 +263,10 @@ executor niets uit en zet hij het bestand nooit zelf terug (fail-closed).
 Onleesbaar is: kapotte of onvolledige inhoud, een andere hoofdversie, een symlink, een andere eigenaar dan de executor
 zelf (gebruiker 568), schrijfrechten voor iedereen, of rechten voor groep of anderen (alleen `0600` is goed). Op een
 dataset met NFSv4-ACL (TrueNAS-preset *Apps*) mogen alleen owner@, gebruiker 568, root en groep builtin_administrators
-meer dan attributen lezen. Een te ruime ACL (zoals builtin_users met Modify uit de preset) zet de executor zelf terug
-naar de ACL van *Strip ACL* met `0600`; lukt dat niet, dan is het bestand onleesbaar en noemt de log van de executor
-het pad, de eigenaar, de modus en de herstelstap. Bij `sleutelopslag_onleesbaar` ook: een
+meer dan attributen lezen. Een te ruime ACL (zoals builtin_users met Modify uit de preset) probeert de executor terug
+te zetten naar de ACL van *Strip ACL* met `0600`; bij aclmode restricted weigert ZFS dat (EPERM). Dan is het bestand
+onleesbaar en noemt de log van de executor het pad, de eigenaar, de modus, de regels die weg moeten en de herstelstap:
+*Strip ACL* (recursief) op de dataset, zie stap 1. Bij `sleutelopslag_onleesbaar` ook: een
 `/appdata/secrets/vault.key` die de opgeslagen sleutel niet opent (bijvoorbeeld omdat `vault.key` weg was en de executor
 bij de start een nieuwe maakte).
 
@@ -327,7 +339,7 @@ trek de oude in (Credentials → API Keys): de oude sleutel staat versleuteld in
 |---|---|
 | `FOUT: /appdata bestaat niet` | De Storage-regel ontbreekt of Mount Path is niet exact `/appdata`. |
 | `FOUT: geen schrijfrechten op /appdata/...` | *Custom User* staat aan met een andere gebruiker: zet het uit, of geef 568 schrijfrechten. |
-| `FOUT: Rechtencontrole voor postgres, secrets of backups mislukt` of `Bestaand geheim ... kan niet veilig worden gelezen` (Hub of executor) | De melding noemt het pad en de herstelstap. Meestal kan de Hub de ACL niet zelf aanscherpen (eigenaar is niet 568, of de ACL ontneemt de eigenaar het recht om de ACL te wijzigen). Geef het genoemde pad eigenaar 568 (apps) en haal leesrecht voor everyone@, group@ en andere gebruikers of groepen weg (root en groep builtin_administrators mogen), of kies *Strip ACL* met modus 0700 voor mappen en 0600 voor bestanden. |
+| `FOUT: Rechtencontrole voor postgres, secrets of backups mislukt`, `Bestaand geheim ... kan niet veilig worden gelezen` of `De NFSv4-ACL geeft anderen toegang en aanscherpen mislukte (Operation not permitted, errno EPERM)` (Hub of executor), gevolgd door `wacht op rechtenherstel` | De ACL van de preset *Apps* staat nog op de dataset. De melding noemt het pad, de gevonden eigenaar en modus en de regels die weg moeten (`Weg moeten: ...`). Kies in TrueNAS **Strip ACL** (recursief) op de genoemde dataset met eigenaar apps:apps, zoals in stap 1. De app is intussen *unhealthy*, controleert elke 30 s opnieuw en gaat daarna zelf door; geheimen niet wijzigen of verwijderen. |
 | `AI-runner niet gestart` | De container draait niet als root (Custom User aan). Geen probleem in deze versie: AI staat uit. |
 | Browser toont "De Hub-API is (nog) niet bereikbaar" | De app start nog op (database/migraties); wacht tot de app *Running/healthy* is. Blijft het, kijk in de Logs. |
 | Web-UI meldt "Offline-schil: niet actief" | Verwacht via `http://`: offline gebruik en installeren als app vereisen HTTPS (volgt met D17). |

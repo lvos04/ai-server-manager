@@ -2,6 +2,15 @@
 
 Alle noemenswaardige wijzigingen. Versies volgen `VERSION`; images krijgen exact deze tag (nooit `latest`).
 
+## [Unreleased] (Hub en executor)
+
+- **Eén ACL-aanpak: preset Apps en daarna Strip ACL.** Op een verse dataset met preset Apps (aclmode restricted)
+  weigert ZFS het aanscherpen (EPERM). Hub en executor stoppen dan niet meer, maar wachten op rechtenherstel
+  (unhealthy, elke 30 s een nieuwe controle) en gaan na Strip ACL zelf door. De melding noemt pad, eigenaar, modus,
+  de regels die weg moeten, de errno en "Strip ACL (recursief) op de dataset <naam> in TrueNAS". Een NFSv4-ACL met
+  alleen owner@, gebruiker 568, root en groep 544 wordt zonder wijziging geaccepteerd. Bestaande geheimen worden
+  nooit opnieuw gezet of weggegooid. Sim-getest; NIET GEVALIDEERD (echte NAS).
+
 ## [0.1.3] — 2026-11-29 (Hub en executor)
 
 - **Hub start op een dataset met preset Apps en na Strip ACL.** De Hub toetst de ACL van zijn mappen `postgres/`,
