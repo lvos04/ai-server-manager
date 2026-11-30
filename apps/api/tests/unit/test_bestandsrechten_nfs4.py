@@ -252,6 +252,7 @@ def test_hub_verse_preset_apps_restricted_wacht_en_gaat_door_na_strip_acl(tmp_pa
     def strip_acl(seconden):
         """De gebruiker kiest Strip ACL (recursief): daarna triviale ACL uit de modus, zoals ZFS."""
         wachttijden.append(seconden)
+        assert len(wachttijden) < 3, pogingen[-1]  # geen eindeloze lus als de Hub na Strip ACL blijft weigeren
         zfs.acl.clear()
         zfs.erfenis = None
         for p in data.rglob("*"):
