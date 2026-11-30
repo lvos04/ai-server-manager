@@ -49,6 +49,12 @@ def preset_apps(isdir: bool, aclmode: str, ik: int) -> bytes:
     return acl(*io, *named, *triviaal(isdir, 0o700 if isdir else 0o600))
 
 
+def toegestaan(isdir: bool, ik: int) -> bytes:
+    """Preset Apps met alleen toegestane regels: owner@ Full, gebruiker apps Modify, root en 544 Full, overerfbaar."""
+    erf = (FD | INH) if isdir else INH
+    return acl((0, erf, 1, FULL, OWNER), (0, erf, 0, MODIFY, ik), (0, erf, 0, FULL, 0), (0, G | erf, 0, FULL, 544))
+
+
 def ingekort(isdir: bool, ik: int) -> bytes:
     """De ACL van de gebruiker: owner@ Full Control en gebruiker apps Modify, overerfbaar."""
     erf = (FD | INH) if isdir else INH
@@ -56,11 +62,16 @@ def ingekort(isdir: bool, ik: int) -> bytes:
 
 
 class NepZfs:
-    """getxattr/setxattr/fchmod van een ZFS-dataset met NFSv4-ACL, per inode."""
+    """getxattr/setxattr/fchmod van een ZFS-dataset met NFSv4-ACL, per inode.
 
-    def __init__(self, monkeypatch, erfenis=None, *, aclmode="restricted", aanscherpen=True):
+    aclmode restricted: chmod van een niet-triviale ACL en setacl geven EPERM (zoals gemeld op TrueNAS 25.10);
+    ``aanscherpen`` overschrijft dat voor setacl.
+    """
+
+    def __init__(self, monkeypatch, erfenis=None, *, aclmode="restricted", aanscherpen=None):
         self.acl: dict[tuple[int, int], bytes] = {}
-        self.erfenis, self.aclmode, self.aanscherpen = erfenis, aclmode, aanscherpen
+        self.erfenis, self.aclmode = erfenis, aclmode
+        self.aanscherpen = aclmode != "restricted" if aanscherpen is None else aanscherpen
         self.gezet: list[tuple[int, int]] = []
         self._fchmod = os.fchmod
         monkeypatch.setattr(os, "getxattr", self.getxattr)
@@ -108,6 +119,8 @@ class NepZfs:
             # passthrough, zfs_acl_chmod (bestand): owner@/group@/everyone@ vervallen, benoemde regels blijven
             regels = struct.iter_unpack(">5I", huidig[8:])
             self.acl[self.sleutel(fd)] = acl(*(r for r in regels if r[2] != 1), *triviaal(isdir, mode))
+        else:  # triviale ACL (na Strip ACL): chmod mag ook bij restricted en geeft de triviale ACL van de nieuwe modus
+            self.acl[self.sleutel(fd)] = acl(*triviaal(isdir, mode))
         self._fchmod(fd, mode)
 
     def van(self, pad: Path) -> bytes:

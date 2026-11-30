@@ -240,8 +240,9 @@ def test_zonder_nfs4_acl_blijft_geweigerde_chmod_een_fout(tmp_path, monkeypatch)
 
     for naam in ("chmod", "fchmod", "getxattr"):
         monkeypatch.setattr(os, naam, geweigerd)
-    with pytest.raises(PermissionError):
+    with pytest.raises(FirstStartError, match="nooit overschreven") as fout:
         ensure_secrets(d)
+    assert isinstance(fout.value.__cause__, PermissionError) and "Herstel:" in str(fout.value)
     assert not list(d.iterdir())
 
 
@@ -325,6 +326,7 @@ def test_supervisor_bereidt_dataset_met_beperkte_acl_voor(tmp_path, monkeypatch)
     monkeypatch.setattr(os, "fchmod", geweigerd)
     monkeypatch.setattr(os, "chmod", chmod_op_pad)
     supervisor.prepare_dirs()
+    assert supervisor.rechtencontrole() is None
     assert _mode(data / "secrets") == 0o770
     assert _mode(supervisor.SOCKET_DIR) == 0o700
     assert _mode(supervisor.WEB_RUNTIME_DIR) == 0o700

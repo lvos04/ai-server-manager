@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 import stat
 import struct
 from collections.abc import Iterator
@@ -58,34 +59,71 @@ def _acl_regels(data: bytes, naam: str, eigenaar: int) -> Iterator[tuple[int, in
         raise ValueError("Onvolledige of extra ACL-gegevens.")
 
 
-def _acl_is_prive(data: bytes, naam: str, eigenaar: int, *, map_: bool = False) -> bool:
-    """Alleen de eigenaar, root en groep 544 mogen meer dan metadata lezen. Eerdere DENY-regels gelden per recht.
+_SOORTEN = ("allow", "deny", "audit", "alarm")
+_RECHTNAMEN = {0x001F01FF: "Full Control", 0x001301FF: "Modify"}
+
+
+def _beschrijf(soort: int, vlag: int, masker: int, wie: bytes) -> str:
+    """Eén ACE leesbaar voor de herstelstap, bv. ``group@ allow Modify (overerfbaar)`` of ``groep 545 ...``."""
+    if wie in (b"OWNER@", b"GROUP@", b"EVERYONE@"):
+        partij = wie.decode().lower()
+    else:
+        partij = f"{'groep' if vlag & _GROEP else 'gebruiker'} {wie.decode('utf-8', 'replace')}"
+    soortnaam = _SOORTEN[soort] if soort < len(_SOORTEN) else f"type {soort}"
+    recht = _RECHTNAMEN.get(masker, f"0x{masker:08x}")
+    return f"{partij} {soortnaam} {recht}{' (overerfbaar)' if vlag & (_OVERERVEN | _ALLEEN_OVERERVEN) else ''}"
+
+
+def _te_ruime_regels(data: bytes, naam: str, eigenaar: int, *, map_: bool = False) -> list[str]:
+    """De regels die weg moeten; leeg = privé. Alleen de eigenaar, root en groep 544 mogen meer dan metadata lezen.
+    Eerdere DENY-regels gelden per recht.
 
     Zoals zfs_zaccess_aces_check geldt INHERIT_ONLY alleen bij een map niet voor het object zelf. Wat een map laat
     overerven krijgt elk nieuw bestand erin (zfs_acl_inherit), zonder de DENY-regels van de map: dat telt dus mee.
     """
+    weg: list[str] = []
     geweigerd: dict[tuple[bool, bytes], int] = {}
     try:
         for soort, vlag, masker, wie in _acl_regels(data, naam, eigenaar):
-            if soort not in (0, 1) or vlag & ~0xCF or masker & ~_BEKENDE_RECHTEN:
-                return False
             groep = bool(vlag & _GROEP)
-            if groep and wie in (b"OWNER@", b"EVERYONE@"):
-                return False
+            regel = _beschrijf(soort, vlag, masker, wie)
+            if (
+                soort not in (0, 1)
+                or vlag & ~0xCF
+                or masker & ~_BEKENDE_RECHTEN
+                or (groep and wie in (b"OWNER@", b"EVERYONE@"))
+            ):
+                weg.append(f"{regel} (onbekend type, vlag of recht)")
+                continue
             partij = (groep, wie)
             if partij in _TOEGESTAAN:
                 continue
             if soort == 0 and map_ and vlag & _OVERERVEN and masker & ~_METADATA:
-                return False
+                weg.append(regel)
+                continue
             if map_ and vlag & _ALLEEN_OVERERVEN:
                 continue
             if soort == 1:
                 geweigerd[partij] = geweigerd.get(partij, 0) | masker
             elif masker & ~(_METADATA | geweigerd.get(partij, 0) | geweigerd.get((False, b"EVERYONE@"), 0)):
-                return False
+                weg.append(regel)
     except (struct.error, ValueError):
+        return ["de hele ACL (onleesbaar of afgekapt)"]
+    return weg
+
+
+def _acl_is_prive(data: bytes, naam: str, eigenaar: int, *, map_: bool = False) -> bool:
+    return not _te_ruime_regels(data, naam, eigenaar, map_=map_)
+
+
+def _triviaal(data: bytes) -> bool:
+    """Alleen owner@, group@ en everyone@ zonder overerving (zoals na Strip ACL): chmod werkt dan ook onder aclmode
+    restricted, dus daar is geen ACL-wijziging nodig."""
+    try:
+        regels = list(struct.iter_unpack(">5I", data[8:]))
+    except struct.error:
         return False
-    return True
+    return bool(regels) and all(sp == 1 and soort == 0 and not vlag & 0x0F for soort, vlag, sp, _, _ in regels)
 
 
 def _nfs4_acl(fd: int) -> list[tuple[str, bytes]]:
@@ -131,20 +169,27 @@ def prive_rechten(fd: int, mode: int, eigenaar: int, *, nieuw: bool = False, app
     map_ = mode == 0o700
     acls = _nfs4_acl(fd)
     if acls:
-        if all(_acl_is_prive(data, naam, eigenaar, map_=map_) for naam, data in acls):
+        weg = [regel for naam, data in acls for regel in _te_ruime_regels(data, naam, eigenaar, map_=map_)]
+        if not weg:
             return False
+        lijst = f"Weg moeten: {'; '.join(weg)}."
         if [naam for naam, _ in acls] != [_ZFS_ACL]:
-            raise PermissionError("De NFSv4-ACL geeft anderen toegang en is niet automatisch aan te scherpen.")
+            raise PermissionError(f"De NFSv4-ACL geeft anderen toegang en is niet automatisch aan te scherpen. {lijst}")
         if apparaat is not None and os.fstat(fd).st_dev != apparaat:
             raise PermissionError(
                 "De NFSv4-ACL geeft anderen toegang; dit pad ligt buiten de eigen dataset en wordt niet automatisch "
-                "aangescherpt."
+                f"aangescherpt. {lijst}"
             )
         try:
-            os.setxattr(fd, _ZFS_ACL, _triviale_acl(map_))
+            if _triviaal(acls[0][1]):
+                os.fchmod(fd, mode)
+            else:
+                os.setxattr(fd, _ZFS_ACL, _triviale_acl(map_))
         except OSError as exc:
+            # aclmode restricted: ZFS weigert dit (EPERM). Niet omzeilen; de herstelstap noemt Strip ACL.
+            code = errno.errorcode.get(exc.errno or 0, str(exc.errno))
             raise PermissionError(
-                f"De NFSv4-ACL geeft anderen toegang en aanscherpen mislukte ({exc.strerror})."
+                f"De NFSv4-ACL geeft anderen toegang en aanscherpen mislukte ({exc.strerror}, errno {code}). {lijst}"
             ) from exc
         _modus(fd, mode, eigenaar)
         if not all(_acl_is_prive(data, naam, eigenaar, map_=map_) for naam, data in _nfs4_acl(fd)):
@@ -159,12 +204,35 @@ def prive_rechten(fd: int, mode: int, eigenaar: int, *, nieuw: bool = False, app
     return voor != na
 
 
+def _ontsnap(veld: str) -> str:
+    """mountinfo schrijft spatie, tab, regeleinde en backslash als \\ooo."""
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), veld)
+
+
+def dataset(path: Path) -> str:
+    """De ZFS-dataset waarop ``path`` ligt, uit /proc/self/mountinfo (bron van de koppeling); anders het koppelpunt."""
+    pad, beste, naam = os.path.abspath(path), "", f"met {path}"
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8", errors="replace") as info:
+            for regel in info:
+                links, _, rechts = regel.partition(" - ")
+                velden, bron = links.split(), rechts.split()
+                if len(velden) < 5 or len(bron) < 2:
+                    continue
+                punt = _ontsnap(velden[4])
+                if len(punt) >= len(beste) and (pad == punt or pad.startswith(punt.rstrip("/") + "/")):
+                    beste, naam = punt, (_ontsnap(bron[1]) if bron[0] == "zfs" else f"die aan {punt} gekoppeld is")
+    except OSError:
+        pass
+    return naam
+
+
 def herstelstap(path: Path, eigenaar: int, mode: int) -> str:
     return (
-        f"Herstel: geef {path} eigenaar {eigenaar} (apps) en modus {mode:04o}. Bij een NFSv4-ACL (preset Apps): "
-        f"alleen owner@, gebruiker {eigenaar}, root en groep builtin_administrators (544) mogen meer dan "
-        "attributen lezen; verwijder everyone@, group@ en andere gebruikers of groepen met leesrecht, "
-        "of kies Strip ACL."
+        f"Herstel: Strip ACL (recursief) op de dataset {dataset(path)} in TrueNAS, met eigenaar apps:apps "
+        f"({eigenaar}). Of laat in de NFSv4-ACL alleen owner@, gebruiker {eigenaar}, root en groep "
+        "builtin_administrators (544) meer dan attributen lezen. Zonder ACL: "
+        f"eigenaar {eigenaar} en modus {mode:04o} op {path}."
     )
 
 

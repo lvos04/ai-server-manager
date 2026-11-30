@@ -1168,5 +1168,15 @@
     "opmerking": "document; geen uitvoering. Het draaiboek is op geen enkele NAS doorlopen. De TrueNAS-menunamen komen uit jelly-leon-platform/install/truenas/INSTALLATIE.md en zijn niet op de NAS van de gebruiker gecontroleerd.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-26"
+  },
+  {
+    "id": "REVIEW-ai-server-manager-acl-preset-apps",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "tests/nfs4_nabootsing.py (preset Apps, aclmode restricted met EPERM op chmod en setacl, Strip ACL, alleen toegestane regels); apps/api/tests/unit/test_bestandsrechten_nfs4.py en apps/executor/tests/test_geheimen_nfs4.py: Hub en executor in de drie situaties.",
+    "blokkade": "",
+    "opmerking": "Sim-getest; NIET GEVALIDEERD (echte NAS). OpenZFS op Linux kent geen NFSv4-ACL: ACL, overerving en EPERM zijn nagebootst. Een weigering noemt pad, eigenaar, modus, de regels die weg moeten, de errno en Strip ACL (recursief) op de dataset; de app wacht dan unhealthy en controleert elke 30 s opnieuw. Toegestaan: owner@, gebruiker 568, root en groep 544.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-11-30"
   }
 ]
