@@ -547,6 +547,7 @@ def test_opstartmigratie_wacht_op_geverifieerde_backup(
         monkeypatch.setattr(supervisor, name, Mock())
     monkeypatch.setattr(supervisor, "postgres_child", lambda: postgres)
     monkeypatch.setattr(supervisor, "has_schema", lambda: True)
+    monkeypatch.setattr(supervisor, "rechtencontrole", lambda: None)  # anders wacht main() op rechtenherstel
     monkeypatch.setattr(supervisor, "DATA", tmp_path)
     monkeypatch.setattr(supervisor, "os", SimpleNamespace(getuid=lambda: supervisor.UID))
     monkeypatch.setattr(supervisor, "fail", Mock(side_effect=SystemExit(78)))
