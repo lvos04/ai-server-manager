@@ -2,7 +2,7 @@
 
 Alle noemenswaardige wijzigingen. Versies volgen `VERSION`; images krijgen exact deze tag (nooit `latest`).
 
-## [Unreleased] (Hub en executor)
+## [0.1.4] — 2026-11-30 (Hub en executor)
 
 - **Eén ACL-aanpak: preset Apps en daarna Strip ACL.** Op een verse dataset met preset Apps (aclmode restricted)
   weigert ZFS het aanscherpen (EPERM). Hub en executor stoppen dan niet meer, maar wachten op rechtenherstel
