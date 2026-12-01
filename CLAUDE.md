@@ -59,3 +59,17 @@ De volledige `pytest` (~4500 tests, CI-limiet 75 min), `make test-integration` e
 - OpenAPI-drift: na een API-wijziging `make openapi` draaien en het resultaat meecommitten.
 - CI leest privébronnen met het geheim `BRON_LEESTOKEN`; nooit tonen. Twee images: Hub en executor.
 - Niets op een echte NAS gevalideerd; alleen simulators (fake TrueNAS).
+
+## CI-belasting (.forgejo/workflows/ci.yml)
+
+- Een push naar `ccr-*` of een andere taakbranch draait alleen de snelle jobs: `python` (ruff, mypy, pytest,
+  migraties, OpenAPI-drift, pip-audit), `web-snel` (eslint, tsc, vitest), `mso`, `excel`, `manifest` en `veiligheid`.
+- De zware jobs (`web` met build en Playwright, `woning`, `planner`, `keten`, `images` met rooktest) draaien
+  bij een PR, een push naar `main` of `hotfix-*`, tags en `workflow_dispatch`.
+- Afvinkroute: definitief afvinken op ccr vereist een groene `workflow_dispatch`-run met de volledige set, of de
+  groene PR. Start: `.lokaal/forgejo/ci.sh start ai-server-manager ccr-c133d7a0-kuz1cv ci.yml`, daarna
+  `VOLLEDIG=1 .lokaal/forgejo/ci.sh wacht ai-server-manager <getoonde tip-sha>`. Nooit `release.yml` dispatchen.
+  Een groene run van alleen de snelle jobs is geen afvinkbewijs; een handmatige run wordt nooit afgebroken.
+- Commits die alleen bestanden uit `paths-ignore` raken, starten geen CI. Docs die tests lezen (o.a.
+  `docs/platform-v2`, `docs/adr`, `docs/openapi`, `docs/RUNBOOKS.md`) staan daar bewust niet in.
+- `[skip ci]` alleen bij een commit zonder code- of configwijziging.
