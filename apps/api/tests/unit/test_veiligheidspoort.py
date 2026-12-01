@@ -6,6 +6,10 @@ import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[4]
+ZWAAR = (
+    "github.event_name != 'push' || github.ref == 'refs/heads/main' || "
+    "startsWith(github.ref, 'refs/heads/hotfix-') || startsWith(github.ref, 'refs/tags/')"
+)
 PROEF = 'make test-veiligheid BIN="$(dirname "$(command -v python)")"'
 
 
@@ -14,7 +18,11 @@ def test_image_en_publicatie_wachten_op_de_verplichte_veiligheidssuite(platform:
     mapnaam = REPO / platform / "workflows"
     jobs = yaml.safe_load((mapnaam / "ci.yml").read_text())["jobs"]
     images = jobs["images"]
-    assert "veiligheid" in images["needs"] and "if" not in images
+    # Forgejo bouwt de image alleen bij PR, main, hotfix-*, tags en met de hand; nooit een andere voorwaarde.
+    assert "veiligheid" in images["needs"] and images.get("if") == (ZWAAR if platform == ".forgejo" else None)
+    # Een voorwaarde op een job uit needs zou images op een PR stil overslaan (run toch success).
+    for nodig in images["needs"]:
+        assert jobs[nodig].get("if") in (None, ZWAAR), nodig
     assert any(
         step.get("env", {}).get("RAPPORT") == "${{ needs.veiligheid.outputs.veiligheidsrapport }}"
         for step in images["steps"]
