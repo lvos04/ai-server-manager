@@ -579,6 +579,28 @@ en 1440 px in licht en donker waren er 24 metingen, nul harde bevindingen en nul
 Het laagste tekstcontrast was 7,61 op 1 voor de beheerder en 8,34 op 1 voor de kijker.
 De laagste waarden voor de focusring waren respectievelijk 5,81 en 8,34 op 1.
 
+## S-G4-32 · Jelly Leon op het scherm Media · 4 december 2026
+
+De sectie **Jelly Leon** op **Media** kreeg vijf kaartplaatsen met een gedeeld kaartonderdeel. De review
+gebruikte de lokale Hub met een nagebootste adapterlijst en leesroute, en vier toestanden met koppeling: gevuld,
+onbekend, verouderd en fout. Zonder mock staat de sectie op *niet gekoppeld*. De strenge review
+(`make web-review`) meette 92 schermen en toestanden in 1108 metingen op 320, 360, 390, 768, 1024 en 1440 px in
+licht en donker, met nul harde bevindingen en nul axe-overtredingen.
+
+| Toestand | Metingen | Laagste tekstcontrast | Tekstparen onder 7 op 1 |
+|---|---:|---:|---:|
+| media (niet gekoppeld, beheerder) | 24 | 9,32 op 1 | 0 |
+| media-jelly-gevuld | 12 | 9,32 op 1 | 0 |
+| media-jelly-onbekend | 12 | 9,32 op 1 | 0 |
+| media-jelly-fout | 12 | 9,32 op 1 | 0 |
+| media-jelly-verouderd | 12 | 4,56 op 1 | 10 |
+
+Op de verouderde kaart staat de laatst bekende waarde in de gedempte tint van Peil (O-03). Die blijft boven de
+4,5 van WCAG AA maar onder de 7 van de interne streefwaarde. Dat is een bevinding voor R-ONTWERP, geen harde.
+De browserproef `e2e/38-jelly-kaarten.spec.ts` controleerde op 360, 390, 768 en 1440 px horizontale overloop en
+axe voor *niet gekoppeld*, *gevuld*, *onbekend*, *niet beschikbaar*, *409* en *verouderd*. Een schermlezer hoort
+"2 actieve groepen · gemeten": de eerste versie liet de spaties tussen waarde, eenheid en kwaliteit weg en is hersteld.
+
 ## S-P3-160 · Kosten
 
 De review gebruikt de lokale Hub met testgegevens. Voor de grafiek levert de proef een woningdag van

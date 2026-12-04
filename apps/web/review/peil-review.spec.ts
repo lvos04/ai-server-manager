@@ -99,6 +99,27 @@ const SCHERMEN: Scherm[] = [
   { naam: "ai-incidentfeedback", rol: "beheerder", pad: () => (incidentId() ? `/ai/aanbevelingen?incident=${incidentId()}` : null) },
   { naam: "ai-automatiseringsvoorstellen", rol: "beheerder", pad: "/ai/automatiseringsvoorstellen" },
   { naam: "media", rol: "beheerder", pad: "/media" },
+  // S-G4-32: sectie Jelly Leon met een nagebouwde koppeling; zonder mock staat ze op "niet gekoppeld" (regel hierboven).
+  ...(["gevuld", "onbekend", "verouderd", "fout"] as const).map((toestand) => ({
+    naam: "media-jelly-" + toestand, rol: "beheerder" as const, pad: "/media",
+    voor: async (page: Page) => {
+      const leeg = { status: "unknown", observed_at: null, reason_code: null };
+      const koppeling = { id: "22222222-2222-4222-8222-222222222222", app_id: "jelly-leon", catalog_app_id: "33333333-3333-4333-8333-333333333333",
+        basis_url: "https://jelly.example", laatste4: "", ingevoerd_op: null, version: 1, verbinding: leeg, gezondheid: leeg };
+      await page.route("**/api/v1/adapterkoppelingen?*", (route) => route.fulfill({ json: { items: [koppeling], next_cursor: null } }));
+      await page.route("**/api/v1/adapterkoppelingen/*/jelly-leon/items?*", (route) => {
+        if (toestand === "fout") return route.fulfill({ status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen." } });
+        const type = new URL(route.request().url()).searchParams.get("type") ?? "";
+        const velden: Record<string, Record<string, number>> = { watch_together_stats: { active_groups: 2 }, recommender_status: { items: 120 },
+          quality_summary: { bevindingen: 3 }, playback_stats: { actief: 4 }, segment_coverage: { episodes: 80 } };
+        const tijd = new Date(Date.now() - (toestand === "verouderd" ? 20 * 60_000 : 60_000)).toISOString();
+        const meting = toestand === "onbekend" ? { status: "unknown", observed_at: null, reason_code: "meettijd_onbekend" } : { status: "healthy", observed_at: tijd, reason_code: null };
+        return route.fulfill({ json: { type, items: [velden[type]], next_cursor: null, meting } });
+      });
+      await page.reload(); // de eerste lezing liep zonder mock
+      await expect(page.getByTestId("jelly-watch-together")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld" }[toestand]);
+    },
+  })),
   { naam: "huis", rol: "beheerder", pad: "/huis" },
   { naam: "netwerk", rol: "beheerder", pad: "/netwerk" },
   { naam: "automatisering", rol: "beheerder", pad: "/automatisering" },
