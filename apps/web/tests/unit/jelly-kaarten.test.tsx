@@ -86,6 +86,7 @@ describe("Jelly Leon-kaart: toestanden", () => {
     proef.staat = { data: antwoord() };
     const html = bron();
     const t = tekst(html);
+    expect(html.replace(/<[^>]+>/g, "")).toContain("2 actieve groepen · gemeten"); // ook zonder opmaak leesbaar
     expect(t).toContain("2 actieve groepen · gemeten");
     expect(t).toContain("Jelly Leon-plugin");
     expect(t).toContain("NIET GEVALIDEERD (echte NAS)");

@@ -57,15 +57,15 @@ export function JellyKaart({
       {staat === "fout" ? <Melding soort="onbekend" titel="Onbekend: ophalen mislukt.">{reden}</Melding> : null}
       {staat === "gevuld" && getal !== null ? (
         <p className="text-3xl leading-9 font-semibold" data-testid={`jelly-${id}-waarde`}>
-          {getal}<span className="ml-1.5 text-lg font-semibold text-muted-foreground">{eenheid}</span>
-          <span className="ml-1.5 text-sm font-semibold text-muted-foreground">· gemeten</span>
+          {getal} <span className="text-lg font-semibold text-muted-foreground">{eenheid}</span>{" "}
+          <span className="text-sm font-semibold text-muted-foreground">· gemeten</span>
         </p>
       ) : null}
       {staat === "verouderd" && getal !== null ? (
         <div className="arcering rounded-md border-2 border-dashed border-stale px-3 py-2">
           <p className="text-sm font-semibold text-unknown-ink">Laatst bekend{observedAt ? ` · ${formatTime(observedAt)}` : ""}</p>
           <p className="text-3xl leading-9 text-stale-ink" data-testid={`jelly-${id}-waarde`}>
-            {getal}<span className="ml-1.5 text-lg">{eenheid}</span>
+            {getal} <span className="text-lg">{eenheid}</span>
             <span className="sr-only"> (laatst bekende waarde, verouderd)</span>
           </p>
         </div>
