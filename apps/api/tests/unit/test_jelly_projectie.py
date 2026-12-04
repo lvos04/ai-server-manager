@@ -1,5 +1,6 @@
 """Positieve veldkeuze en vaste fouten voor ongeldige connectorinvoer."""
 
+from datetime import UTC
 from uuid import uuid4
 
 import pytest
@@ -64,3 +65,52 @@ def test_geneste_verdeling_heeft_een_eigen_veldkeuze() -> None:
     assert projectie.projecteer(data, "quality_summary") == {"open": {"hoog": 2}, "coverage": {"level1_pct": 50.5}}
     with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
         projectie.projecteer({"open": {"hoog": "vrije tekst"}}, "quality_summary")
+
+
+def _jl_event(payload: dict) -> dict:
+    eid = str(uuid4())
+    return {
+        "schema_version": "1.0",
+        "event_id": eid,
+        "source_app": "jelly-leon",
+        "source_event_id": "jl-" + eid,
+        "event_type": "media.watchgroup.degraded",
+        "entity": {"type": "watch_group", "id": str(uuid4())},
+        "timestamp_utc": "2026-12-04T12:00:00Z",
+        "trace_id": str(uuid4()),
+        "actor": {"type": "system", "id": "jelly-leon"},
+        "classification": "internal",
+        "payload": payload,
+    }
+
+
+def test_event_laat_ernst_en_reden_alleen_als_vast_woord_door() -> None:
+    uit = projectie.event(_jl_event({"ernst": "kritiek", "severity": "critical", "reason": "drift", "x": 1})).payload
+    assert uit == {"ernst": "kritiek", "severity": "critical", "reason": "drift"}
+    uit = projectie.event(_jl_event({"ernst": "ramp", "severity": "boem", "reason": "vrije tekst"})).payload
+    assert uit == {}
+
+
+def test_ernst_gaat_door_de_projectie_heen_naar_het_incident() -> None:
+    from datetime import datetime
+
+    from hub.incidents.rules import EventIn, classify
+
+    def sig(payload: dict):
+        env = projectie.event(_jl_event(payload))
+        return classify(
+            EventIn(
+                "inbox",
+                "inbox:1",
+                env.source_app,
+                env.event_type,
+                env.entity.type,
+                env.entity.id,
+                env.payload,
+                "internal",
+                datetime.now(UTC),
+            )
+        )
+
+    assert sig({"ernst": "kritiek"}).ernst == "kritiek"
+    assert sig({"ernst": "onbekende-waarde"}).ernst == "waarschuwing"

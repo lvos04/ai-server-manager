@@ -70,7 +70,7 @@ export function JellyKaart({
           </p>
         </div>
       ) : null}
-      {grijs && (staat !== "verouderd" || getal === null) ? <p className="sr-only" data-testid={`jelly-${id}-waarde`}>onbekend</p> : null}
+      {grijs && (staat !== "verouderd" || getal === null) ? <p className="sr-only" aria-hidden={staat in BADGE ? true : undefined} data-testid={`jelly-${id}-waarde`}>onbekend</p> : null}
       {staat !== "laden" && staat !== "fout" && reden ? <div className="text-sm">{reden}</div> : null}
       {children}
       <Freshness bron="Jelly Leon-plugin" label="Bijgewerkt" observedAt={observedAt} verouderd={staat === "verouderd"} />

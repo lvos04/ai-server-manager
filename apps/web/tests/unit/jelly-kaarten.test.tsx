@@ -77,6 +77,12 @@ describe("Jelly Leon-kaart: toestanden", () => {
     expect(t).not.toContain("· gemeten");
   });
 
+  it("(e) verouderd van een andere dag: Laatst bekend toont de datum erbij", () => {
+    const oud = "2026-11-03T11:30:00Z";
+    proef.staat = { data: antwoord({ observed_at: oud }) };
+    expect(tekst(bron())).toMatch(/Laatst bekend · .*2026/);
+  });
+
   it("(e) verouderd volgens de Hub en een lijst die niet meer ververst blijven verouderd, nooit actueel", () => {
     expect(kaart(antwoord({ status: "unknown", reason_code: "meting_verouderd", observed_at: OUD }))).toMatchObject({ staat: "verouderd" });
     expect(kaart(antwoord(), undefined, false, true)).toMatchObject({ staat: "verouderd" });

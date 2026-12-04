@@ -823,8 +823,9 @@ def _generic(ev: EventIn) -> Signaal | None:
 
 # ------------------------------------------------------------------ Jelly Leon (bouwplan B03 §10.10)
 JL = "jelly-leon"
-# Typen die het bouwplan als incident noemt: type -> (soort, rol, titel). Het plan geeft alleen voor
-# media.storage.read_failed een ernst (hoog); voor de rest geldt payload.ernst of de standaard van contract §7.
+# Onvoorwaardelijke incidenttypen: type -> (soort, rol, titel). Het plan geeft alleen voor media.storage.read_failed
+# een ernst (hoog); voor de rest geldt payload.ernst (alleen vaste woorden, zie jelly_projectie) of de standaard.
+# segment_analysis.failed en gpu_lane.degraded/.recovered zijn een keuze van de bouwer zonder expliciete steun in 10.10.
 JL_INCIDENT = {
     "media.watchgroup.degraded": ("media.watchgroup", "probleem", "Watch Together-groep haperde"),
     "media.recommender.degraded": ("media.recommender", "probleem", "Aanbevelingen verminderd"),
@@ -859,14 +860,12 @@ JL_INFO = frozenset(
         # subtitle_engine
         "media.subtitle_engine.changed",
         # quality_finding
-        "media.quality_finding.detected",
         "media.quality_finding.confirmed",
         "media.quality_finding.dismissed",
         "media.quality_finding.resolved",
         "media.quality_finding.reopened",
         # quality_scan
         "media.quality_scan.completed",
-        "media.quality_scan.paused",
         "media.quality_scan.resumed",
         # quality_repair
         "media.quality_repair.requested",
@@ -899,14 +898,30 @@ JL_INFO = frozenset(
         "media.segment.review_requested",
     }
 )
-JL_BEKEND = frozenset(JL_INCIDENT) | JL_INFO
+# Voorwaardelijke typen (BOUWPLAN F4, ernstmodel): type -> (soort, titel, voorwaarde op de payload).
+JL_VOORWAARDE: dict[str, tuple[str, str, Callable[[dict[str, Any]], bool]]] = {
+    "media.quality_finding.detected": (
+        "media.quality_finding",
+        "Kwaliteitsbevinding met hoge ernst",
+        lambda p: bron_ernst(p) == "hoog",
+    ),
+    "media.quality_scan.paused": (
+        "media.quality_scan",
+        "Kwaliteitsscan gepauzeerd: massale wezen",
+        lambda p: p.get("reason") == "mass_orphans",
+    ),
+}
+JL_BEKEND = frozenset(JL_INCIDENT) | JL_INFO | frozenset(JL_VOORWAARDE)
 
 
 def _jl(ev: EventIn) -> Signaal | None:
     """Alleen de typen uit §10.10; een onbekend type blijft in de inbox en maakt nooit een incident."""
     regel = JL_INCIDENT.get(ev.event_type)
     if regel is None:
-        return None
+        voorwaarde = JL_VOORWAARDE.get(ev.event_type)
+        if voorwaarde is None or not voorwaarde[2](ev.payload or {}):
+            return None
+        regel = (voorwaarde[0], "probleem", voorwaarde[1])
     soort, rol, titel = regel
     onderwerp = f"{ev.entity_type}:{ev.entity_id}"
     # Alleen read_failed heeft een ernst in het bouwplan (hoog); de bronwaarde in de payload gaat voor.

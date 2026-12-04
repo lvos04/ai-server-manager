@@ -117,6 +117,35 @@ EVENT_TELLINGEN = frozenset(
 )
 
 
+# Alleen vaste woorden gaan als ernst/reden door; al het andere valt weg (geen vrije tekst in de Hub).
+EVENT_ERNST = frozenset({"kritiek", "hoog", "middel", "laag", "info"})
+EVENT_SEVERITY = frozenset(
+    {"critical", "kritiek", "high", "hoog", "warning", "waarschuwing", "medium", "middel", "low", "laag"}
+)
+EVENT_REDENEN = frozenset(
+    [
+        "playback_active",
+        "mediaguard_cpu_lane",
+        "outside_window",
+        "daily_budget_used",
+        "emergency_stop",
+        "storage_breaker",
+        "mass_orphans",
+        "manual",
+        "dependency_missing",
+        "mediaguard_unknown",
+        "media_mount_writable",
+        "drift",
+        "laggard",
+        "follower_lost",
+        "decorator_inactive",
+        "external_not_allowed",
+        "kid_vpn_mix",
+        "not_invited",
+    ]
+)
+
+
 def onjuist() -> OutboundError:
     return OutboundError("bron_antwoord_ongeldig")
 
@@ -245,6 +274,9 @@ def event(row: Any) -> EventEnvelope:
             if type(env.payload[flag]) is not bool:
                 raise onjuist()
             payload[flag] = env.payload[flag]
+    for naam, toegestaan in (("ernst", EVENT_ERNST), ("severity", EVENT_SEVERITY), ("reason", EVENT_REDENEN)):
+        if env.payload.get(naam) in toegestaan:
+            payload[naam] = env.payload[naam]
     if env.payload.get("first_at") is not None:
         payload["first_at"] = iso(tijd(env.payload["first_at"]))
     return env.model_copy(update={"payload": payload})

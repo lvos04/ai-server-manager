@@ -408,8 +408,22 @@ def test_jelly_leon_eventtypes_uit_het_bouwplan() -> None:
     assert probleem and herstel and probleem.vingerafdruk == herstel.vingerafdruk and herstel.rol == "herstel"
     # Bekend maar zonder incident, en onbekende typen (ook met een probleemwoord): nooit een incident.
     for typ in ("media.watchgroup.started", "media.watchgroup.blocked", "media.quality_finding.detected"):
+        # (detected zonder hoge ernst en paused zonder mass_orphans: geen incident)
         assert typ in JL_BEKEND and classify(ev("jelly-leon", typ)) is None
     for typ in ("media.nieuw_ding.failed", "media.nieuw_ding.crashed", "media.nieuw_ding.gebeurd"):
         assert typ not in JL_BEKEND and classify(ev("jelly-leon", typ)) is None
     # app.health.changed van de eigen app blijft de algemene regel.
     assert classify(ev("jelly-leon", "app.health.changed", {"status": "down"}, ("app", "jelly-leon")))
+
+
+def test_jelly_leon_voorwaardelijke_incidenten() -> None:
+    gevonden = "media.quality_finding.detected"
+    for payload in ({"ernst": "hoog"}, {"severity": "high"}, {"severity": "hoog"}):
+        sig = classify(ev("jelly-leon", gevonden, payload))
+        assert sig and sig.rol == "probleem" and sig.ernst == "waarschuwing"
+    for payload in ({}, {"ernst": "middel"}, {"severity": "low"}, {"ernst": "onzin"}):
+        assert classify(ev("jelly-leon", gevonden, payload)) is None
+    gepauzeerd = "media.quality_scan.paused"
+    assert classify(ev("jelly-leon", gepauzeerd, {"reason": "mass_orphans"}))
+    for payload in ({}, {"reason": "manual"}, {"reason": "playback_active"}):
+        assert classify(ev("jelly-leon", gepauzeerd, payload)) is None

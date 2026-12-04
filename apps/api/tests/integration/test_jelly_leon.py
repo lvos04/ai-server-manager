@@ -365,8 +365,20 @@ def test_eventtypes_in_incidenten_onbekend_type_en_vreemd_veld(admin: Any, app: 
         "Aanbevelingen verminderd",
         "Watch Together-groep haperde",
     ]  # het onbekende type is bewaard maar maakt geen incident
+    # Ernst gaat alleen als vast woord door de projectie: kritiek geeft kritiek, een onbekende waarde de standaard.
+    kritiek = {**_event("media.subtitle_store.frozen", {"type": "subtitle_store", "id": "jelly-leon"})}
+    kritiek["payload"] = {"ernst": "kritiek"}
+    vrij = _event("media.quality_repair.failed", {"type": "quality_repair", "id": "jelly-leon"})
+    vrij["payload"] = {"ernst": "vrije tekst"}
+    sim.events, sim.na = [kritiek, vrij], "5"
+    assert taak("jelly_leon_events") == {"nieuw": 2, "mislukt": 0}
+    taak("incidenten_bijwerken")
+    with app.state.sessionmaker() as db:
+        ernsten = dict(db.execute(select(Incident.titel, Incident.ernst).where(Incident.bron == "jelly-leon")).all())
+    assert ernsten["Ondertitelopslag bevroren"] == "kritiek"
+    assert ernsten["Kwaliteitsherstel mislukt"] == "waarschuwing"
     # (d) een veld buiten het schema weigert de hele pagina; de cursor blijft staan.
-    sim.events, sim.na = [{**_event(), "titel": "verboden-proefwaarde"}], "4"
+    sim.events, sim.na = [{**_event(), "titel": "verboden-proefwaarde"}], "6"
     assert taak("jelly_leon_events") == {"nieuw": 0, "mislukt": 1}
     with app.state.sessionmaker() as db:
-        assert db.get(AdapterLink, UUID(sim.link)).jelly_event_cursor == "3"
+        assert db.get(AdapterLink, UUID(sim.link)).jelly_event_cursor == "5"
