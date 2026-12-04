@@ -821,6 +821,119 @@ def _generic(ev: EventIn) -> Signaal | None:
     return None
 
 
+# ------------------------------------------------------------------ Jelly Leon (bouwplan B03 §10.10)
+JL = "jelly-leon"
+# Typen die het bouwplan als incident noemt: type -> (soort, rol, titel). Het plan geeft alleen voor
+# media.storage.read_failed een ernst (hoog); voor de rest geldt payload.ernst of de standaard van contract §7.
+JL_INCIDENT = {
+    "media.watchgroup.degraded": ("media.watchgroup", "probleem", "Watch Together-groep haperde"),
+    "media.recommender.degraded": ("media.recommender", "probleem", "Aanbevelingen verminderd"),
+    "media.recommender.recovered": ("media.recommender", "herstel", "Aanbevelingen hersteld"),
+    "media.subtitle_store.frozen": ("media.subtitle_store", "probleem", "Ondertitelopslag bevroren"),
+    "media.quality_repair.failed": ("media.quality_repair", "probleem", "Kwaliteitsherstel mislukt"),
+    "media.storage.read_failed": ("media.storage", "probleem", "Opslag niet leesbaar"),
+    "media.gpu_lane.degraded": ("media.gpu_lane", "probleem", "GPU-baan verminderd"),
+    "media.gpu_lane.recovered": ("media.gpu_lane", "herstel", "GPU-baan hersteld"),
+    "media.segment_analysis.failed": ("media.segment_analysis", "probleem", "Segmentanalyse mislukt"),
+    "media.segment_orphans.frozen": ("media.segment_orphans", "probleem", "Segmentopruiming bevroren"),
+}
+# Overige typen uit §10.10: bekend, maar geen incident.
+JL_INFO = frozenset(
+    {
+        # watchgroup
+        "media.watchgroup.started",
+        "media.watchgroup.ended",
+        "media.watchgroup.blocked",
+        # recommender
+        "media.recommender.rebuilt",
+        "media.recommender.evaluated",
+        "media.recommender.exported",
+        # subtitle
+        "media.subtitle.translated",
+        "media.subtitle.synced",
+        "media.subtitle.review_requested",
+        "media.subtitle.corrected",
+        "media.subtitle.rejected",
+        "media.subtitle.superseded",
+        "media.subtitle.depublished",
+        # subtitle_engine
+        "media.subtitle_engine.changed",
+        # quality_finding
+        "media.quality_finding.detected",
+        "media.quality_finding.confirmed",
+        "media.quality_finding.dismissed",
+        "media.quality_finding.resolved",
+        "media.quality_finding.reopened",
+        # quality_scan
+        "media.quality_scan.completed",
+        "media.quality_scan.paused",
+        "media.quality_scan.resumed",
+        # quality_repair
+        "media.quality_repair.requested",
+        "media.quality_repair.verified",
+        # quality_suppression
+        "media.quality_suppression.changed",
+        # quality_config
+        "media.quality_config.changed",
+        # quality_data
+        "media.quality_data.purged",
+        # transcode
+        "media.transcode.started",
+        "media.transcode.stopped",
+        # playback_attempt
+        "media.playback_attempt.failed",
+        # device_profile
+        "media.device_profile.proposed",
+        "media.device_profile.confirmed",
+        "media.device_profile.revoked",
+        "media.device_profile.correction_changed",
+        # gpu_lane
+        "media.gpu_lane.configured",
+        "media.gpu_lane.saturated",
+        # gpu_budget
+        "media.gpu_budget.conflict",
+        # segment_analysis
+        "media.segment_analysis.completed",
+        # segment
+        "media.segment.corrected",
+        "media.segment.review_requested",
+    }
+)
+JL_BEKEND = frozenset(JL_INCIDENT) | JL_INFO
+
+
+def _jl(ev: EventIn) -> Signaal | None:
+    """Alleen de typen uit §10.10; een onbekend type blijft in de inbox en maakt nooit een incident."""
+    regel = JL_INCIDENT.get(ev.event_type)
+    if regel is None:
+        return None
+    soort, rol, titel = regel
+    onderwerp = f"{ev.entity_type}:{ev.entity_id}"
+    # Alleen read_failed heeft een ernst in het bouwplan (hoog); de bronwaarde in de payload gaat voor.
+    plan_hoog = ev.event_type == "media.storage.read_failed" and bron_ernst(ev.payload or {}) is None
+    ernst = (
+        "info"
+        if rol == "herstel"
+        else ERNST_AFBEELDING["hoog"]
+        if plan_hoog
+        else _ernst(ev.payload or {}, "waarschuwing")
+    )
+    return Signaal(
+        rol,
+        soort,
+        f"{JL}:{soort}:{onderwerp}",
+        titel,
+        ernst,
+        JL,
+        ev.entity_type,
+        ev.entity_id,
+        ev.entity_id,
+        samenvatting=f"Event {ev.event_type}.",
+        details=_safe_details(ev),
+        ernst_bron="hoog" if plan_hoog else None,
+    )
+
+
 def classify(ev: EventIn) -> Signaal | None:
     """Het signaal voor dit event, of ``None`` (geen incident; het event blijft wel in de inbox/outbox)."""
     if ev.source_app == APP_ID and ev.stroom == "outbox":
@@ -831,6 +944,8 @@ def classify(ev: EventIn) -> Signaal | None:
         sig = _hch(ev)
         if sig is None and ev.event_type not in ("sso.access.revoked", "sso.access.changed"):
             sig = _generic(ev)
+    elif ev.source_app == JL and ev.event_type.startswith("media."):
+        sig = _jl(ev)
     else:
         sig = _generic(ev)
     if sig is not None and sig.ernst_bron is None:

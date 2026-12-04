@@ -1,0 +1,77 @@
+import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { expectAccessible, expectNoHorizontalScroll, ready } from "./helpers";
+
+// Alleen de adapterlijst en de Jelly Leon-leesroute zijn gesimuleerd; sessie, schil en navigatie zijn de echte Hub.
+const lijst = "**/api/v1/adapterkoppelingen?*";
+const items = "**/api/v1/adapterkoppelingen/*/jelly-leon/items?*";
+const KAARTEN = ["watch-together", "aanbevelingen", "mediakwaliteit", "afspelen", "intro-aftiteling"];
+const verbinding = { status: "unknown", observed_at: null, reason_code: null };
+
+function jelly() {
+  return { id: randomUUID(), app_id: "jelly-leon", catalog_app_id: randomUUID(), basis_url: "https://jelly.example", laatste4: "",
+    ingevoerd_op: null, version: 1, verbinding, gezondheid: verbinding };
+}
+function antwoord(type: string, observedAt: string | null, status = "healthy", reden: string | null = null) {
+  const velden: Record<string, Record<string, number>> = {
+    watch_together_stats: { active_groups: 2 }, recommender_status: { items: 120 }, quality_summary: { bevindingen: 3 },
+    playback_stats: { actief: 4 }, segment_coverage: { episodes: 80 },
+  };
+  return { type, items: [velden[type]], next_cursor: null, meting: { status, observed_at: observedAt, reason_code: reden } };
+}
+async function toon(page: Page, label: string) {
+  await page.goto("/media");
+  await ready(page);
+  await expectNoHorizontalScroll(page, label);
+  await expectAccessible(page, label);
+}
+
+test("(a) zonder koppeling: vijf grijze kaarten Onbekend en een verwijzing naar Diensten", async ({ page }) => {
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [], next_cursor: null } }));
+  await toon(page, "jelly niet gekoppeld");
+  const sectie = page.getByTestId("media-jelly");
+  await expect(sectie).toContainText("Jelly Leon is niet gekoppeld");
+  for (const id of KAARTEN) {
+    await expect(page.getByTestId("jelly-" + id)).toHaveAttribute("data-staat", "niet_gekoppeld");
+    await expect(page.getByTestId("jelly-" + id)).not.toContainText(/Gezond|gemeten ·|· gemeten/);
+  }
+  await sectie.getByRole("link", { name: "Naar instellingen voor diensten" }).click();
+  await expect(page).toHaveURL(/\/instellingen\/diensten$/);
+});
+
+test("gevuld, onbekend en geen toegang: elke toestand staat op zijn kaart, zonder actieknop", async ({ page }) => {
+  const nu = new Date();
+  const vers = new Date(nu.getTime() - 60_000).toISOString();
+  await page.clock.install({ time: nu });
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => {
+    const type = new URL(r.request().url()).searchParams.get("type")!;
+    if (type === "recommender_status") return r.fulfill({ json: antwoord(type, null, "unknown", "meettijd_onbekend") });
+    if (type === "quality_summary") return r.fulfill({ status: 501, json: { code: "capability_unavailable", message: "Deze functie is niet beschikbaar in de plugin." } });
+    if (type === "playback_stats") return r.fulfill({ status: 409, json: { code: "not_linked", message: "Jelly Leon is niet gekoppeld." } });
+    return r.fulfill({ json: antwoord(type, vers) });
+  });
+  await toon(page, "jelly gevuld");
+  await expect(page.getByTestId("jelly-watch-together-waarde")).toContainText("2 actieve groepen · gemeten");
+  await expect(page.getByTestId("jelly-intro-aftiteling-waarde")).toContainText("80 afleveringen · gemeten");
+  await expect(page.getByTestId("jelly-aanbevelingen")).toHaveAttribute("data-staat", "onbekend");
+  await expect(page.getByTestId("jelly-aanbevelingen")).not.toContainText(/\b120\b/);
+  await expect(page.getByTestId("jelly-mediakwaliteit")).toHaveAttribute("data-staat", "niet_beschikbaar");
+  await expect(page.getByTestId("jelly-afspelen")).toHaveAttribute("data-staat", "onbekend");
+  await expect(page.getByTestId("media-jelly")).toContainText("NIET GEVALIDEERD (echte NAS)");
+  await expect(page.getByTestId("media-jelly").getByRole("button")).toHaveCount(0);
+});
+
+test("(e) een meting ouder dan vijftien minuten is verouderd met de laatst bekende waarde, nooit actueel", async ({ page }) => {
+  const nu = new Date();
+  const oud = new Date(nu.getTime() - 20 * 60_000).toISOString();
+  await page.clock.install({ time: nu });
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => r.fulfill({ json: antwoord(new URL(r.request().url()).searchParams.get("type")!, oud) }));
+  await toon(page, "jelly verouderd");
+  const kaart = page.getByTestId("jelly-watch-together");
+  await expect(kaart).toHaveAttribute("data-staat", "verouderd");
+  await expect(kaart).toContainText("Laatst bekend");
+  await expect(kaart).toContainText("Verouderd");
+  await expect(kaart).not.toContainText("· gemeten");
+});

@@ -77,7 +77,7 @@ const CIJFERS = [
 /** BESLOTEN: MSO-onderdelen zonder bewezen leesrecht (MSO-leesbewijs volgt in versie 2). */
 export const MSO_ONBEKEND = "onbekend: leesrecht niet bevestigd";
 
-function installatie(k: Koppeling) {
+export function installatie(k: Koppeling) {
   return veiligAdres(k.basis_url) ? new URL(k.basis_url).host : "Installatie zonder geldig adres";
 }
 

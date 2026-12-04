@@ -27,6 +27,7 @@ from hub.models import (
     Decision,
     IdempotencyRecord,
     InboxEvent,
+    Incident,
     LogEntry,
     OutboxEvent,
     ServiceToken,
@@ -290,15 +291,15 @@ def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> 
     assert len(sim.plugin.verzoeken) == before
 
 
-def _event() -> dict[str, Any]:
+def _event(soort: str = "media.quality_scan.completed", entity: dict[str, str] | None = None) -> dict[str, Any]:
     eid = str(uuid4())
     return {
         "schema_version": "1.0",
         "event_id": eid,
         "source_app": "jelly-leon",
         "source_event_id": "jl-" + eid,
-        "event_type": "media.quality_scan.completed",
-        "entity": {"type": "quality_scan", "id": "scan-7"},
+        "event_type": soort,
+        "entity": entity or {"type": "quality_scan", "id": "scan-7"},
         "timestamp_utc": iso(utcnow()),
         "trace_id": str(uuid4()),
         "actor": {"type": "system", "id": "jelly-leon"},
@@ -339,3 +340,33 @@ def test_worker_cursor_en_inbox_zijn_een_transactie(admin: Any, app: Any, settin
     sim.events = []
     assert poll() == {"nieuw": 0, "mislukt": 0}
     assert len(sim.jtis) == 6
+
+
+def test_eventtypes_in_incidenten_onbekend_type_en_vreemd_veld(admin: Any, app: Any, settings: Any, sim: Sim) -> None:
+    sim.koppel(admin)
+    ctx = periodic.Context(settings, app.state.vault(), app.state.keyring(), utcnow())
+
+    def taak(naam: str) -> dict[str, Any]:
+        task = next(task for task in periodic.TASKS if task.naam == naam)
+        with app.state.sessionmaker.begin() as db:
+            return task.run(db, ctx)
+
+    groep = {"type": "watch_group", "id": str(uuid4())}
+    bekend = _event("media.watchgroup.degraded", groep)
+    onbekend = _event("media.nieuw_ding.failed", {"type": "nieuw_ding", "id": str(uuid4())})
+    app_zelf = _event("media.recommender.degraded", {"type": "recommender", "id": "jelly-leon"})
+    sim.events, sim.na = [bekend, onbekend, app_zelf], "3"
+    assert taak("jelly_leon_events") == {"nieuw": 3, "mislukt": 0}
+    taak("incidenten_bijwerken")
+    with app.state.sessionmaker() as db:
+        assert onbekend["event_type"] in {e.event_type for e in db.scalars(select(InboxEvent))}
+        titels = db.scalars(select(Incident.titel).where(Incident.bron == "jelly-leon")).all()
+    assert sorted(titels) == [
+        "Aanbevelingen verminderd",
+        "Watch Together-groep haperde",
+    ]  # het onbekende type is bewaard maar maakt geen incident
+    # (d) een veld buiten het schema weigert de hele pagina; de cursor blijft staan.
+    sim.events, sim.na = [{**_event(), "titel": "verboden-proefwaarde"}], "4"
+    assert taak("jelly_leon_events") == {"nieuw": 0, "mislukt": 1}
+    with app.state.sessionmaker() as db:
+        assert db.get(AdapterLink, UUID(sim.link)).jelly_event_cursor == "3"

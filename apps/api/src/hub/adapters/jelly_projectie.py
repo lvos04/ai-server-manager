@@ -232,7 +232,10 @@ def event(row: Any) -> EventEnvelope:
         or not env.event_type.startswith("media.")
         or env.source_event_id != f"jl-{env.event_id}"
         or env.payload_ref is not None
-        or not (OPAQUE.fullmatch(env.entity.id) or env.entity.id in {"core", "worker", "quality", "devices", "media"})
+        or not (
+            OPAQUE.fullmatch(env.entity.id)
+            or env.entity.id in {"core", "worker", "quality", "devices", "media", "jelly-leon"}
+        )
         or not (OPAQUE.fullmatch(env.actor.id) or (env.actor.type == "system" and env.actor.id == "jelly-leon"))
     ):
         raise onjuist()

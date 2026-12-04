@@ -6,14 +6,16 @@ import { ErrorPanel } from "@/components/ErrorPanel";
 import { Freshness, useNow } from "@/components/Freshness";
 import { Loading } from "@/components/Loading";
 import { PageHeader } from "@/components/PageHeader";
+import { JellyKaart } from "@/components/JellyKaart";
 import { StatusBadge } from "@/components/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { ADAPTERS, allePaginas, type Koppeling, type Pagina } from "@/app/instellingen/diensten/adapterweergave";
 import type { HubApiError } from "@/lib/api";
 import { formatDateTime, formatNumber, formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+import { JELLY_KAARTEN, jellyWeergave, type JellyItems, type JellyKaartDef } from "./jellyweergave";
 import {
-  KETEN, KOPPELSCHERM, MSO_ONBEKEND, ketenLink, mediaguardWeergave, msoWeergave,
+  KETEN, KOPPELSCHERM, installatie, MSO_ONBEKEND, ketenLink, mediaguardWeergave, msoWeergave,
   type Cijfer, type MediaGuardOverzicht, type MediaGuardWeergave, type MsoWeergave,
 } from "./mediaweergave";
 
@@ -155,6 +157,49 @@ export function MediaGuardBron({ koppeling, oudeLijst, nu }: { koppeling: Koppel
   return <MediaGuardKaart mg={mediaguardWeergave(koppeling, overzicht, nu, oudeLijst || stale, fout)} />;
 }
 
+/** Leest één itemtype van één gekoppelde Jelly Leon-installatie; een fout of twijfel blijft zichtbaar onbekend. */
+export function JellyKaartBron({ koppeling, kaart, oudeLijst, nu }: { koppeling: Koppeling; kaart: JellyKaartDef; oudeLijst: boolean; nu: number }) {
+  const { data, error, loading, stale } = useApi<JellyItems>(
+    `${ADAPTERS}/${encodeURIComponent(koppeling.id)}/jelly-leon/items?type=${kaart.type}&limit=200`, 60_000, verbindingsuitval,
+  );
+  // Een weigering mag geen eerdere meting blijven tonen; bij verbindingsuitval blijft die grijs staan.
+  const antwoord = data && (!error || verbindingsuitval(error)) ? data : null;
+  const w = jellyWeergave(kaart, antwoord, error, loading, nu, oudeLijst || stale);
+  return <JellyKaart id={kaart.id} titel={kaart.titel} eenheid={kaart.eenheid} {...w} reden={w.reden} />;
+}
+
+/** Sectie Jelly Leon: vijf kaartplaatsen. Zonder koppeling staan ze grijs en verwijst de sectie naar Diensten. */
+export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppeling[]; verouderd: boolean; nu: number }) {
+  const jelly = koppelingen.filter((k) => k.app_id === "jelly-leon");
+  return (
+    <section aria-labelledby="media-jelly" className="flex flex-col gap-3" data-testid="media-jelly">
+      <h2 id="media-jelly" className="text-xl font-semibold">Jelly Leon</h2>
+      <p>Emby blijft de mediaserver. Deze kaarten tonen alleen aantallen uit de Jelly Leon-plugin; acties doe je in Jelly Leon zelf.</p>
+      {jelly.length === 0 ? (
+        <>
+          <div className="card" data-testid="jelly-niet-gekoppeld">
+            <h3 className="text-lg font-semibold">Jelly Leon is niet gekoppeld</h3>
+            <p>Een beheerder kan de leesverbinding instellen.</p>
+            <div><Koppellink /></div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {JELLY_KAARTEN.map((k) => (
+              <JellyKaart key={k.id} id={k.id} titel={k.titel} eenheid={k.eenheid} staat="niet_gekoppeld" waarde={null} observedAt={null} reden="Zonder koppeling heeft de Hub hier geen gegevens." />
+            ))}
+          </div>
+        </>
+      ) : jelly.map((k) => (
+        <div key={k.id} className="flex flex-col gap-3">
+          <p className="text-sm break-all text-muted-foreground">Installatie · {installatie(k)}</p>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {JELLY_KAARTEN.map((kaart) => <JellyKaartBron key={kaart.id} koppeling={k} kaart={kaart} oudeLijst={verouderd} nu={nu} />)}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function NietGekoppeld({ app }: { app: string }) {
   return (
     <section className="card">
@@ -170,11 +215,14 @@ export function MediaInhoud({ koppelingen, verouderd, nu }: { koppelingen: Koppe
   const mso = koppelingen.filter((k) => k.app_id === "media-source-optimizer").map((k) => msoWeergave(k, nu, verouderd));
   if (!mg.length && !mso.length) {
     return (
-      <section className="card" data-testid="media-leeg">
-        <h2 className="text-lg font-semibold">MediaGuard en MSO zijn nog niet gekoppeld</h2>
-        <p>Zonder koppeling heeft de Hub geen mediagegevens. Een beheerder koppelt de apps onder Instellingen → Diensten.</p>
-        <div><Koppellink /></div>
-      </section>
+      <div className="flex flex-col gap-6">
+        <section className="card" data-testid="media-leeg">
+          <h2 className="text-lg font-semibold">MediaGuard en MSO zijn nog niet gekoppeld</h2>
+          <p>Zonder koppeling heeft de Hub geen mediagegevens. Een beheerder koppelt de apps onder Instellingen → Diensten.</p>
+          <div><Koppellink /></div>
+        </section>
+        <JellySectie koppelingen={koppelingen} verouderd={verouderd} nu={nu} />
+      </div>
     );
   }
   return (
@@ -203,11 +251,7 @@ export function MediaInhoud({ koppelingen, verouderd, nu }: { koppelingen: Koppe
           })}
         </ol>
       </section>
-      <section aria-labelledby="media-jelly" className="card">
-        <h2 id="media-jelly" className="text-xl font-semibold">Jelly Leon</h2>
-        <StatusBadge view={{ tone: "not_yet", label: "Gepland in fase P4" }} />
-        <p>Emby blijft de mediaserver. Dit scherm toont nog geen gegevens van Jelly Leon.</p>
-      </section>
+      <JellySectie koppelingen={koppelingen} verouderd={verouderd} nu={nu} />
     </div>
   );
 }

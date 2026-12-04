@@ -135,7 +135,7 @@ def test_algemene_regels_en_onbekend() -> None:
     crash = classify(ev("mediaguard", "media.process.crashed"))
     rec = classify(ev("mediaguard", "media.process.recovered"))
     assert crash and rec and crash.ernst == "kritiek" and crash.vingerafdruk == rec.vingerafdruk
-    jl = classify(ev("jelly-leon", "media.process.crashed"))
+    jl = classify(ev("jelly-leon", "media.watchgroup.degraded"))
     assert jl and jl.vingerafdruk != crash.vingerafdruk  # (source_app, domein): twee bronnen, nooit samengevoegd
     assert classify(ev("mediaguard", "media.download.failed")).ernst == "waarschuwing"  # type: ignore[union-attr]
     assert classify(ev("mediaguard", "media.download.failed", {"severity": "critical"})).ernst == "kritiek"  # type: ignore[union-attr]
@@ -390,3 +390,26 @@ def test_bestaand_adapterincident_na_herkoppeling_wacht_op_gezonde_meting(status
 
     verwacht = (0, "herstel") if status == "healthy" else (3, None)
     assert rules.adapter_health_transition(0, status, incident_active=True) == verwacht
+
+
+def test_jelly_leon_eventtypes_uit_het_bouwplan() -> None:
+    from hub.incidents.rules import JL_BEKEND, JL_INCIDENT
+
+    assert len(JL_BEKEND) == 50  # 4+5+9+15+12+5 uit §10.10
+    for typ in JL_INCIDENT:
+        sig = classify(ev("jelly-leon", typ, entity=("app", "jelly-leon")))
+        assert sig and sig.rol in ("probleem", "herstel") and sig.bron == "jelly-leon"
+    assert classify(ev("jelly-leon", "media.watchgroup.degraded")).ernst == "waarschuwing"  # type: ignore[union-attr]
+    assert classify(ev("jelly-leon", "media.watchgroup.degraded", {"ernst": "kritiek"})).ernst == "kritiek"  # type: ignore[union-attr]
+    lees = classify(ev("jelly-leon", "media.storage.read_failed", {"files": 3}))
+    assert lees and lees.ernst == "waarschuwing" and lees.ernst_bron == "hoog"
+    probleem = classify(ev("jelly-leon", "media.recommender.degraded", entity=("recommender", "jelly-leon")))
+    herstel = classify(ev("jelly-leon", "media.recommender.recovered", entity=("recommender", "jelly-leon")))
+    assert probleem and herstel and probleem.vingerafdruk == herstel.vingerafdruk and herstel.rol == "herstel"
+    # Bekend maar zonder incident, en onbekende typen (ook met een probleemwoord): nooit een incident.
+    for typ in ("media.watchgroup.started", "media.watchgroup.blocked", "media.quality_finding.detected"):
+        assert typ in JL_BEKEND and classify(ev("jelly-leon", typ)) is None
+    for typ in ("media.nieuw_ding.failed", "media.nieuw_ding.crashed", "media.nieuw_ding.gebeurd"):
+        assert typ not in JL_BEKEND and classify(ev("jelly-leon", typ)) is None
+    # app.health.changed van de eigen app blijft de algemene regel.
+    assert classify(ev("jelly-leon", "app.health.changed", {"status": "down"}, ("app", "jelly-leon")))

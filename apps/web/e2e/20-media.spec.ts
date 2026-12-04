@@ -134,7 +134,8 @@ test("(b) gevuld: vijf gemeten cijfers, noodstop aan met sinds, mediaservers onb
   await expect(page.getByTestId("mso-gezondheid")).toContainText("Bereikbaar · gemeten");
   await expect(page.locator("main")).toContainText("onbekend: leesrecht niet bevestigd");
   await expect(page.locator("main").getByRole("link", { name: "open in MediaGuard" }).first()).toHaveAttribute("href", "https://media.example/ontbrekend");
-  await expect(page.locator("main")).toContainText("Gepland in fase P4");
+  await expect(page.getByTestId("media-jelly")).toContainText("Jelly Leon is niet gekoppeld");
+  await expect(page.locator("main")).not.toContainText("Gepland in fase P4");
   await expect(page.locator("main").getByRole("button")).toHaveCount(0);
   await controleer(page, "media gevuld");
   await afdruk(page, info, "gevuld");

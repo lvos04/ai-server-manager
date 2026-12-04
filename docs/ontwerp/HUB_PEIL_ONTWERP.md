@@ -817,8 +817,8 @@ uit te zetten ontbreekt bewust.
 
 **Waarom ontbreekt dit?** toont de vijf schakels van de downloadketen uit S-P3-075, met per schakel de eigenaar.
 Bij precies één koppeling met een geldig HTTPS-adres verwijst de link naar het scherm van die eigenaar.
-Anders gaat de link naar het koppelscherm. Het deel voor Jelly Leon blijft gepland (fase P4). Emby blijft de
-mediaserver en het scherm toont niets dat Jelly Leon veronderstelt.
+Anders gaat de link naar het koppelscherm. Het deel voor Jelly Leon is niet langer gepland: zie
+*Jelly Leon op het scherm Media* (S-G4-32) hieronder. Emby blijft de mediaserver.
 
 De browserproef legt de toestanden vast op smal (360) en breed (1440) scherm:
 [Leeg smal](review/media-leeg-smal.png) · [Leeg breed](review/media-leeg-breed.png) ·
@@ -865,3 +865,25 @@ verwijst het blok naar Bestaande apps, bij een verlopen inventaris naar de inven
 Een leesfout krijgt een herhaalactie. Tijdens het laden worden geen oude kopieerwaarden getoond.
 De velden volgen de lees- en tabvolgorde van het dashboard. Op smalle schermen kan de kopieerknop
 onder de waarde vallen. In beide thema's gebruikt het blok de bestaande Peil-tokens.
+
+### Jelly Leon op het scherm Media (S-G4-32)
+
+De sectie **Jelly Leon** sluit het scherm Media af en heeft plaats voor vijf kaarten: Watch Together,
+Aanbevelingen, Mediakwaliteit, Afspelen en GPU-banen, Intro en aftiteling. De volgende stappen vullen elke kaart
+met meer inhoud. Alle vijf delen één kaartonderdeel (`JellyKaart`), gebouwd op StatKaart (C-05), Versheid (C-06) en
+Validatielabel (C-09): titel, status, waarde met eenheid, bron *Jelly Leon-plugin*, laatst bijgewerkt en het label
+NIET GEVALIDEERD (echte NAS). De kaart heeft geen actieknop richting Jelly Leon of MediaGuard. De Hub leest per
+kaart één itemtype via `GET /api/v1/adapterkoppelingen/{id}/jelly-leon/items`; de kindschil heeft geen pad naar
+dit scherm en de route geeft de rol kind 403.
+
+| Toestand | Wat de gebruiker ziet en kan doen |
+| --- | --- |
+| Niet gekoppeld | Een paneel "Jelly Leon is niet gekoppeld" met de link naar Instellingen voor diensten en vijf grijze kaarten met gestippelde rand, badge Niet gekoppeld en geen getal. |
+| Laden | Het Peil-laadpatroon per kaart; geen waarde en niet Onbekend. |
+| Fout | Een onbekend-melding met de reden; geen getal. Een 409 (de plugin kent de Hub nog niet) is Onbekend met die reden, een 501 is Niet beschikbaar. |
+| Onbekend | Grijs en gestippeld, badge Onbekend, geen getal en nooit groen; de bronreden staat erbij. |
+| Verouderd | Ouder dan 15 minuten, of de lijst ververst niet meer: de laatst bekende waarde staat gearceerd met "Laatst bekend · tijd" en badge Verouderd. |
+| Gevuld | Waarde, eenheid en "· gemeten", zonder badge, met bron en tijd. Een onvolledige lezing (volgende pagina), een ontbrekend veld of een toekomstige meettijd is geen getal. |
+
+Op 360 en 390 px staan de kaarten onder elkaar, vanaf `sm` twee naast elkaar en vanaf `xl` drie; in licht en
+donker gelden dezelfde Peil-tokens als bij de MediaGuard-tegels.
