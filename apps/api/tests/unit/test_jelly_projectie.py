@@ -34,6 +34,23 @@ def test_alleen_toegelaten_tellingen(soort: str, veld: str) -> None:
         projectie.projecteer({veld: True}, soort)
 
 
+def test_watch_together_item_van_de_plugin_komt_door_zonder_naam_of_adres() -> None:
+    # Vorm van het echte pluginitem (S-G4-11): vaste naam als id, p95 mag ontbreken, vast woord voor de decorator.
+    rij = {
+        "id": "watch_together_stats", "type": "watch_together_stats", "observed_at": "2026-12-04T12:00:00Z",
+        "active_groups": 1, "participants": 4, "followers": 1, "vpn_participants": 1, "external_participants": 1,
+        "transcoding_participants": 1, "p95_drift_ms_24h": None, "laggard_events_24h": 0,
+        "decorator_active": True, "decorator_status": "healthy",
+    }  # fmt: skip
+    uit = projectie.projecteer(rij, "watch_together_stats")
+    assert uit == {k: v for k, v in rij.items() if k != "type"} | {"observed_at": uit["observed_at"]}
+    for slecht in ({"id": "groep-1"}, {"decorator_status": "vrije tekst"}, {"participants": "Filmavond"}):
+        with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+            projectie.projecteer({**rij, **slecht}, "watch_together_stats")
+    with pytest.raises(OutboundError, match="bron_privacyveld"):
+        projectie.controleer_inhoud({"items": [{**rij, "group_name": "Filmavond"}]})
+
+
 def test_bevinding_en_opaak_id() -> None:
     finding = str(uuid4())
     row = {"finding_id": finding, "onderdrukt": True, "extra": "weglaten"}

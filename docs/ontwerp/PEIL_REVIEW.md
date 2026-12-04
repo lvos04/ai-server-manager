@@ -601,6 +601,27 @@ De browserproef `e2e/38-jelly-kaarten.spec.ts` controleerde op 360, 390, 768 en 
 axe voor *niet gekoppeld*, *gevuld*, *onbekend*, *niet beschikbaar*, *409* en *verouderd*. Een schermlezer hoort
 "2 actieve groepen · gemeten": de eerste versie liet de spaties tussen waarde, eenheid en kwaliteit weg en is hersteld.
 
+## S-G4-33 · Hub-kaart Watch Together · 4 december 2026
+
+De kaart **Watch Together** in de sectie Jelly Leon kreeg aantallen met eenheid, de toestand *leeg*, een link naar
+Jelly Leon en een verwijzing naar de incidentinbox. De review gebruikte de lokale Hub met een nagebootste adapterlijst
+en leesroute, en vijf toestanden met koppeling: gevuld, leeg, onbekend, verouderd en fout. De gerichte strenge review
+(`PEIL_REVIEW_ALLEEN='^media(-jelly-.*)?$'`, `node review/samenvat.mjs --streng`) meette 6 schermen en toestanden in
+72 metingen op 320, 360, 390, 768, 1024 en 1440 px in licht en donker, met nul harde bevindingen en nul
+axe-overtredingen.
+
+| Toestand | Metingen | Laagste tekstcontrast | Tekstparen onder 7 op 1 |
+|---|---:|---:|---:|
+| media-jelly-gevuld | 12 | 9,32 op 1 | 0 |
+| media-jelly-leeg | 12 | 9,32 op 1 | 0 |
+| media-jelly-onbekend | 12 | 9,32 op 1 | 0 |
+| media-jelly-fout | 12 | 9,32 op 1 | 0 |
+| media-jelly-verouderd | 12 | 4,56 op 1 | 10 |
+
+De verouderde toestand houdt de gedempte tint van Peil (O-03), zoals bij S-G4-32 vermeld. De link *Openen in Jelly
+Leon* haalde de aanraakdoelcontrole. De browserproef `e2e/38-jelly-kaarten.spec.ts` controleerde op 360, 390, 768 en
+1440 px horizontale overloop en axe voor gevuld, leeg, fout en Beperkt.
+
 ## S-P3-160 · Kosten
 
 De review gebruikt de lokale Hub met testgegevens. Voor de grafiek levert de proef een woningdag van

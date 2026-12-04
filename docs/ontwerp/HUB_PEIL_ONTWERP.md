@@ -887,3 +887,34 @@ dit scherm en de route geeft de rol kind 403.
 
 Op 360 en 390 px staan de kaarten onder elkaar, vanaf `sm` twee naast elkaar en vanaf `xl` drie; in licht en
 donker gelden dezelfde Peil-tokens als bij de MediaGuard-tegels.
+
+#### Kaart Watch Together (S-G4-33)
+
+De eerste kaartplaats krijgt haar eigen inhoud, op dezelfde kaartbasis. De Hub leest één item `watch_together_stats`
+per installatie en toont, elk met eenheid: **actieve groepen** als hoofdgetal, daaronder *Deelnemers* (waarvan
+volgers), *Via VPN*, *Van buiten*, *Transcoderend* (alle in deelnemers) en *Synchronisatie p95 (24 uur)* in ms. Onder
+de aantallen staan de bron *Jelly Leon-plugin*, *Bijgewerkt* met de meettijd en NIET GEVALIDEERD (echte NAS). Er komen
+nooit namen, titels, adressen of groepsnamen op de kaart; een antwoord met zo'n veld weigert de Hub en de kaart toont
+*fout*.
+
+| Toestand | Wat de gebruiker ziet |
+| --- | --- |
+| Vers | Groepen en aantallen, zonder badge en zonder groen. |
+| Leeg | "Nu geen Watch Together-groepen" op de plaats van het getal; geen aantallen, niet grijs en niet groen. |
+| Onbekend | Grijs en gestippeld met badge Onbekend en geen getal. Ook bij een plugin zonder actieve decorator (de plugin meldt dan nul, dat is geen "leeg"), een ontbrekend of onjuist veld of nul groepen met deelnemers. Synchronisatie p95 zonder meting staat als "onbekend", nooit als 0 ms. |
+| Niet gekoppeld | Zoals Onbekend, met de link naar Instellingen voor diensten. |
+| Niet beschikbaar | Badge Niet beschikbaar: de plugin biedt dit type niet aan. |
+| Verouderd | De laatst bekende aantallen gearceerd met "Laatst bekend · tijd" en badge Verouderd. |
+| Fout | Onbekend-melding met de reden; geen getal. |
+| Laden | Het Peil-laadpatroon; geen waarde. |
+
+Meldt de gezondheid van de koppeling *Beperkt*, dan staat in een Beperkt-melding op de kaart dat dit tijdens de
+v1-overgang te verwachten is zolang MediaGuard nog aan Emby gekoppeld is (controle `watch_together_mediaguard`).
+De regel "Meldingen over groepen staan in de incidentinbox bij Problemen" verwijst naar het event
+`media.watchgroup.degraded`. *Openen in Jelly Leon* is een gewone link (secundaire knopstijl, C-42) naar het veilige
+https-adres van de koppeling, in een nieuw tabblad; zonder zo'n adres staat er een reden en geen link. De kaart heeft
+geen actieknop. De kindschil heeft geen pad naar dit scherm.
+
+Op 360 en 390 px staan de aantallen onder het hoofdgetal in één kolom met term links en waarde rechts, en breken
+lange waarden om; op 768 en 1440 px staat de kaart in het raster van de sectie. Licht en donker gebruiken dezelfde
+Peil-tokens; de verouderde toestand gebruikt de gearceerde rand van Verouderd (O-03).

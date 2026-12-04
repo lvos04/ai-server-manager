@@ -42,6 +42,7 @@ GENESTE_TELLINGEN = {
 }
 VASTE_WAARDEN = {
     ("recommender_status", "status"): {"healthy", "degraded", "down", "unknown"},
+    ("watch_together_stats", "decorator_status"): {"healthy", "degraded", "down", "unknown"},
     ("quality_finding", "ernst"): {"info", "waarschuwing", "fout"},
     ("quality_finding", "severity"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("subtitle_translation", "origin"): {"machine_translation", "sync_copy"},
@@ -62,6 +63,7 @@ TIJDEN = {
 IDS = {"id", "finding_id", "evidence_id", "library_id", "translation_id", "series_id", "run_id"}
 OPAQUE = re.compile(r"(?:o_[0-9a-f]{32}|(?:f|scan)-[0-9]{1,19}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})")
 VASTE_IDS = {
+    "watch_together_stats": {"watch_together_stats"},
     "playback_stats": {"laatste_24u"},
     "quality_summary": {"totaal"},
     "backups": {"core", "quality", "devices", "segments", "subtitles", "recommendations", "watchtogether"},

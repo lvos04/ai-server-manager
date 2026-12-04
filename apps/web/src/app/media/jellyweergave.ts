@@ -1,4 +1,5 @@
 import type { HubApiError } from "@/lib/api";
+import { veiligAdres, type Koppeling } from "@/app/instellingen/diensten/adapterweergave";
 
 /** De vijf kaartplaatsen van Jelly Leon op het scherm Media. De volgende stappen vullen elke kaart met meer. */
 export const JELLY_KAARTEN = [
@@ -18,7 +19,7 @@ export interface JellyItems {
   meting: { status: "healthy" | "unknown" | "degraded" | "down"; observed_at: string | null; reason_code: string | null };
 }
 
-export type JellyStaat = "niet_gekoppeld" | "laden" | "fout" | "niet_beschikbaar" | "onbekend" | "verouderd" | "gevuld";
+export type JellyStaat = "niet_gekoppeld" | "laden" | "fout" | "niet_beschikbaar" | "onbekend" | "verouderd" | "gevuld" | "leeg";
 export interface JellyWeergave {
   staat: JellyStaat;
   waarde: number | null;
@@ -72,4 +73,68 @@ export function jellyWeergave(
   if (verouderd) return { staat: "verouderd", waarde, observedAt: antwoord.meting.observed_at, reden: "De Hub kon Jelly Leon niet opnieuw lezen." };
   if (antwoord.meting.status !== "healthy") return { staat: "onbekend", waarde: null, observedAt: antwoord.meting.observed_at, reden: antwoord.meting.reason_code ?? "Onbekend" };
   return { staat: "gevuld", waarde, observedAt: antwoord.meting.observed_at, reden: null };
+}
+
+/** Tellingen van het item `watch_together_stats` (BOUWPLAN F1.6.3); alleen aantallen, nooit een naam of adres. */
+export interface WatchTogetherWaarden {
+  groepen: number;
+  deelnemers: number;
+  volgers: number;
+  vpn: number;
+  buiten: number;
+  transcoderend: number;
+  /** Synchronisatie p95 over 24 uur in ms; `null` als er geen meting is. */
+  p95Ms: number | null;
+}
+
+const WT_TELLINGEN = {
+  groepen: "active_groups", deelnemers: "participants", volgers: "followers",
+  vpn: "vpn_participants", buiten: "external_participants", transcoderend: "transcoding_participants",
+} as const;
+
+const telling = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+
+/**
+ * Precies één item met alle tellingen als geheel getal. Zonder actieve decorator in de plugin zijn de aantallen
+ * niet te bepalen (de plugin meldt dan nul): dat is onbekend, nooit "geen groepen".
+ */
+function wtWaarden(a: JellyItems): WatchTogetherWaarden | "decorator" | null {
+  const rij = a.items.length === 1 && a.next_cursor === null ? a.items[0]! : null;
+  if (!rij) return null;
+  const w: Partial<Record<keyof typeof WT_TELLINGEN, number>> = {};
+  for (const [naam, veld] of Object.entries(WT_TELLINGEN) as [keyof typeof WT_TELLINGEN, string][]) {
+    const v = rij[veld];
+    if (!telling(v)) return null;
+    w[naam] = v;
+  }
+  const p95 = rij.p95_drift_ms_24h;
+  if (p95 !== null && !telling(p95)) return null;
+  if (rij.decorator_active !== true || (rij.decorator_status !== undefined && rij.decorator_status !== "healthy")) return "decorator";
+  return { ...(w as Omit<WatchTogetherWaarden, "p95Ms">), p95Ms: p95 };
+}
+
+/**
+ * Weergave van de kaart Watch Together: de gedeelde toestanden van `jellyWeergave`, met de aantallen erbij. Een
+ * onvolledig of tegenstrijdig antwoord (bijvoorbeeld groepen nul met deelnemers) is onbekend; nul groepen in een
+ * verse meting is `leeg`.
+ */
+export function watchTogetherWeergave(
+  antwoord: JellyItems | null,
+  fout: HubApiError | undefined,
+  laden: boolean,
+  nu: number,
+  oud: boolean,
+): JellyWeergave & { wt: WatchTogetherWaarden | null } {
+  const w = jellyWeergave(JELLY_KAARTEN[0], antwoord, fout, laden, nu, oud);
+  if (!antwoord || (w.staat !== "gevuld" && w.staat !== "verouderd")) return { ...w, wt: null };
+  const wt = wtWaarden(antwoord);
+  const onbekend = (reden: string) => ({ staat: "onbekend" as const, waarde: null, observedAt: w.observedAt, reden, wt: null });
+  if (wt === "decorator") return onbekend("Jelly Leon kan de groepen nu niet bepalen.");
+  if (wt === null || (wt.groepen === 0 && (wt.deelnemers > 0 || wt.volgers > 0))) return onbekend("Geen volledige telling in het antwoord.");
+  return { ...w, staat: w.staat === "gevuld" && wt.groepen === 0 ? "leeg" : w.staat, wt };
+}
+
+/** Deeplink naar Jelly Leon: alleen bij een veilig https-adres van de koppeling; anders `null`. */
+export function jellyLink(koppeling: Koppeling): string | null {
+  return veiligAdres(koppeling.basis_url) ? koppeling.basis_url.replace(/\/+$/, "") : null;
 }

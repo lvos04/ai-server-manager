@@ -33,6 +33,7 @@ export interface Koppeling {
   version: number;
   poolleesrecht?: boolean;
   verbinding: { status: string; observed_at: string | null; reason_code: string | null; laatste_status?: string | null };
+  gezondheid?: { status: string; observed_at: string | null; reason_code: string | null };
 }
 export function veiligAdres(waarde: string) {
   try {

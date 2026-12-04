@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Freshness, useNow } from "@/components/Freshness";
 import { Loading } from "@/components/Loading";
+import { Melding } from "@/components/Melding";
 import { PageHeader } from "@/components/PageHeader";
 import { JellyKaart } from "@/components/JellyKaart";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -13,7 +14,7 @@ import { ADAPTERS, allePaginas, type Koppeling, type Pagina } from "@/app/instel
 import type { HubApiError } from "@/lib/api";
 import { formatDateTime, formatNumber, formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import { JELLY_KAARTEN, jellyWeergave, type JellyItems, type JellyKaartDef } from "./jellyweergave";
+import { JELLY_KAARTEN, jellyLink, jellyWeergave, watchTogetherWeergave, type JellyItems, type JellyKaartDef, type WatchTogetherWaarden } from "./jellyweergave";
 import {
   KETEN, KOPPELSCHERM, installatie, MSO_ONBEKEND, ketenLink, mediaguardWeergave, msoWeergave,
   type Cijfer, type MediaGuardOverzicht, type MediaGuardWeergave, type MsoWeergave,
@@ -168,6 +169,71 @@ export function JellyKaartBron({ koppeling, kaart, oudeLijst, nu }: { koppeling:
   return <JellyKaart id={kaart.id} titel={kaart.titel} eenheid={kaart.eenheid} {...w} reden={w.reden} />;
 }
 
+function Rij({ term, children, testid }: { term: string; children: React.ReactNode; testid: string }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-3" data-testid={testid}>
+      <dt className="text-muted-foreground">{term}</dt>
+      <dd className="font-semibold">{children}</dd>
+    </div>
+  );
+}
+
+/** Aantallen van Watch Together, elk met eenheid; het synchronisatiegetal zonder meting is onbekend, geen nul. */
+function WatchTogetherAantallen({ w, verouderd }: { w: WatchTogetherWaarden; verouderd: boolean }) {
+  return (
+    <dl
+      className={verouderd ? "arcering flex flex-col gap-1 rounded-md border-2 border-dashed border-stale px-3 py-2 text-sm" : "flex flex-col gap-1 text-sm"}
+      data-testid="jelly-watch-together-aantallen"
+    >
+      <Rij testid="wt-deelnemers" term="Deelnemers">
+        {formatNumber(w.deelnemers)} deelnemers, waarvan {formatNumber(w.volgers)} {w.volgers === 1 ? "volger" : "volgers"}
+      </Rij>
+      <Rij testid="wt-vpn" term="Via VPN">{formatNumber(w.vpn)} deelnemers</Rij>
+      <Rij testid="wt-buiten" term="Van buiten">{formatNumber(w.buiten)} deelnemers</Rij>
+      <Rij testid="wt-transcoderend" term="Transcoderend">{formatNumber(w.transcoderend)} deelnemers</Rij>
+      <Rij testid="wt-p95" term="Synchronisatie p95 (24 uur)">{w.p95Ms === null ? "onbekend" : `${formatNumber(w.p95Ms)} ms`}</Rij>
+    </dl>
+  );
+}
+
+/**
+ * Kaart Watch Together (S-G4-33): actieve groepen, deelnemers, VPN en buiten, transcoderend en synchronisatie p95.
+ * Meldingen over een groep staan in de incidentinbox; de kaart verwijst ernaar. De link opent Jelly Leon, de Hub doet niets.
+ */
+export function WatchTogetherBron({ koppeling, oudeLijst, nu }: { koppeling: Koppeling; oudeLijst: boolean; nu: number }) {
+  const kaart = JELLY_KAARTEN[0];
+  const { data, error, loading, stale } = useApi<JellyItems>(
+    `${ADAPTERS}/${encodeURIComponent(koppeling.id)}/jelly-leon/items?type=${kaart.type}&limit=200`, 60_000, verbindingsuitval,
+  );
+  const antwoord = data && (!error || verbindingsuitval(error)) ? data : null;
+  const { wt, ...w } = watchTogetherWeergave(antwoord, error, loading, nu, oudeLijst || stale);
+  const link = jellyLink(koppeling);
+  const beperkt = koppeling.gezondheid?.status === "degraded";
+  return (
+    <JellyKaart id={kaart.id} titel={kaart.titel} eenheid={kaart.eenheid} leegTekst="Nu geen Watch Together-groepen" {...w} reden={w.reden}>
+      {wt && w.staat !== "leeg" ? <WatchTogetherAantallen w={wt} verouderd={w.staat === "verouderd"} /> : null}
+      {beperkt ? (
+        <Melding soort="beperkt" titel="Jelly Leon meldt Beperkt.">
+          Tijdens de v1-overgang is dat te verwachten zolang MediaGuard nog aan Emby gekoppeld is (controle watch_together_mediaguard).
+        </Melding>
+      ) : null}
+      <p className="text-sm" data-testid="wt-incidenten">
+        Meldingen over groepen staan in de <Link href="/problemen">incidentinbox bij Problemen</Link>.
+      </p>
+      {link ? (
+        <div>
+          <a href={link} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secundair", size: "klein" })} data-testid="wt-openen">
+            <ExternalLink aria-hidden="true" />
+            Openen in Jelly Leon<span className="sr-only"> (opent in een nieuw tabblad)</span>
+          </a>
+        </div>
+      ) : (
+        <p className="text-sm" data-testid="wt-openen-geen">Geen veilig adres bekend; stel de koppeling in bij Diensten.</p>
+      )}
+    </JellyKaart>
+  );
+}
+
 /** Sectie Jelly Leon: vijf kaartplaatsen. Zonder koppeling staan ze grijs en verwijst de sectie naar Diensten. */
 export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppeling[]; verouderd: boolean; nu: number }) {
   const jelly = koppelingen.filter((k) => k.app_id === "jelly-leon");
@@ -192,7 +258,9 @@ export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppe
         <div key={k.id} className="flex flex-col gap-3">
           <p className="text-sm break-all text-muted-foreground">Installatie · {installatie(k)}</p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {JELLY_KAARTEN.map((kaart) => <JellyKaartBron key={kaart.id} koppeling={k} kaart={kaart} oudeLijst={verouderd} nu={nu} />)}
+            {JELLY_KAARTEN.map((kaart) => kaart.id === "watch-together"
+              ? <WatchTogetherBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
+              : <JellyKaartBron key={kaart.id} koppeling={k} kaart={kaart} oudeLijst={verouderd} nu={nu} />)}
           </div>
         </div>
       ))}

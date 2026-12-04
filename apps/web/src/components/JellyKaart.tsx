@@ -27,6 +27,7 @@ export function JellyKaart({
   eenheid,
   observedAt,
   reden,
+  leegTekst,
   children,
 }: {
   id: string;
@@ -36,11 +37,13 @@ export function JellyKaart({
   eenheid: string;
   observedAt: string | null;
   reden?: ReactNode;
+  /** Tekst bij een verse meting zonder activiteit (staat `leeg`). */
+  leegTekst?: string;
   children?: ReactNode;
 }) {
   const kopId = `jelly-${id}-titel`;
   const getal = waarde === null ? null : formatNumber(waarde);
-  const grijs = staat !== "gevuld" && staat !== "laden" && staat !== "fout";
+  const grijs = staat !== "gevuld" && staat !== "laden" && staat !== "fout" && staat !== "leeg";
   return (
     <article
       className={cn(
@@ -55,6 +58,7 @@ export function JellyKaart({
       {staat in BADGE ? <div><StatusBadge view={BADGE[staat as keyof typeof BADGE]} /></div> : null}
       {staat === "laden" ? <Loading text={`${titel} ophalen…`} regels={2} /> : null}
       {staat === "fout" ? <Melding soort="onbekend" titel="Onbekend: ophalen mislukt.">{reden}</Melding> : null}
+      {staat === "leeg" ? <p className="text-lg leading-7 font-semibold" data-testid={`jelly-${id}-waarde`}>{leegTekst ?? "Nu niets actief"}</p> : null}
       {staat === "gevuld" && getal !== null ? (
         <p className="text-3xl leading-9 font-semibold" data-testid={`jelly-${id}-waarde`}>
           {getal} <span className="text-lg font-semibold text-muted-foreground">{eenheid}</span>{" "}

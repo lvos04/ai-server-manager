@@ -8,13 +8,16 @@ const items = "**/api/v1/adapterkoppelingen/*/jelly-leon/items?*";
 const KAARTEN = ["watch-together", "aanbevelingen", "mediakwaliteit", "afspelen", "intro-aftiteling"];
 const verbinding = { status: "unknown", observed_at: null, reason_code: null };
 
-function jelly() {
+function jelly(gezondheid: { status: string; observed_at: string | null; reason_code: string | null } = verbinding) {
   return { id: randomUUID(), app_id: "jelly-leon", catalog_app_id: randomUUID(), basis_url: "https://jelly.example", laatste4: "",
-    ingevoerd_op: null, version: 1, verbinding, gezondheid: verbinding };
+    ingevoerd_op: null, version: 1, verbinding, gezondheid };
 }
+// Vorm van het item watch_together_stats uit de plugin (BOUWPLAN F1.5): alleen aantallen en vaste woorden.
+const WT = { active_groups: 2, participants: 5, followers: 1, vpn_participants: 2, external_participants: 1, transcoding_participants: 1,
+  p95_drift_ms_24h: 120, laggard_events_24h: 3, decorator_active: true, decorator_status: "healthy" };
 function antwoord(type: string, observedAt: string | null, status = "healthy", reden: string | null = null) {
-  const velden: Record<string, Record<string, number>> = {
-    watch_together_stats: { active_groups: 2 }, recommender_status: { items: 120 }, quality_summary: { bevindingen: 3 },
+  const velden: Record<string, Record<string, unknown>> = {
+    watch_together_stats: WT, recommender_status: { items: 120 }, quality_summary: { bevindingen: 3 },
     playback_stats: { actief: 4 }, segment_coverage: { episodes: 80 },
   };
   return { type, items: [velden[type]], next_cursor: null, meting: { status, observed_at: observedAt, reason_code: reden } };
@@ -74,4 +77,62 @@ test("(e) een meting ouder dan vijftien minuten is verouderd met de laatst beken
   await expect(kaart).toContainText("Laatst bekend");
   await expect(kaart).toContainText("Verouderd");
   await expect(kaart).not.toContainText("· gemeten");
+});
+
+test("Watch Together: aantallen met eenheid, link naar Jelly Leon en verwijzing naar de incidentinbox, zonder actieknop", async ({ page }) => {
+  const nu = new Date();
+  await page.clock.install({ time: nu });
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => r.fulfill({ json: antwoord("watch_together_stats", new Date(nu.getTime() - 60_000).toISOString()) }));
+  await toon(page, "watch together gevuld");
+  const kaart = page.getByTestId("jelly-watch-together");
+  await expect(kaart).toHaveAttribute("data-staat", "gevuld");
+  await expect(kaart.getByTestId("wt-deelnemers")).toContainText("5 deelnemers, waarvan 1 volger");
+  await expect(kaart.getByTestId("wt-vpn")).toContainText("2 deelnemers");
+  await expect(kaart.getByTestId("wt-buiten")).toContainText("1 deelnemers");
+  await expect(kaart.getByTestId("wt-transcoderend")).toContainText("1 deelnemers");
+  await expect(kaart.getByTestId("wt-p95")).toContainText("120 ms");
+  await expect(kaart).toContainText("Jelly Leon-plugin");
+  await expect(kaart.getByTestId("wt-openen")).toHaveAttribute("href", "https://jelly.example");
+  await expect(kaart.getByTestId("wt-incidenten").getByRole("link")).toHaveAttribute("href", "/problemen");
+  await expect(kaart.getByRole("button")).toHaveCount(0);
+  await expect(kaart).not.toContainText("v1-overgang");
+});
+
+test("Watch Together: nul groepen is leeg en geen groen; een plugin zonder decorator is onbekend", async ({ page }) => {
+  const nu = new Date();
+  const vers = new Date(nu.getTime() - 60_000).toISOString();
+  await page.clock.install({ time: nu });
+  const nul = { ...WT, active_groups: 0, participants: 0, followers: 0, vpn_participants: 0, external_participants: 0, transcoding_participants: 0, p95_drift_ms_24h: null };
+  let rij: Record<string, unknown> = nul;
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => r.fulfill({ json: { ...antwoord("watch_together_stats", vers), items: [rij] } }));
+  await toon(page, "watch together leeg");
+  const kaart = page.getByTestId("jelly-watch-together");
+  await expect(kaart).toHaveAttribute("data-staat", "leeg");
+  await expect(kaart).toContainText("Nu geen Watch Together-groepen");
+  await expect(kaart.locator('[data-status="healthy"]')).toHaveCount(0);
+  rij = { ...nul, decorator_active: false, decorator_status: "unknown" };
+  await page.reload();
+  await ready(page);
+  await expect(kaart).toHaveAttribute("data-staat", "onbekend");
+  await expect(kaart).not.toContainText("Nu geen Watch Together-groepen");
+});
+
+test("Watch Together: een antwoord dat de Hub weigert (naam of adres in een veld) is een fout zonder getal; Beperkt noemt de v1-overgang", async ({ page }) => {
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => r.fulfill({ status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen.", details: { reason: "bron_privacyveld" } } }));
+  await toon(page, "watch together fout");
+  const kaart = page.getByTestId("jelly-watch-together");
+  await expect(kaart).toHaveAttribute("data-staat", "fout");
+  await expect(kaart).toContainText("De Hub kon de gegevens niet veilig lezen.");
+  await expect(kaart).not.toContainText(/deelnemers|· gemeten/);
+  await page.unroute(lijst);
+  await page.unroute(items);
+  const vers = new Date(Date.now() - 60_000).toISOString();
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly({ status: "degraded", observed_at: vers, reason_code: null })], next_cursor: null } }));
+  await page.route(items, (r) => r.fulfill({ json: antwoord("watch_together_stats", vers) }));
+  await toon(page, "watch together beperkt");
+  await expect(kaart).toContainText("Jelly Leon meldt Beperkt");
+  await expect(kaart).toContainText("v1-overgang");
 });

@@ -259,6 +259,24 @@ def test_beide_leeswegen_rol_privacy_en_kluis(admin: Any, app: Any, sim: Sim, ca
     assert {method for method, _ in sim.plugin.verzoeken} == {"GET"}
 
 
+def test_watch_together_item_van_de_plugin_wordt_gelezen_en_weigert_een_naam(admin: Any, sim: Sim) -> None:
+    sim.soorten = {"watch_together_stats"}
+    sim.data = {
+        "id": "watch_together_stats", "type": "watch_together_stats", "observed_at": iso(utcnow()), "active_groups": 1,
+        "participants": 4, "followers": 1, "vpn_participants": 1, "external_participants": 1,
+        "transcoding_participants": 1, "p95_drift_ms_24h": None, "laggard_events_24h": 0,
+        "decorator_active": True, "decorator_status": "healthy",
+    }  # fmt: skip
+    lees = sim.koppel(admin) + "/jelly-leon/items?type=watch_together_stats"
+    antwoord = admin.get(lees).json()
+    assert antwoord["items"][0]["participants"] == 4 and antwoord["items"][0]["p95_drift_ms_24h"] is None
+    assert antwoord["meting"]["status"] == "healthy"
+    sim.data["group_name"] = "verboden-proefwaarde"
+    response = admin.get(lees)
+    assert response.status_code == 502 and response.json()["details"]["reason"] == "bron_privacyveld"
+    assert "verboden-proefwaarde" not in response.text
+
+
 def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> None:
     pad = sim.koppel(admin)
     lees = pad + "/jelly-leon/items?type=backups"
