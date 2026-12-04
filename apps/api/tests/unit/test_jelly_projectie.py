@@ -114,3 +114,12 @@ def test_ernst_gaat_door_de_projectie_heen_naar_het_incident() -> None:
 
     assert sig({"ernst": "kritiek"}).ernst == "kritiek"
     assert sig({"ernst": "onbekende-waarde"}).ernst == "waarschuwing"
+
+
+@pytest.mark.parametrize("waarde", [["kritiek"], {"a": 1}, 5, None, True])
+def test_event_laat_een_niet_tekstwaarde_voor_ernst_en_reden_stil_weg(waarde: object) -> None:
+    assert projectie.event(_jl_event({"ernst": waarde, "severity": waarde, "reason": waarde})).payload == {}
+
+
+def test_event_severity_info_is_toegestaan() -> None:
+    assert projectie.event(_jl_event({"severity": "info"})).payload == {"severity": "info"}

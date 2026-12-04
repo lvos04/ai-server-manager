@@ -120,7 +120,7 @@ EVENT_TELLINGEN = frozenset(
 # Alleen vaste woorden gaan als ernst/reden door; al het andere valt weg (geen vrije tekst in de Hub).
 EVENT_ERNST = frozenset({"kritiek", "hoog", "middel", "laag", "info"})
 EVENT_SEVERITY = frozenset(
-    {"critical", "kritiek", "high", "hoog", "warning", "waarschuwing", "medium", "middel", "low", "laag"}
+    {"critical", "kritiek", "info", "high", "hoog", "warning", "waarschuwing", "medium", "middel", "low", "laag"}
 )
 EVENT_REDENEN = frozenset(
     [
@@ -275,8 +275,9 @@ def event(row: Any) -> EventEnvelope:
                 raise onjuist()
             payload[flag] = env.payload[flag]
     for naam, toegestaan in (("ernst", EVENT_ERNST), ("severity", EVENT_SEVERITY), ("reason", EVENT_REDENEN)):
-        if env.payload.get(naam) in toegestaan:
-            payload[naam] = env.payload[naam]
+        waarde = env.payload.get(naam)
+        if isinstance(waarde, str) and waarde in toegestaan:  # lijst of object is niet hashbaar: weglaten
+            payload[naam] = waarde
     if env.payload.get("first_at") is not None:
         payload["first_at"] = iso(tijd(env.payload["first_at"]))
     return env.model_copy(update={"payload": payload})

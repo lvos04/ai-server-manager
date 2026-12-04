@@ -80,7 +80,7 @@ describe("Jelly Leon-kaart: toestanden", () => {
   it("(e) verouderd van een andere dag: Laatst bekend toont de datum erbij", () => {
     const oud = "2026-11-03T11:30:00Z";
     proef.staat = { data: antwoord({ observed_at: oud }) };
-    expect(tekst(bron())).toMatch(/Laatst bekend · .*2026/);
+    expect(tekst(bron())).toMatch(/Laatst bekend · \d{1,2} nov\.? 2026/);
   });
 
   it("(e) verouderd volgens de Hub en een lijst die niet meer ververst blijven verouderd, nooit actueel", () => {
