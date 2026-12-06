@@ -21,11 +21,17 @@ import {
 const verbindingsuitval = (e: HubApiError) => e.status === 0 || e.status >= 500;
 const pad = (k: Koppeling, rest: string) => `${ADAPTERS}/${encodeURIComponent(k.id)}/jelly-leon/${rest}`;
 
-/** Vaste woorden van de plugin; een onbekende code blijft als code staan, nooit als vrije tekst. */
+/** Echte bevindingstypen van de plugin (Detectie.cs, Detectie.Niveau3.cs); al het andere toont "Bevinding", nooit ruwe servertekst. */
 const TYPE_LABEL: Record<string, string> = {
-  file_vanished: "Bestand verdwenen", file_changed: "Bestand gewijzigd", media_read_failed: "Opslag niet leesbaar",
-  media_decode_failed: "Decoderen mislukt", toolkit_unavailable: "Gereedschap niet beschikbaar", worker_failed: "Werker mislukt",
+  storage_read_error: "Opslag niet leesbaar", container_error: "Containerfout", truncated: "Bestand afgekapt",
+  decode_error: "Decoderen mislukt", timestamp_irregular: "Onregelmatige tijdstempels", silent_track: "Stil geluidsspoor",
+  channel_silent: "Stil kanaal", audio_shorter_than_video: "Geluid korter dan beeld", audio_dropout: "Audio-uitval",
+  audio_clipping: "Audio-clipping", black_segment: "Zwart beeld", frozen_segment: "Bevroren beeld",
+  not_checkable: "Niet te controleren", subtitle_language_unknown: "Ondertiteltaal onbekend",
+  subtitle_language_mismatch: "Ondertiteltaal klopt niet", subtitle_wrong_version: "Ondertitel andere versie",
+  subtitle_framerate_drift: "Ondertitel loopt uit de maat", subtitle_offset: "Ondertitel verschoven",
 };
+const CATEGORIE = new Set(["video", "audio", "opslag", "ondertitel", "taal"]);
 const NIVEAU_LABEL: Record<string, string> = { "0": "inventaris", "1": "structuur", "1.5": "steekproef", "2": "volledig", "3": "sporen" };
 const OPEN = ["open", "geverifieerd", "heropend", "herstel_aangevraagd"];
 /** De Hub laat deze velden nooit door; de weergave weigert ze ook als ze toch in een antwoord staan. */
@@ -45,7 +51,8 @@ interface Bewijs {
   verification?: { reproduced: boolean; runs: number };
 }
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const code = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9][a-z0-9_.]{0,47}$/.test(v);
+const detectorNaam = (v: unknown): v is string => typeof v === "string" && /^quality\.(?:0|1|1\.5|2|3|inventory|structure|full|subtitles|sample)$/.test(v);
+const detectorVersie = (v: unknown): v is string => typeof v === "string" && /^[0-9]{1,4}$/.test(v);
 const meet = (o: Record<string, unknown> | undefined) => Object.entries(o ?? {}).filter(([k, v]) => /^[a-z][a-z0-9_]{0,39}$/.test(k) && (num(v) || typeof v === "boolean"));
 
 /** BewijsPaneel (C-28): alleen meetwaarden, tijdvensters en detector; nooit een titel, bestandsnaam, pad, beeld of logfragment. */
@@ -60,7 +67,7 @@ export function BewijsPaneel({ koppeling, bewijsId }: { koppeling: Koppeling; be
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="bewijs-paneel">
       <dl className="flex flex-col gap-1">
-        <div><dt className="inline text-muted-foreground">Detector </dt><dd className="inline font-semibold">{code(d.name) ? d.name : "onbekend"}{code(d.version) ? ` ${d.version}` : ""}</dd></div>
+        <div><dt className="inline text-muted-foreground">Detector </dt><dd className="inline font-semibold">{detectorNaam(d.name) ? d.name : "onbekend"}{detectorVersie(d.version) ? ` ${d.version}` : ""}</dd></div>
         {data.verification ? <div><dt className="inline text-muted-foreground">Verificatie </dt><dd className="inline font-semibold">{data.verification.reproduced ? "gereproduceerd" : "niet gereproduceerd"} ({formatNumber(data.verification.runs)} {data.verification.runs === 1 ? "run" : "runs"})</dd></div> : null}
       </dl>
       <p className="font-semibold">Tijdvensters</p>
@@ -85,7 +92,7 @@ function zekerheid(b: Bevinding) {
 /** Rij van een bevinding in de stijl van IncidentRij (C-25), zonder link: ernst, type, zekerheid, validatie, bewijs. */
 function BevindingRij({ b, koppeling, link }: { b: Bevinding; koppeling: Koppeling; link: string | null }) {
   const [bewijs, zetBewijs] = useState(false);
-  const titel = b.type ? TYPE_LABEL[b.type] ?? b.type : "Bevinding";
+  const titel = (b.type && Object.hasOwn(TYPE_LABEL, b.type) ? TYPE_LABEL[b.type] : null) ?? "Bevinding";
   return (
     <li className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-testid="bevinding-rij">
       <span className="flex flex-wrap items-center gap-2">
@@ -95,7 +102,7 @@ function BevindingRij({ b, koppeling, link }: { b: Bevinding; koppeling: Koppeli
       </span>
       <strong className="[overflow-wrap:anywhere]">{titel}</strong>
       <span className="text-sm text-muted-foreground">
-        {b.category ?? "onbekend"} · dekking {b.coverage_level ? NIVEAU_LABEL[b.coverage_level] ?? b.coverage_level : "onbekend"}
+        {b.category && CATEGORIE.has(b.category) ? b.category : "onbekend"} · dekking {b.coverage_level ? NIVEAU_LABEL[b.coverage_level] ?? b.coverage_level : "onbekend"}
       </span>
       <div className="flex flex-wrap items-center gap-2">
         {b.has_evidence ? (

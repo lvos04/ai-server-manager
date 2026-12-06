@@ -158,7 +158,20 @@ EVENT_REDENEN = frozenset(
 
 # Vaste codes van een bevinding (type, categorie, status, dekking, reden): kleine letters, cijfers, punt en streepje.
 CODE = re.compile(r"[a-z0-9][a-z0-9_.]{0,47}")
-CODES = {("quality_finding", k) for k in ("type", "category", "status", "coverage_level", "reason_code")}
+CODES = {("quality_finding", k) for k in ("status", "coverage_level", "reason_code")}
+# Echte bevindingstypen en categorieën van de plugin (Detectie.cs, Detectie.Niveau3.cs); al het andere wordt null.
+BEVINDING_TYPEN = frozenset(
+    {
+        "storage_read_error", "container_error", "truncated", "decode_error", "timestamp_irregular",
+        "silent_track", "channel_silent", "audio_shorter_than_video", "audio_dropout", "audio_clipping",
+        "black_segment", "frozen_segment", "not_checkable", "subtitle_language_unknown",
+        "subtitle_language_mismatch", "subtitle_wrong_version", "subtitle_framerate_drift", "subtitle_offset",
+    }
+)  # fmt: skip
+BEVINDING_CATEGORIEEN = frozenset({"video", "audio", "opslag", "ondertitel", "taal"})
+TOEGESTAAN = {("quality_finding", "type"): BEVINDING_TYPEN, ("quality_finding", "category"): BEVINDING_CATEGORIEEN}
+DETECTOR_NAAM = re.compile(r"quality\.(?:0|1|1\.5|2|3|inventory|structure|full|subtitles|sample)")
+DETECTOR_VERSIE = re.compile(r"[0-9]{1,4}")
 SLEUTEL = re.compile(r"[a-z][a-z0-9_]{0,39}")
 
 
@@ -243,6 +256,10 @@ def projecteer(row: Any, soort: str) -> dict[str, Any]:
             if not isinstance(v, str) or v not in waarden:
                 raise onjuist()
             out[k] = v
+        elif (soort, k) in TOEGESTAAN:
+            if v is not None and not isinstance(v, str):
+                raise onjuist()
+            out[k] = v if v in TOEGESTAAN[(soort, k)] else None
         elif (soort, k) in CODES:
             if v is None:
                 out[k] = None
@@ -264,11 +281,11 @@ def projecteer(row: Any, soort: str) -> dict[str, Any]:
 
 
 def vensters(waarde: Any) -> list[dict[str, int | float]]:
-    """Tijdvensters: alleen `start_s` en `end_s` als getal, hooguit vijf."""
-    if not isinstance(waarde, list) or len(waarde) > 5:
+    """Tijdvensters: alleen `start_s` en `end_s` als getal. De plugin geeft er tot 50; we tonen de eerste vijf."""
+    if not isinstance(waarde, list) or len(waarde) > 50:
         raise onjuist()
     uit = []
-    for v in waarde:
+    for v in waarde[:5]:
         if not isinstance(v, dict):
             raise onjuist()
         uit.append({k: getal(v[k]) for k in ("start_s", "end_s") if k in v})
@@ -309,9 +326,9 @@ def evidence(row: dict[str, Any], bewijs_id: str) -> dict[str, Any]:
     if not isinstance(detector, dict):
         raise onjuist()
     naam, versie = detector.get("code", detector.get("name")), detector.get("version")
-    for tekst in (naam, versie):
-        if tekst is not None and not (isinstance(tekst, str) and CODE.fullmatch(tekst)):
-            raise onjuist()
+    # Buiten de pluginlijst wordt de waarde null: een foute server kan hier geen bestandsnaam of titel kwijt.
+    naam = naam if isinstance(naam, str) and DETECTOR_NAAM.fullmatch(naam) else None
+    versie = versie if isinstance(versie, str) and DETECTOR_VERSIE.fullmatch(versie) else None
     out = projecteer({k: row[k] for k in ("id", "finding_id", "observed_at", "created_at") if k in row}, "evidence")
     out["id"] = bewijs_id
     out["windows"] = vensters(row.get("windows", []))

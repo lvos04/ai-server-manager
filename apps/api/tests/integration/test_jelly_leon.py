@@ -133,7 +133,7 @@ class Sim:
                     "observed_at": iso(utcnow()),
                     "windows": [{"start_s": 10, "end_s": 12.5}],
                     "measurements": {"offset_s": 1.5, "regels": ["tekst"]},
-                    "detector": {"name": "quality.1", "version": "1.0", "thresholds": {"stil_db": -50}},
+                    "detector": {"name": "quality.1", "version": "1", "thresholds": {"stil_db": -50}},
                     "verification": {"reproduced": True, "runs": 2},
                     **self.bewijs_extra,
                 },
@@ -451,17 +451,17 @@ def test_kwaliteit_samenvatting_bevinding_en_bewijs_zonder_privacyvelden(admin: 
     assert (rij["files_known"], rij["open"]["hoog"], rij["validation"]) == (10, 2, "niet_gevalideerd_nas")
     fid = "o_" + "b" * 32
     sim.data = {
-        "id": fid, "finding_id": fid, "observed_at": iso(utcnow()), "type": "file_vanished", "category": "opslag",
+        "id": fid, "finding_id": fid, "observed_at": iso(utcnow()), "type": "storage_read_error", "category": "opslag",
         "severity": "hoog", "status": "open", "coverage_level": "1", "reason_code": None,
         "ranges": [{"start_s": 1, "end_s": 2}], "verification": {"reproduced": False, "runs": 1}, "has_evidence": True,
         "first_seen_at": iso(utcnow()), "last_seen_at": iso(utcnow()),
     }  # fmt: skip
     lees = pad + "/jelly-leon/items?type=quality_finding"
     bevinding = admin.get(lees).json()["items"][0]
-    assert (bevinding["severity"], bevinding["type"], bevinding["has_evidence"]) == ("hoog", "file_vanished", True)
-    sim.data["type"] = "Pilot aflevering 1"
-    assert admin.get(lees).json()["details"]["reason"] == "bron_antwoord_ongeldig"
-    sim.data["type"] = "file_vanished"
+    assert (bevinding["severity"], bevinding["type"], bevinding["has_evidence"]) == ("hoog", "storage_read_error", True)
+    sim.data["type"] = "the.matrix.1999.1080p.mkv"
+    assert admin.get(lees).json()["items"][0]["type"] is None
+    sim.data["type"] = "storage_read_error"
     sim.data["title"] = "verboden-proefwaarde"
     assert admin.get(lees).json()["details"]["reason"] == "bron_privacyveld"
     # (c) ook als de nepserver privacyvelden in het bewijs meestuurt: de Hub weigert ze.

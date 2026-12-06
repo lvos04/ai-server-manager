@@ -23,7 +23,7 @@ const REFRESH = 30_000;
 type StatusFilter = "actief" | "opgelost" | "alle";
 type ErnstFilter = "" | "kritiek" | "waarschuwing" | "info";
 
-/** IncidentRij (C-27): één link — ernst · titel · bron · eerste–laatste · ×n · status. */
+/** IncidentRij (C-25): één link — ernst · titel · bron · eerste–laatste · ×n · status. */
 export function IncidentRij({ inc, actief }: { inc: Incident; actief: boolean }) {
   const now = new Date();
   return (

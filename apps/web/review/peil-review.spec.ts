@@ -134,7 +134,7 @@ const SCHERMEN: Scherm[] = [
         basis_url: "https://jelly.example", laatste4: "", ingevoerd_op: null, version: 1, verbinding: leeg, gezondheid: leeg };
       const fid = "o_" + "b".repeat(32);
       await page.route("**/api/v1/adapterkoppelingen?*", (route) => route.fulfill({ json: { items: [koppeling], next_cursor: null } }));
-      await page.route("**/api/v1/adapterkoppelingen/*/jelly-leon/evidence/*", (route) => route.fulfill({ json: { id: fid, windows: [{ start_s: 10, end_s: 12.5 }], measurements: { offset_s: 1.5 }, detector: { name: "quality.1", version: "1.0", thresholds: { stil_db: -50 } }, verification: { reproduced: true, runs: 2 } } }));
+      await page.route("**/api/v1/adapterkoppelingen/*/jelly-leon/evidence/*", (route) => route.fulfill({ json: { id: fid, windows: [{ start_s: 10, end_s: 12.5 }], measurements: { offset_s: 1.5 }, detector: { name: "quality.1", version: "1", thresholds: { stil_db: -50 } }, verification: { reproduced: true, runs: 2 } } }));
       await page.route("**/api/v1/adapterkoppelingen/*/jelly-leon/items?*", (route) => {
         const type = new URL(route.request().url()).searchParams.get("type") ?? "";
         if (type !== "quality_summary" && type !== "quality_finding") return route.fulfill({ status: 409, json: { code: "not_linked", message: "Jelly Leon is niet gekoppeld." } });
@@ -142,7 +142,7 @@ const SCHERMEN: Scherm[] = [
         if (variant === "module-uit") return route.fulfill({ status: 501, json: { code: "capability_unavailable", message: "Deze functie is niet beschikbaar in de plugin." } });
         const meting = { status: "healthy", observed_at: new Date(Date.now() - 60_000).toISOString(), reason_code: null };
         const item = type === "quality_summary" ? { id: "totaal", observed_at: meting.observed_at, files_known: 10, validation: "niet_gevalideerd_nas", open: { hoog: 2, middel: 1, aanwijzing: 0, onbekend: 0 }, coverage: { level0_pct: 100, level1_pct: 50, level1_5_pct: 20, level2_pct: 10, level3_pct: 0 } }
-          : { id: fid, finding_id: fid, type: "file_vanished", category: "opslag", severity: "hoog", status: "open", coverage_level: "1", reason_code: null, ranges: [], verification: { reproduced: true, runs: 2 }, has_evidence: true };
+          : { id: fid, finding_id: fid, type: "storage_read_error", category: "opslag", severity: "hoog", status: "open", coverage_level: "1", reason_code: null, ranges: [], verification: { reproduced: true, runs: 2 }, has_evidence: true };
         return route.fulfill({ json: { type, items: [item], next_cursor: null, meting } });
       });
       await page.reload();

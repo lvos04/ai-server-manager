@@ -977,14 +977,16 @@ bevat geen worker of pauzereden.
 
 **H2, de problemen-inbox.** *Bekijk problemen* opent onder de kaart een paneel over de rastersbreedte met een lijst
 rijen in de stijl van IncidentRij (C-25): ErnstLabel, ZekerheidLabel (uit de verificatie: gereproduceerd in twee of meer
-runs is zeker, in één run waarschijnlijk, niet gereproduceerd onzeker), Validatielabel, de soort ("Bestand verdwenen",
-een onbekende code blijft code), categorie en dekking. Rijen: de open bevindingen met ernst *hoog* uit
+runs is zeker, in één run waarschijnlijk, niet gereproduceerd onzeker), Validatielabel, de soort (het echte plugintype,
+bijvoorbeeld `storage_read_error` als "Opslag niet leesbaar" en `audio_dropout` als "Audio-uitval"; een onbekend type
+toont "Bevinding", nooit ruwe servertekst), categorie (video, audio, opslag, ondertitel, taal) en dekking. Rijen: de open bevindingen met ernst *hoog* uit
 `quality_finding`, en de Hub-incidenten van soort `media.storage` (`media.storage.read_failed`, "Opslag niet leesbaar")
 als gewone IncidentRij met de link naar het incident. Per bevinding staan *Toon bewijs* en de link *Open in Jelly
 Leon* (https, nieuw tabblad, `noopener noreferrer`). Een lege inbox zegt "Geen open problemen met ernst hoog."; een
 fout toont het `trace_id`.
 
-Het **bewijspaneel** (C-28) toont alleen de detector (code en versie), de verificatie, de tijdvensters, de meetwaarden
+Het **bewijspaneel** (C-28) toont alleen de detector (`quality.0|1|1.5|2|3|inventory|structure|full|subtitles|sample` en een versie van 1 tot 4 cijfers;
+al het andere toont "onbekend"), de verificatie, de tijdvensters (de plugin geeft er tot 50, het paneel toont de eerste vijf), de meetwaarden
 en de drempels. Nooit een titel, bestandsnaam, pad, beeld of logfragment: de Hub weigert zulke velden in het antwoord
 van de plugin (`bron_privacyveld`), laat van de bewijsmetingen alleen getallen en waarheidswaarden door, en de web-weergave
 weigert ze ook (melding "Bewijs geweigerd") als ze toch binnenkomen.

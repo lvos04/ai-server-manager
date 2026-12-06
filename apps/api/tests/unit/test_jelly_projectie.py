@@ -169,14 +169,62 @@ def test_bewijs_bevat_alleen_vensters_meetwaarden_en_detector() -> None:
     rij = {
         "id": fid, "finding_id": fid, "observed_at": "2026-12-06T12:00:00Z", "windows": [{"start_s": 1, "end_s": 2.5}],
         "measurements": {"offset_s": 1.5, "regels": ["tekst"], "Hoofd": 3},
-        "detector": {"name": "quality.1", "version": "1.0", "thresholds": {"stil_db": -50}},
+        "detector": {"name": "quality.1", "version": "1", "thresholds": {"stil_db": -50}},
         "verification": {"reproduced": True, "runs": 2},
     }  # fmt: skip
     uit = projectie.evidence(projectie.controleer_bewijs(rij), fid)
     assert uit["measurements"] == {"offset_s": 1.5} and uit["detector"]["thresholds"] == {"stil_db": -50}
-    for slecht in ({"id": "o_" + "d" * 32}, {"detector": {"name": "Pilot 1"}}, {"windows": ["x"]}):
+    for slecht in ({"id": "o_" + "d" * 32}, {"windows": ["x"]}):
         with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
             projectie.evidence({**rij, **slecht}, fid)
     for naam in ("log_excerpt", "file_name", "thumbnail", "title"):
         with pytest.raises(OutboundError, match="bron_privacyveld"):
             projectie.controleer_bewijs({**rij, naam: "x"})
+
+
+def _bewijsrij(fid: str, **extra: object) -> dict:
+    return {
+        "id": fid, "finding_id": fid, "observed_at": "2026-12-06T12:00:00Z", "windows": [], "measurements": {},
+        "detector": {"name": "quality.2", "version": "1"}, **extra,
+    }  # fmt: skip
+
+
+def test_bewijs_met_meer_dan_vijf_vensters_wordt_afgekapt() -> None:
+    fid = "o_" + "e" * 32
+    vensters = [{"start_s": i, "end_s": i + 1.5, "localized": True} for i in range(50)]
+    uit = projectie.evidence(projectie.controleer_bewijs(_bewijsrij(fid, windows=vensters)), fid)
+    assert uit["windows"] == [{"start_s": i, "end_s": i + 1.5} for i in range(5)]
+    with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+        projectie.evidence(_bewijsrij(fid, windows=[*vensters, {"start_s": 1, "end_s": 2}]), fid)
+
+
+@pytest.mark.parametrize(
+    "naam", ["the.matrix.1999.1080p.mkv", "breaking_bad.s01e01", "quality.9", "quality", "Quality.1"]
+)
+def test_detectornaam_buiten_de_allowlist_wordt_null(naam: str) -> None:
+    fid = "o_" + "f" * 32
+    rij = _bewijsrij(fid, detector={"name": naam, "version": "1"})
+    assert projectie.evidence(projectie.controleer_bewijs(rij), fid)["detector"]["name"] is None
+
+
+@pytest.mark.parametrize("naam", ["quality.0", "quality.1.5", "quality.inventory", "quality.sample"])
+def test_detectornaam_uit_de_plugin_blijft(naam: str) -> None:
+    fid = "o_" + "f" * 32
+    uit = projectie.evidence(projectie.controleer_bewijs(_bewijsrij(fid, detector={"name": naam, "version": "1"})), fid)
+    assert uit["detector"]["name"] == naam
+
+
+@pytest.mark.parametrize("versie", ["the.matrix", "1.0", "12345", "v1"])
+def test_detectorversie_buiten_de_allowlist_wordt_null(versie: str) -> None:
+    fid = "o_" + "f" * 32
+    rij = _bewijsrij(fid, detector={"name": "quality.1", "version": versie})
+    assert projectie.evidence(projectie.controleer_bewijs(rij), fid)["detector"]["version"] is None
+
+
+def test_type_en_categorie_alleen_uit_de_plugin() -> None:
+    fid = "o_" + "a" * 32
+    echt = projectie.projecteer({"id": fid, "type": "storage_read_error", "category": "opslag"}, "quality_finding")
+    assert (echt["type"], echt["category"]) == ("storage_read_error", "opslag")
+    rij = {"id": fid, "type": "the.matrix.1999.mkv", "category": "breaking_bad"}
+    smokkel = projectie.projecteer(rij, "quality_finding")
+    assert smokkel["type"] is None and smokkel["category"] is None

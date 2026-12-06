@@ -11,9 +11,9 @@ const verbinding = { status: "unknown", observed_at: null, reason_code: null };
 const koppeling = (app_id: string, basis_url: string) => ({ id: randomUUID(), app_id, catalog_app_id: randomUUID(), basis_url, laatste4: "", ingevoerd_op: null, version: 1, verbinding, gezondheid: verbinding });
 const SAMENVATTING = { id: "totaal", files_known: 10, validation: "niet_gevalideerd_nas", open: { hoog: 2, middel: 1, aanwijzing: 0, onbekend: 0 },
   coverage: { level0_pct: 100, level1_pct: 50, level1_5_pct: 20, level2_pct: 10, level3_pct: 0 } };
-const BEVINDING = { id: FID, finding_id: FID, type: "file_vanished", category: "opslag", severity: "hoog", status: "open", coverage_level: "1", reason_code: null,
+const BEVINDING = { id: FID, finding_id: FID, type: "storage_read_error", category: "opslag", severity: "hoog", status: "open", coverage_level: "1", reason_code: null,
   ranges: [], verification: { reproduced: true, runs: 2 }, has_evidence: true };
-const BEWIJS = { id: FID, windows: [{ start_s: 10, end_s: 12.5 }], measurements: { offset_s: 1.5 }, detector: { name: "quality.1", version: "1.0", thresholds: { stil_db: -50 } }, verification: { reproduced: true, runs: 2 } };
+const BEWIJS = { id: FID, windows: [{ start_s: 10, end_s: 12.5 }], measurements: { offset_s: 1.5 }, detector: { name: "quality.1", version: "1", thresholds: { stil_db: -50 } }, verification: { reproduced: true, runs: 2 } };
 
 async function simuleer(page: Page, opties: { jelly?: ReturnType<typeof koppeling>; mg?: ReturnType<typeof koppeling> | null; leesroute: (type: string, meting: object) => { status?: number; json: unknown }; bewijs?: unknown }) {
   const nu = new Date();
@@ -52,7 +52,7 @@ test("kaart, inbox, bewijs en herstel: H1, H2 en H3 gevuld, met een https-deepli
   await expect(inbox).toBeVisible();
   const rij = inbox.getByTestId("bevinding-rij");
   await expect(rij).toHaveCount(1);
-  await expect(rij).toContainText("Bestand verdwenen");
+  await expect(rij).toContainText("Opslag niet leesbaar");
   await expect(rij.locator('[data-ernst="hoog"]')).toBeVisible();
   await expect(rij.locator("[data-zekerheid]")).toBeVisible();
   await expect(rij).toContainText("NIET GEVALIDEERD (echte NAS)");
@@ -62,7 +62,7 @@ test("kaart, inbox, bewijs en herstel: H1, H2 en H3 gevuld, met een https-deepli
   await expect(jelly).toContainText("Open in Jelly Leon");
   await rij.getByTestId("bewijs-toon").click();
   const paneel = inbox.getByTestId("bewijs-paneel");
-  await expect(paneel).toContainText("quality.1 1.0");
+  await expect(paneel).toContainText("quality.1 1");
   await expect(paneel).toContainText("offset_s");
   await expect(paneel).toContainText("10 s – 12,5 s");
   await expect(inbox.getByTestId("mk-herstel-tekst")).toHaveText("Herstel via de Hub is nog niet toegestaan door het platformcontract. Doe het in MediaGuard.");

@@ -20,7 +20,7 @@ const SAMENVATTING = {
   coverage: { level0_pct: 100, level1_pct: 50, level1_5_pct: 20, level2_pct: 10, level3_pct: 0 },
 };
 const BEVINDING = {
-  id: FID, finding_id: FID, type: "file_vanished", category: "opslag", severity: "hoog", status: "open", coverage_level: "1",
+  id: FID, finding_id: FID, type: "storage_read_error", category: "opslag", severity: "hoog", status: "open", coverage_level: "1",
   reason_code: null, ranges: [], verification: { reproduced: true, runs: 2 }, has_evidence: true,
 };
 const MG: Koppeling = { id: "mg-1", app_id: "mediaguard", catalog_app_id: "c", basis_url: "https://mg.example", laatste4: "", ingevoerd_op: null, version: 1, verbinding: { status: "unknown", observed_at: null, reason_code: null } };
@@ -106,7 +106,7 @@ describe("Problemen-inbox, bewijs en herstel", () => {
     const h = inbox();
     const t = tekst(h);
     expect((h.match(/data-testid="bevinding-rij"/g) ?? []).length).toBe(1);
-    expect(t).toContain("Bestand verdwenen");
+    expect(t).toContain("Opslag niet leesbaar");
     expect(t).toContain("Hoog");
     expect(h).toContain('data-zekerheid="zeker"');
     expect(t).toContain("NIET GEVALIDEERD (echte NAS)");
@@ -129,10 +129,10 @@ describe("Problemen-inbox, bewijs en herstel", () => {
   });
 
   it("(c) het bewijspaneel toont alleen meetwaarden, vensters en detector, ook als het antwoord meer meestuurt", () => {
-    const bewijs = { id: FID, windows: [{ start_s: 10, end_s: 12.5 }], measurements: { offset_s: 1.5, regels: ["tekst"] }, detector: { name: "quality.1", version: "1.0", thresholds: { stil_db: -50 } }, verification: { reproduced: true, runs: 2 } };
+    const bewijs = { id: FID, windows: [{ start_s: 10, end_s: 12.5 }], measurements: { offset_s: 1.5, regels: ["tekst"] }, detector: { name: "quality.1", version: "1", thresholds: { stil_db: -50 } }, verification: { reproduced: true, runs: 2 } };
     proef.staat = () => ({ data: bewijs });
     const t = tekst(renderToStaticMarkup(<BewijsPaneel koppeling={JL} bewijsId={FID} />));
-    expect(t).toContain("quality.1 1.0");
+    expect(t).toContain("quality.1 1");
     expect(t).toContain("10 s – 12,5 s");
     expect(t).toContain("offset_s : 1,5");
     expect(t).not.toMatch(/regels|tekst/);
@@ -143,6 +143,30 @@ describe("Problemen-inbox, bewijs en herstel", () => {
       expect(h).not.toMatch(/Pilot aflevering|film\.mkv|geheim|offset_s/);
     }
     expect(bevatPrivacyveld({ measurements: { offset_s: 1 }, windows: [{ start_s: 1 }] })).toBe(false);
+  });
+
+  it("(c) een detectornaam of -versie buiten de pluginlijst (bestandsnaam, titel) bereikt het paneel nooit", () => {
+    for (const naam of ["the.matrix.1999.1080p.mkv", "breaking_bad.s01e01", "quality.9", "Quality.1"]) {
+      proef.staat = () => ({ data: { id: FID, windows: [], measurements: {}, detector: { name: naam, version: "film.mkv" } } });
+      const t = tekst(renderToStaticMarkup(<BewijsPaneel koppeling={JL} bewijsId={FID} />));
+      expect(t).toContain("Detector onbekend");
+      expect(t).not.toMatch(/matrix|breaking|quality\.9|Quality|film/);
+    }
+    for (const naam of ["quality.0", "quality.1.5", "quality.inventory", "quality.sample"]) {
+      proef.staat = () => ({ data: { id: FID, windows: [], measurements: {}, detector: { name: naam, version: "1" } } });
+      expect(tekst(renderToStaticMarkup(<BewijsPaneel koppeling={JL} bewijsId={FID} />))).toContain(`${naam} 1`);
+    }
+  });
+
+  it("een onbekend bevindingstype toont 'Bevinding' en nooit de ruwe servertekst; echte typen krijgen een Nederlands label", () => {
+    proef.staat = (pad) => pad.includes("/incidents") ? {} : { data: lijst("quality_finding", [
+      { ...BEVINDING, type: "the.matrix.1999.mkv", category: "breaking_bad" },
+      { ...BEVINDING, id: "o_" + "c".repeat(32), type: "audio_dropout", category: "audio" },
+    ]) };
+    const t = tekst(inbox());
+    expect(t).not.toMatch(/matrix|breaking_bad/);
+    expect(t).toContain("Bevinding");
+    expect(t).toContain("Audio-uitval");
   });
 
   it("(d) herstel is alleen de vaste tekst met een https-link: geen knop, geen formulier, nooit javascript: of http:", () => {
