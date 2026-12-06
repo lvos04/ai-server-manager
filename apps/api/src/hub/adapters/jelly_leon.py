@@ -113,7 +113,9 @@ class Adapter:
             "/connector/v1/health",
             "/connector/v1/items",
             "/connector/v1/events",
-        } and not re.fullmatch(r"/connector/v1/evidence/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", pad):
+        } and not re.fullmatch(
+            r"/connector/v1/evidence/(?:o_[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})", pad
+        ):
             raise outbound.OutboundError("capability_unavailable")
         policy = _binding(self.db, self.settings, self.link)
         jwt, _ = self.keys.issue_hub_service_jwt(audience=APP_ID, service_id=str(self.link.id))
@@ -239,10 +241,9 @@ class Adapter:
             "meting": meting.model_dump(mode="json"),
         }
 
-    def evidence(self, bewijs_id: UUID) -> dict[str, Any]:
+    def evidence(self, bewijs_id: str) -> dict[str, Any]:
         data = self._get(f"/connector/v1/evidence/{bewijs_id}")
-        projectie.controleer_inhoud(data)
-        return projectie.evidence(data, str(bewijs_id))
+        return projectie.evidence(projectie.controleer_bewijs(data), bewijs_id)
 
     def poll(self) -> int:
         """De aanroeper houdt de koppelrij vergrendeld en commit cursor en inbox samen."""

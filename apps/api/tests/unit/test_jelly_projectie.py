@@ -162,3 +162,21 @@ def test_segment_coverage_item_van_de_plugin_komt_door_met_vast_schattingssoort(
             projectie.projecteer({**rij, **slecht}, "segment_coverage")
     with pytest.raises(OutboundError, match="bron_privacyveld"):
         projectie.controleer_inhoud({"items": [{**rij, "episode_title": "Pilot"}]})
+
+
+def test_bewijs_bevat_alleen_vensters_meetwaarden_en_detector() -> None:
+    fid = "o_" + "c" * 32
+    rij = {
+        "id": fid, "finding_id": fid, "observed_at": "2026-12-06T12:00:00Z", "windows": [{"start_s": 1, "end_s": 2.5}],
+        "measurements": {"offset_s": 1.5, "regels": ["tekst"], "Hoofd": 3},
+        "detector": {"name": "quality.1", "version": "1.0", "thresholds": {"stil_db": -50}},
+        "verification": {"reproduced": True, "runs": 2},
+    }  # fmt: skip
+    uit = projectie.evidence(projectie.controleer_bewijs(rij), fid)
+    assert uit["measurements"] == {"offset_s": 1.5} and uit["detector"]["thresholds"] == {"stil_db": -50}
+    for slecht in ({"id": "o_" + "d" * 32}, {"detector": {"name": "Pilot 1"}}, {"windows": ["x"]}):
+        with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+            projectie.evidence({**rij, **slecht}, fid)
+    for naam in ("log_excerpt", "file_name", "thumbnail", "title"):
+        with pytest.raises(OutboundError, match="bron_privacyveld"):
+            projectie.controleer_bewijs({**rij, naam: "x"})

@@ -645,6 +645,29 @@ metingen (320, 360, 390, 768, 1024 en 1440 px, licht en donker) nul harde bevind
 De verouderde toestand houdt de gedempte tint van Peil (O-03). De knop *Beoordelen in Jelly Leon* haalde de
 aanraakdoelcontrole. De onafhankelijke ontwerpbeoordeling (R-ONTWERP) staat open.
 
+## S-G4-36 · Hub-kaart Mediakwaliteit, problemen-inbox en herstel · 6 december 2026
+
+De kaart **Mediakwaliteit**, de problemen-inbox met bewijspaneel en de geblokkeerde herstelmelding zijn doorgemeten met de
+volledige Peil-review (`make web-review`) op een verse build, met de nagebootste adapterlijst en leesroutes. Toestanden:
+gevuld, leeg, onbekend, verouderd en fout (`media-jelly-*`) en de varianten `media-mediakwaliteit-inbox` (inbox open
+met bewijs en herstel), `-zonder-pin` (409) en `-module-uit` (501).
+
+De eerste meting gaf harde bevindingen: een kapotte `aria-controls`-verwijzing van de knop *Bekijk problemen* naar de nog
+niet getoonde inbox (de verwijzing staat er nu alleen als de inbox open is, en het paneel heeft het bijbehorende `id`), en
+op 390 px een gedeeltelijk afgedekt aanraakdoel doordat de proef de pagina na het openen van het bewijs niet terugzette (de
+proef schuift nu naar boven vóór de meting). De herhaling gaf op 96 schermen en toestanden in 1144 metingen (320, 360, 390,
+768, 1024 en 1440 px, licht en donker) nul harde bevindingen en nul axe-overtredingen.
+
+| Toestand | Metingen | Laagste tekstcontrast | Tekstparen onder 7 op 1 |
+|---|---:|---:|---:|
+| media-jelly-gevuld, -leeg, -onbekend, -fout | 12 elk | 9,32 op 1 | 0 |
+| media-jelly-verouderd | 12 | 4,56 op 1 | 10 |
+| media-mediakwaliteit-inbox | 12 | 9,32 op 1 | 0 |
+| media-mediakwaliteit-zonder-pin | 12 | 9,32 op 1 | 0 |
+| media-mediakwaliteit-module-uit | 12 | 9,32 op 1 | 0 |
+
+De verouderde toestand houdt de gedempte tint van Peil (O-03). De onafhankelijke ontwerpbeoordeling (R-ONTWERP) staat open.
+
 ## S-P3-160 · Kosten
 
 De review gebruikt de lokale Hub met testgegevens. Voor de grafiek levert de proef een woningdag van

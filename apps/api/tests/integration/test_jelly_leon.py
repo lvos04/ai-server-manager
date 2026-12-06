@@ -58,6 +58,7 @@ class Sim:
     na: str | None = None
     data: dict[str, Any] = field(default_factory=lambda: {"id": "totaal", "scans": 4, "onbekend_extra": 99})
     resultaat: Reply | None = None
+    bewijs_extra: dict[str, Any] = field(default_factory=dict)
     jtis: set[str] = field(default_factory=set)
 
     def antwoord(self, path: str, auth: str) -> Reply:
@@ -123,8 +124,19 @@ class Sim:
                 },
             )
         if route.path.startswith("/connector/v1/evidence/"):
+            bewijs_id = route.path.rsplit("/", 1)[1]
             return Reply(
-                200, {"evidence_id": route.path.rsplit("/", 1)[1], "measurements": {"offset_s": 1.5, "extra": 7}}
+                200,
+                {
+                    "id": bewijs_id,
+                    "finding_id": bewijs_id,
+                    "observed_at": iso(utcnow()),
+                    "windows": [{"start_s": 10, "end_s": 12.5}],
+                    "measurements": {"offset_s": 1.5, "regels": ["tekst"]},
+                    "detector": {"name": "quality.1", "version": "1.0", "thresholds": {"stil_db": -50}},
+                    "verification": {"reproduced": True, "runs": 2},
+                    **self.bewijs_extra,
+                },
             )
         return Reply(404)
 
@@ -231,10 +243,8 @@ def test_beide_leeswegen_rol_privacy_en_kluis(admin: Any, app: Any, sim: Sim, ca
         assert "verboden-proefwaarde" not in response.text
     del sim.data["extra"]
     bewijs = uuid4()
-    assert admin.get(pad + f"/jelly-leon/evidence/{bewijs}").json() == {
-        "evidence_id": str(bewijs),
-        "measurements": {"offset_s": 1.5},
-    }
+    antwoord = admin.get(pad + f"/jelly-leon/evidence/{bewijs}").json()
+    assert antwoord["measurements"] == {"offset_s": 1.5} and antwoord["id"] == str(bewijs)
     voor = len(sim.plugin.verzoeken)
     assert admin.get(pad + "/jelly-leon/items?type=propose").status_code == 501
     assert admin.get(pad + "/jelly-leon/items?type=backups&cursor=ongeldig").status_code >= 400
@@ -324,6 +334,9 @@ def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> 
         assert viewer.delete(pad, headers=idem()).status_code == 403
         assert viewer.get(PLUGIN).status_code == 403
         assert kind.get(lees).status_code == 403
+        assert kind.get(pad + "/jelly-leon/items?type=quality_summary").status_code == 403
+        assert kind.get(pad + "/jelly-leon/items?type=quality_finding").status_code == 403
+        assert kind.get(pad + "/jelly-leon/evidence/o_" + "b" * 32).status_code == 403
     geweigerd = {**sim.doel, "basis_url": "https://localhost"}
     assert admin.post(ROUTE, json=geweigerd, headers={**idem(), "X-Adapter-Credential": sim.token}).status_code == 422
     with app.state.sessionmaker.begin() as db:
@@ -424,3 +437,45 @@ def test_eventtypes_in_incidenten_onbekend_type_en_vreemd_veld(admin: Any, app: 
     assert taak("jelly_leon_events") == {"nieuw": 0, "mislukt": 1}
     with app.state.sessionmaker() as db:
         assert db.get(AdapterLink, UUID(sim.link)).jelly_event_cursor == "5"
+
+
+def test_kwaliteit_samenvatting_bevinding_en_bewijs_zonder_privacyvelden(admin: Any, app: Any, sim: Sim) -> None:
+    sim.soorten = {"quality_summary", "quality_finding"}
+    sim.data = {
+        "id": "totaal", "observed_at": iso(utcnow()), "files_known": 10, "validation": "niet_gevalideerd_nas",
+        "open": {"hoog": 2, "middel": 1, "aanwijzing": 0, "onbekend": 0},
+        "coverage": {"level0_pct": 100, "level1_pct": 50, "level1_5_pct": 0, "level2_pct": 0, "level3_pct": 0},
+    }  # fmt: skip
+    pad = sim.koppel(admin)
+    rij = admin.get(pad + "/jelly-leon/items?type=quality_summary").json()["items"][0]
+    assert (rij["files_known"], rij["open"]["hoog"], rij["validation"]) == (10, 2, "niet_gevalideerd_nas")
+    fid = "o_" + "b" * 32
+    sim.data = {
+        "id": fid, "finding_id": fid, "observed_at": iso(utcnow()), "type": "file_vanished", "category": "opslag",
+        "severity": "hoog", "status": "open", "coverage_level": "1", "reason_code": None,
+        "ranges": [{"start_s": 1, "end_s": 2}], "verification": {"reproduced": False, "runs": 1}, "has_evidence": True,
+        "first_seen_at": iso(utcnow()), "last_seen_at": iso(utcnow()),
+    }  # fmt: skip
+    lees = pad + "/jelly-leon/items?type=quality_finding"
+    bevinding = admin.get(lees).json()["items"][0]
+    assert (bevinding["severity"], bevinding["type"], bevinding["has_evidence"]) == ("hoog", "file_vanished", True)
+    sim.data["type"] = "Pilot aflevering 1"
+    assert admin.get(lees).json()["details"]["reason"] == "bron_antwoord_ongeldig"
+    sim.data["type"] = "file_vanished"
+    sim.data["title"] = "verboden-proefwaarde"
+    assert admin.get(lees).json()["details"]["reason"] == "bron_privacyveld"
+    # (c) ook als de nepserver privacyvelden in het bewijs meestuurt: de Hub weigert ze.
+    for extra in (
+        {"log_excerpt": [{"line": "verboden-proefwaarde"}]},
+        {"file_name": "verboden-proefwaarde"},
+        {"thumbnail": "x"},
+    ):
+        sim.bewijs_extra = extra
+        antwoord = admin.get(pad + f"/jelly-leon/evidence/{fid}")
+        assert antwoord.status_code == 502 and antwoord.json()["details"]["reason"] == "bron_privacyveld"
+        assert "verboden-proefwaarde" not in antwoord.text
+    sim.bewijs_extra = {}
+    bewijs = admin.get(pad + f"/jelly-leon/evidence/{fid}").json()
+    assert bewijs["windows"] == [{"start_s": 10, "end_s": 12.5}] and bewijs["detector"]["name"] == "quality.1"
+    assert set(bewijs) == {"id", "finding_id", "observed_at", "windows", "measurements", "detector", "verification"}
+    assert admin.get(pad + "/jelly-leon/evidence/ongeldig").status_code == 422

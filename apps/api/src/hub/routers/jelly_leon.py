@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Path, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 
@@ -95,7 +95,10 @@ def items(
 
 
 @router.get("/{link_id}/jelly-leon/evidence/{bewijs_id}", summary="Geredigeerde bewijsmeting uit de plugin")
-def evidence(bewijs_id: UUID, adapter: Annotated[jelly_leon.Adapter, Depends(_adapter)]) -> dict[str, Any]:
+def evidence(
+    bewijs_id: Annotated[str, Path(pattern=r"^(?:o_[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$")],
+    adapter: Annotated[jelly_leon.Adapter, Depends(_adapter)],
+) -> dict[str, Any]:
     try:
         return adapter.evidence(bewijs_id)
     except OutboundError as exc:

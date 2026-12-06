@@ -176,12 +176,18 @@ test("kind (O-05): eigen schil Home · Kijken · Zoeken · Ik, geen zijbalk of s
     await expectAccessible(k, `kind 403 ${width}`);
     await k.goto("/media");
     await expect(k.getByTestId("kind-403")).toBeVisible();
-    await expect(k.locator("body")).not.toContainText(/Watch Together|Intro en aftiteling/);
+    await expect(k.locator("body")).not.toContainText(/Watch Together|Intro en aftiteling|Mediakwaliteit|Bekijk problemen/);
     await k.getByTestId("kind-nav").getByRole("link", { name: "Kijken" }).click();
     await expect(k.locator("main h1")).toHaveText("Kijken");
     // De API weigert kind zelf ook (de UI is nooit de poortwachter).
     const status = await k.evaluate(async () => (await fetch("/api/v1/inventory")).status);
     expect(status).toBe(403);
+    // S-G4-36 (b): ook de kwaliteitsroutes weigeren een kind zelf (403), de kaart en de inbox staan er niet.
+    const kwaliteit = await k.evaluate(async () => {
+      const basis = "/api/v1/adapterkoppelingen/00000000-0000-4000-8000-000000000000/jelly-leon";
+      return [(await fetch(`${basis}/items?type=quality_summary`)).status, (await fetch(`${basis}/items?type=quality_finding`)).status, (await fetch(`${basis}/evidence/o_${"b".repeat(32)}`)).status];
+    });
+    expect(kwaliteit).toEqual([403, 403, 403]);
     await ctx.close();
   }
 });

@@ -14,6 +14,7 @@ import { ADAPTERS, allePaginas, type Koppeling, type Pagina } from "@/app/instel
 import type { HubApiError } from "@/lib/api";
 import { formatDateTime, formatNumber, formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+import { MediakwaliteitBron } from "./Mediakwaliteit";
 import {
   INTRO_BRON, JELLY_KAARTEN, introAftitelingWeergave, jellyLink, jellyWeergave, watchTogetherWeergave,
   type IntroWaarden, type JellyItems, type JellyKaartDef, type WatchTogetherWaarden,
@@ -298,6 +299,8 @@ export function IntroAftitelingBron({ koppeling, oudeLijst, nu }: { koppeling: K
 /** Sectie Jelly Leon: vijf kaartplaatsen. Zonder koppeling staan ze grijs en verwijst de sectie naar Diensten. */
 export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppeling[]; verouderd: boolean; nu: number }) {
   const jelly = koppelingen.filter((k) => k.app_id === "jelly-leon");
+  const mg = koppelingen.find((k) => k.app_id === "mediaguard");
+  const mediaguardLink = mg ? jellyLink(mg) : null; // alleen een veilig https-adres
   return (
     <section aria-labelledby="media-jelly" className="flex flex-col gap-3" data-testid="media-jelly">
       <h2 id="media-jelly" className="text-xl font-semibold">Jelly Leon</h2>
@@ -323,6 +326,8 @@ export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppe
               ? <WatchTogetherBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
               : kaart.id === "intro-aftiteling"
               ? <IntroAftitelingBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
+              : kaart.id === "mediakwaliteit"
+              ? <MediakwaliteitBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} mediaguardLink={mediaguardLink} />
               : <JellyKaartBron key={kaart.id} koppeling={k} kaart={kaart} oudeLijst={verouderd} nu={nu} />)}
           </div>
         </div>

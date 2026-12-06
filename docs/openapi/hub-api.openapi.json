@@ -8020,7 +8020,7 @@
             "name": "bewijs_id",
             "required": true,
             "schema": {
-              "format": "uuid",
+              "pattern": "^(?:o_[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$",
               "title": "Bewijs Id",
               "type": "string"
             }

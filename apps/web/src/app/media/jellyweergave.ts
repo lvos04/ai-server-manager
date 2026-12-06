@@ -5,7 +5,7 @@ import { veiligAdres, type Koppeling } from "@/app/instellingen/diensten/adapter
 export const JELLY_KAARTEN = [
   { id: "watch-together", titel: "Watch Together", type: "watch_together_stats", veld: "active_groups", eenheid: "actieve groepen" },
   { id: "aanbevelingen", titel: "Aanbevelingen", type: "recommender_status", veld: "items", eenheid: "items in het model" },
-  { id: "mediakwaliteit", titel: "Mediakwaliteit", type: "quality_summary", veld: "bevindingen", eenheid: "bevindingen" },
+  { id: "mediakwaliteit", titel: "Mediakwaliteit", type: "quality_summary", veld: "files_known", eenheid: "open problemen" },
   { id: "afspelen", titel: "Afspelen en GPU-banen", type: "playback_stats", veld: "actief", eenheid: "actieve sessies" },
   { id: "intro-aftiteling", titel: "Intro en aftiteling (Jelly Leon)", type: "segment_coverage", veld: "episodes", eenheid: "% dekking intro" },
 ] as const;
@@ -201,6 +201,66 @@ export function introAftitelingWeergave(
   const ia = introWaarden(antwoord, nu);
   if (ia === null) return { staat: "onbekend", waarde: null, observedAt: w.observedAt, reden: "Geen volledige telling in het antwoord.", ia: null };
   return { ...w, waarde: ia.dekkingIntro, ia };
+}
+
+/** Bron van de kaart Mediakwaliteit (S-G4-36). */
+export const KWALITEIT_BRON = "Jelly Leon · kwaliteitscontrole";
+export const KWALITEIT_PIN_TEKST = "Hub-toegang tot Jelly Leon nog niet ingesteld (pin ontbreekt)";
+export const HERSTEL_TEKST = "Herstel via de Hub is nog niet toegestaan door het platformcontract. Doe het in MediaGuard.";
+
+/** `quality_summary` van de plugin: alleen aantallen en vaste woorden. `open` is per ernst, `dekking` per controleniveau. */
+export interface KwaliteitWaarden {
+  hoog: number;
+  open: number;
+  bestanden: number;
+  /** Procenten van de bestanden per niveau; `null` als het antwoord ze niet geeft. */
+  dekking: { structuur: number; steekproef: number; volledig: number } | null;
+}
+
+const ERNSTEN = ["hoog", "middel", "aanwijzing", "onbekend"] as const;
+const pct = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100;
+
+/** Precies één item `totaal`; elke ernsttelling en `files_known` een geheel getal, anders is het antwoord onvolledig. */
+function kwaliteitWaarden(a: JellyItems): KwaliteitWaarden | null {
+  const rij = a.items.length === 1 && a.next_cursor === null ? a.items[0]! : null;
+  const open = rij?.open as Record<string, unknown> | undefined;
+  if (!rij || !open || typeof open !== "object" || !telling(rij.files_known)) return null;
+  let totaal = 0;
+  for (const e of ERNSTEN) {
+    if (!telling(open[e])) return null;
+    totaal += open[e] as number;
+  }
+  const d = rij.coverage as Record<string, unknown> | undefined;
+  const dekking = d && pct(d.level1_pct) && pct(d.level1_5_pct) && pct(d.level2_pct)
+    ? { structuur: d.level1_pct, steekproef: d.level1_5_pct, volledig: d.level2_pct } : null;
+  return { hoog: open.hoog as number, open: totaal, bestanden: rij.files_known, dekking };
+}
+
+/**
+ * Weergave van de kaart Mediakwaliteit (S-G4-36): de gedeelde toestanden van `jellyWeergave`, met eigen redenen.
+ * Zonder pin (409) is het "Onbekend" met de pintekst, nooit groen en nooit "0 problemen". 501 (module uit) is
+ * `niet_beschikbaar`; een verse lijst zonder item is `leeg`; nul open problemen in een verse meting is `leeg`.
+ */
+export function kwaliteitWeergave(
+  antwoord: JellyItems | null,
+  fout: HubApiError | undefined,
+  laden: boolean,
+  nu: number,
+  oud: boolean,
+): JellyWeergave & { mk: KwaliteitWaarden | null; leegTekst: string; traceId?: string } {
+  const leegLijst = antwoord !== null && antwoord.next_cursor === null && antwoord.items.length === 0;
+  const w = jellyWeergave(JELLY_KAARTEN[2], leegLijst ? { ...antwoord, items: [{ files_known: 0 }] } : antwoord, fout, laden, nu, oud);
+  const basis = { leegTekst: "Geen open problemen", mk: null };
+  if (!antwoord) {
+    if (fout?.status === 409) return { ...w, reden: KWALITEIT_PIN_TEKST, ...basis };
+    if (fout?.status === 501) return { ...w, reden: "Kwaliteitscontrole staat uit in Jelly Leon (module uit).", ...basis };
+    return { ...w, ...basis, traceId: fout?.traceId };
+  }
+  if (w.staat !== "gevuld" && w.staat !== "verouderd") return { ...w, ...basis };
+  if (leegLijst) return { ...w, staat: w.staat === "gevuld" ? "leeg" : w.staat, waarde: null, ...basis, leegTekst: "Nog geen kwaliteitscontrole gedraaid" };
+  const mk = kwaliteitWaarden(antwoord);
+  if (mk === null) return { staat: "onbekend", waarde: null, observedAt: w.observedAt, reden: "Geen volledige telling in het antwoord.", ...basis };
+  return { ...w, staat: w.staat === "gevuld" && mk.open === 0 ? "leeg" : w.staat, waarde: mk.open, mk, leegTekst: "Geen open problemen" };
 }
 
 /** Deeplink naar Jelly Leon: alleen bij een veilig https-adres van de koppeling; anders `null`. */

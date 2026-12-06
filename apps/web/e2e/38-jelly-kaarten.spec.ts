@@ -20,7 +20,7 @@ const COVERAGE = { id: "o_" + "a".repeat(32), library_id: "o_" + "a".repeat(32),
   review_open: 7, backlog: 12, backlog_estimate_days: 2.5, backlog_estimate_kind: "schatting", publication: "shadow", last_run_utc: "2026-12-06T03:00:00Z" };
 function antwoord(type: string, observedAt: string | null, status = "healthy", reden: string | null = null) {
   const velden: Record<string, Record<string, unknown>> = {
-    watch_together_stats: WT, recommender_status: { items: 120 }, quality_summary: { bevindingen: 3 },
+    watch_together_stats: WT, recommender_status: { items: 120 }, quality_summary: { id: "totaal", observed_at: null, files_known: 10, validation: "niet_gevalideerd_nas", open: { hoog: 2, middel: 1, aanwijzing: 0, onbekend: 0 }, coverage: { level0_pct: 100, level1_pct: 50, level1_5_pct: 20, level2_pct: 10, level3_pct: 0 } },
     playback_stats: { actief: 4 }, segment_coverage: COVERAGE,
   };
   return { type, items: [velden[type]], next_cursor: null, meting: { status, observed_at: observedAt, reason_code: reden } };

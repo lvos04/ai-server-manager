@@ -1238,5 +1238,25 @@
     "opmerking": "Deel Hub; de meting van de plugin zelf valt buiten dit werk. Een schatting wordt nooit als meting getoond.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-06"
+  },
+  {
+    "id": "B03-058",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-G4-36 (deel Hub: kaart Mediakwaliteit, problemen-inbox, bewijspaneel, herstel): apps/web/tests/unit/mediakwaliteit.test.tsx, apps/web/e2e/38-mediakwaliteit.spec.ts, apps/web/e2e/90-afsluiting.spec.ts (kind), apps/web/review/peil-review.spec.ts (media-jelly-*, media-mediakwaliteit-*), apps/api/tests/unit/test_jelly_projectie.py en apps/api/tests/integration/test_jelly_leon.py (quality_summary, quality_finding, bewijs); ontwerp in docs/ontwerp/HUB_PEIL_ONTWERP.md; testbewijs in docs/platform-v2/test-evidence/S-G4-36-mediakwaliteit.md.",
+    "blokkade": "Hub-uitvoering via MediaGuard: Geblokkeerd (contract) tot Δ-CONTRACT-MG. NIET GEVALIDEERD (echte NAS): alleen getest met een nagebootste plugin.",
+    "opmerking": "Alleen lezen. Herstel (H3) is uitsluitend de melding capability_unavailable met een https-link naar MediaGuard; geen knop die iets uitvoert. Zonder pin Onbekend, nooit groen en nooit 0 problemen; een kind ziet niets (403 op de route). Het bewijs toont nooit titel, bestandsnaam, pad, beeld of logfragment.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-06"
+  },
+  {
+    "id": "JLT-38",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-G4-36, deel Hub-UI: kaart, inbox en bewijspaneel met nagebootste plugin (apps/web/tests/unit/mediakwaliteit.test.tsx, apps/web/e2e/38-mediakwaliteit.spec.ts, apps/api/tests/integration/test_jelly_leon.py).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): de kaart is alleen getest met een nagebootste plugin.",
+    "opmerking": "deel Hub-UI; de kwaliteitscontrole van de plugin zelf valt buiten dit werk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-06"
   }
 ]

@@ -24,7 +24,7 @@ type StatusFilter = "actief" | "opgelost" | "alle";
 type ErnstFilter = "" | "kritiek" | "waarschuwing" | "info";
 
 /** IncidentRij (C-27): één link — ernst · titel · bron · eerste–laatste · ×n · status. */
-function IncidentRij({ inc, actief }: { inc: Incident; actief: boolean }) {
+export function IncidentRij({ inc, actief }: { inc: Incident; actief: boolean }) {
   const now = new Date();
   return (
     <Link

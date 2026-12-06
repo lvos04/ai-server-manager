@@ -24,7 +24,7 @@ TELLINGEN = {
     "recommender_evaluation": "samples users items k",
     "subtitle_coverage": "total with_nl without_nl unknown",
     "subtitle_translation": "revision score",
-    "quality_summary": "bevindingen onderdrukt scans",
+    "quality_summary": "bevindingen onderdrukt scans files_known",
     "quality_finding": "",
     "device": "sessies",
     "playback_stats": "sessies actief direct_play direct_stream transcodes hardware_transcodes",
@@ -34,7 +34,11 @@ TELLINGEN = {
     "backups": "opslag_bytes migratiekopieen",
 }
 GETALLEN = {kind: frozenset(names.split()) for kind, names in TELLINGEN.items()}
-VLAGGEN = {"watch_together_stats": {"decorator_active"}, "quality_finding": {"onderdrukt"}, "gpu_lane": {"paused"}}
+VLAGGEN = {
+    "watch_together_stats": {"decorator_active"},
+    "quality_finding": {"onderdrukt", "has_evidence"},
+    "gpu_lane": {"paused"},
+}
 GENESTE_TELLINGEN = {
     ("quality_summary", "open"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("quality_summary", "coverage"): {"level0_pct", "level1_pct", "level1_5_pct", "level2_pct", "level3_pct"},
@@ -44,6 +48,7 @@ VASTE_WAARDEN = {
     ("recommender_status", "status"): {"healthy", "degraded", "down", "unknown"},
     ("watch_together_stats", "decorator_status"): {"healthy", "degraded", "down", "unknown"},
     ("segment_coverage", "backlog_estimate_kind"): {"schatting"},
+    ("quality_summary", "validation"): {"niet_gevalideerd_nas"},
     ("quality_finding", "ernst"): {"info", "waarschuwing", "fout"},
     ("quality_finding", "severity"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("subtitle_translation", "origin"): {"machine_translation", "sync_copy"},
@@ -58,6 +63,8 @@ TIJDEN = {
     "laatste_scan",
     "laatste_migratiekopie",
     "last_run_utc",
+    "first_seen_at",
+    "last_seen_at",
     "start_utc",
     "end_utc",
 }
@@ -149,6 +156,12 @@ EVENT_REDENEN = frozenset(
 )
 
 
+# Vaste codes van een bevinding (type, categorie, status, dekking, reden): kleine letters, cijfers, punt en streepje.
+CODE = re.compile(r"[a-z0-9][a-z0-9_.]{0,47}")
+CODES = {("quality_finding", k) for k in ("type", "category", "status", "coverage_level", "reason_code")}
+SLEUTEL = re.compile(r"[a-z][a-z0-9_]{0,39}")
+
+
 def onjuist() -> OutboundError:
     return OutboundError("bron_antwoord_ongeldig")
 
@@ -230,6 +243,17 @@ def projecteer(row: Any, soort: str) -> dict[str, Any]:
             if not isinstance(v, str) or v not in waarden:
                 raise onjuist()
             out[k] = v
+        elif (soort, k) in CODES:
+            if v is None:
+                out[k] = None
+            elif isinstance(v, str) and CODE.fullmatch(v):
+                out[k] = v
+            else:
+                raise onjuist()
+        elif soort == "quality_finding" and k == "ranges":
+            out[k] = vensters(v)
+        elif soort == "quality_finding" and k == "verification":
+            out[k] = verificatie(v)
         elif k in GETALLEN.get(soort, ()):
             out[k] = getal(v) if v is not None else None
         elif k in VLAGGEN.get(soort, ()):
@@ -239,18 +263,62 @@ def projecteer(row: Any, soort: str) -> dict[str, Any]:
     return out
 
 
-def evidence(row: dict[str, Any], bewijs_id: str) -> dict[str, Any]:
-    if row.get("evidence_id") != bewijs_id:
+def vensters(waarde: Any) -> list[dict[str, int | float]]:
+    """Tijdvensters: alleen `start_s` en `end_s` als getal, hooguit vijf."""
+    if not isinstance(waarde, list) or len(waarde) > 5:
         raise onjuist()
-    out = projecteer(row, "evidence")
-    maten = row.get("measurements", {})
-    if not isinstance(maten, dict):
+    uit = []
+    for v in waarde:
+        if not isinstance(v, dict):
+            raise onjuist()
+        uit.append({k: getal(v[k]) for k in ("start_s", "end_s") if k in v})
+    return uit
+
+
+def verificatie(waarde: Any) -> dict[str, Any]:
+    if not isinstance(waarde, dict) or type(waarde.get("reproduced")) is not bool:
         raise onjuist()
-    out["measurements"] = {
-        k: getal(v, negatief=True)
-        for k, v in maten.items()
-        if k in {"offset_s", "framerate_factor", "peak_dbfs", "rms_jump_db", "last_decoded_s", "container_s"}
+    return {"reproduced": waarde["reproduced"], "runs": getal(waarde.get("runs"))}
+
+
+def meetwaarden(waarde: Any) -> dict[str, int | float | bool]:
+    """Alleen getallen en waarheidswaarden onder een veilige sleutel; tekst (een logregel) valt weg."""
+    if not isinstance(waarde, dict):
+        raise onjuist()
+    return {
+        k: v if type(v) is bool else getal(v, negatief=True)
+        for k, v in waarde.items()
+        if SLEUTEL.fullmatch(k) and (type(v) is bool or isinstance(v, (int, float)))
     }
+
+
+def controleer_bewijs(row: dict[str, Any]) -> dict[str, Any]:
+    """Privacycontrole van bewijs; `detector.name` is een detectorcode, geen naam van persoon of bestand."""
+    detector = row.get("detector")
+    if isinstance(detector, dict) and "name" in detector:
+        row = {**row, "detector": {**{k: v for k, v in detector.items() if k != "name"}, "code": detector["name"]}}
+    controleer_inhoud(row)
+    return row
+
+
+def evidence(row: dict[str, Any], bewijs_id: str) -> dict[str, Any]:
+    """Bewijs: tijdvensters, meetwaarden, detector en verificatie; nooit tekst, pad, titel of beeld."""
+    if row.get("id", row.get("evidence_id")) != bewijs_id:
+        raise onjuist()
+    detector = row.get("detector", {})
+    if not isinstance(detector, dict):
+        raise onjuist()
+    naam, versie = detector.get("code", detector.get("name")), detector.get("version")
+    for tekst in (naam, versie):
+        if tekst is not None and not (isinstance(tekst, str) and CODE.fullmatch(tekst)):
+            raise onjuist()
+    out = projecteer({k: row[k] for k in ("id", "finding_id", "observed_at", "created_at") if k in row}, "evidence")
+    out["id"] = bewijs_id
+    out["windows"] = vensters(row.get("windows", []))
+    out["measurements"] = meetwaarden(row.get("measurements", {}))
+    out["detector"] = {"name": naam, "version": versie, "thresholds": meetwaarden(detector.get("thresholds", {}))}
+    if "verification" in row:
+        out["verification"] = verificatie(row["verification"])
     return out
 
 

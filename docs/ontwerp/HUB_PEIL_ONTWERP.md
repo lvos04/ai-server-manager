@@ -952,3 +952,49 @@ Op 360 en 390 px staan de aantallen onder het hoofdgetal in één kolom, term li
 lange waarden; op 768 en 1440 px staat de kaart in het raster van de sectie. Licht en donker gebruiken dezelfde
 Peil-tokens.
 
+#### Kaart Mediakwaliteit, problemen-inbox en herstel (S-G4-36)
+
+Het ontwerp komt vóór de bouw en bestaat uit drie delen op het scherm Media, sectie Jelly Leon. Alles is alleen lezen.
+
+**H1, de kaart.** De derde kaartplaats heet *Mediakwaliteit*. Het hoofdgetal is het aantal **open problemen** (alle
+ernsten samen, uit `quality_summary.open`), met daaronder *waarvan N hoog*, *Bekende bestanden* (`files_known`), *Dekking*
+(structuur, steekproef en volledig, in procenten) en *Validatie* (altijd "niet gevalideerd (echte NAS)", zoals de plugin
+meldt). De bron is *Jelly Leon · kwaliteitscontrole* en *Bijgewerkt* toont de meettijd. De knop *Bekijk problemen* is
+een knop die alleen de inbox opent of sluit (`aria-expanded`); hij schrijft niets. De Hub toont de modulestatus niet als
+losse badge: de versheid van de meting is de eerlijke maat (Verouderd na vijftien minuten), en `quality_summary`
+bevat geen worker of pauzereden.
+
+| Toestand | Wat de gebruiker ziet |
+| --- | --- |
+| Vers | "3 open problemen · gemeten", de aantallen, de knop *Bekijk problemen*. Geen groen, geen badge. |
+| Leeg | "Geen open problemen" (verse meting met nul open) of "Nog geen kwaliteitscontrole gedraaid" (lege lijst). De aantallen blijven staan; nooit "0 problemen" als meting. |
+| Niet beschikbaar (501) | Grijs, gestippeld, badge Niet beschikbaar, "Kwaliteitscontrole staat uit in Jelly Leon (module uit)". Een andere toestand dan leeg: de plugin biedt de gegevens dan niet aan. |
+| Onbekend | Grijs, gestippeld, badge Onbekend, geen getal, nooit groen. Zonder pin (409): "Hub-toegang tot Jelly Leon nog niet ingesteld (pin ontbreekt)". Ook zonder meettijd of bij een onvolledig antwoord. |
+| Verouderd | Laatst bekende aantallen gearceerd met "Laatst bekend · tijd" en badge Verouderd. |
+| Fout | Onbekend-melding met de reden en het `trace_id`; geen getal. |
+| Laden | Het Peil-laadpatroon. |
+| Kind | Geen pad: `/media` toont de kindmelding en de leesroutes geven 403. |
+
+**H2, de problemen-inbox.** *Bekijk problemen* opent onder de kaart een paneel over de rastersbreedte met een lijst
+rijen in de stijl van IncidentRij (C-25): ErnstLabel, ZekerheidLabel (uit de verificatie: gereproduceerd in twee of meer
+runs is zeker, in één run waarschijnlijk, niet gereproduceerd onzeker), Validatielabel, de soort ("Bestand verdwenen",
+een onbekende code blijft code), categorie en dekking. Rijen: de open bevindingen met ernst *hoog* uit
+`quality_finding`, en de Hub-incidenten van soort `media.storage` (`media.storage.read_failed`, "Opslag niet leesbaar")
+als gewone IncidentRij met de link naar het incident. Per bevinding staan *Toon bewijs* en de link *Open in Jelly
+Leon* (https, nieuw tabblad, `noopener noreferrer`). Een lege inbox zegt "Geen open problemen met ernst hoog."; een
+fout toont het `trace_id`.
+
+Het **bewijspaneel** (C-28) toont alleen de detector (code en versie), de verificatie, de tijdvensters, de meetwaarden
+en de drempels. Nooit een titel, bestandsnaam, pad, beeld of logfragment: de Hub weigert zulke velden in het antwoord
+van de plugin (`bron_privacyveld`), laat van de bewijsmetingen alleen getallen en waarheidswaarden door, en de web-weergave
+weigert ze ook (melding "Bewijs geweigerd") als ze toch binnenkomen.
+
+**H3, herstel.** Onderaan de inbox staat een CapabilityUnavailable (C-12, inline) met de exacte tekst "Herstel via de
+Hub is nog niet toegestaan door het platformcontract. Doe het in MediaGuard.", de code `capability_unavailable` en een
+link *Open MediaGuard* naar het veilige https-adres van de MediaGuard-koppeling; zonder zo'n adres staat er een zin en
+geen link. Er is geen knop, geen formulier en geen verzoek naar MediaGuard of een schrijvende route
+(Hub-uitvoering via MediaGuard: Geblokkeerd (contract) tot Δ-CONTRACT-MG).
+
+Op 320 en 360 px staan de aantallen in één kolom met term links en waarde rechts, en de rijen en het paneel breken lange
+waarden om; op 768 en 1440 px beslaat het inbox-paneel de volle rasterbreedte onder de kaarten. Licht en donker gebruiken
+dezelfde Peil-tokens; de verouderde toestand gebruikt de gearceerde rand (O-03).
