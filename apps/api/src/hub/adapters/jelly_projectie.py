@@ -43,6 +43,7 @@ GENESTE_TELLINGEN = {
 VASTE_WAARDEN = {
     ("recommender_status", "status"): {"healthy", "degraded", "down", "unknown"},
     ("watch_together_stats", "decorator_status"): {"healthy", "degraded", "down", "unknown"},
+    ("segment_coverage", "backlog_estimate_kind"): {"schatting"},
     ("quality_finding", "ernst"): {"info", "waarschuwing", "fout"},
     ("quality_finding", "severity"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("subtitle_translation", "origin"): {"machine_translation", "sync_copy"},

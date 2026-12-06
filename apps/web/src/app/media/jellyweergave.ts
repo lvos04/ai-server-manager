@@ -7,7 +7,7 @@ export const JELLY_KAARTEN = [
   { id: "aanbevelingen", titel: "Aanbevelingen", type: "recommender_status", veld: "items", eenheid: "items in het model" },
   { id: "mediakwaliteit", titel: "Mediakwaliteit", type: "quality_summary", veld: "bevindingen", eenheid: "bevindingen" },
   { id: "afspelen", titel: "Afspelen en GPU-banen", type: "playback_stats", veld: "actief", eenheid: "actieve sessies" },
-  { id: "intro-aftiteling", titel: "Intro en aftiteling", type: "segment_coverage", veld: "episodes", eenheid: "afleveringen" },
+  { id: "intro-aftiteling", titel: "Intro en aftiteling (Jelly Leon)", type: "segment_coverage", veld: "episodes", eenheid: "% dekking intro" },
 ] as const;
 export type JellyKaartDef = (typeof JELLY_KAARTEN)[number];
 
@@ -132,6 +132,75 @@ export function watchTogetherWeergave(
   if (wt === "decorator") return onbekend("Jelly Leon kan de groepen nu niet bepalen.");
   if (wt === null || (wt.groepen === 0 && (wt.deelnemers > 0 || wt.volgers > 0))) return onbekend("Geen volledige telling in het antwoord.");
   return { ...w, staat: w.staat === "gevuld" && wt.groepen === 0 ? "leeg" : w.staat, wt };
+}
+
+/** Bron van de kaart Intro en aftiteling; de plugin levert de cijfers via de connector. */
+export const INTRO_BRON = "Jelly Leon connector";
+
+/** Aantallen van `segment_coverage`, samengeteld over de bibliotheken; alleen aantallen, nooit een titel of aflevering. */
+export interface IntroWaarden {
+  /** Afgeronde procenten (naar beneden: nooit meer dekking tonen dan er is). */
+  dekkingIntro: number;
+  dekkingAftiteling: number;
+  reviewOpen: number;
+  /** `null` als een bibliotheek geen achterstand kent: onbekend, geen nul. */
+  achterstand: number | null;
+  /** Schatting in dagen; `null` zolang de plugin er geen levert (dan blijft het veld weg). Nooit gemeten. */
+  schattingDagen: number | null;
+  laatsteAnalyse: string | null;
+}
+
+const heel = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+const procent = (deel: number, totaal: number) => Math.floor((deel * 100) / totaal);
+
+/**
+ * Elke rij is één bibliotheek met alle tellingen als geheel getal; een deel groter dan het geheel, een onbekend
+ * schattingssoort of een ongeldige tijd maakt het antwoord onvolledig (`null`). Nul afleveringen heeft geen dekking.
+ */
+function introWaarden(a: JellyItems, nu: number): IntroWaarden | null {
+  if (a.next_cursor !== null || a.items.length === 0) return null;
+  let afl = 0, intro = 0, outro = 0, review = 0, achterstand: number | null = 0, dagen: number | null = 0, laatste: number | null = null;
+  for (const r of a.items) {
+    const { episodes: e, with_intro: i, with_outro: o, review_open: ro, backlog: b, backlog_estimate_days: d } = r;
+    if (!heel(e) || !heel(i) || !heel(o) || !heel(ro) || i > e || o > e) return null;
+    if (b !== null && !heel(b)) return null;
+    if (d !== null && d !== undefined && (typeof d !== "number" || !Number.isFinite(d) || d < 0)) return null;
+    if (r.backlog_estimate_kind !== undefined && r.backlog_estimate_kind !== "schatting") return null;
+    const t = r.last_run_utc === null || r.last_run_utc === undefined ? null : tijd(r.last_run_utc as string, nu);
+    if (t === null && r.last_run_utc !== null && r.last_run_utc !== undefined) return null;
+    afl += e; intro += i; outro += o; review += ro;
+    achterstand = achterstand === null || b === null ? null : achterstand + b;
+    // Een bibliotheek zonder achterstand heeft geen schatting nodig; met achterstand maar zonder schatting vervalt het totaal.
+    dagen = dagen === null || (b !== 0 && (d === null || d === undefined)) ? null : dagen + (d ?? 0);
+    if (t !== null && (laatste === null || t > laatste)) laatste = t;
+  }
+  if (afl === 0) return null;
+  return {
+    dekkingIntro: procent(intro, afl), dekkingAftiteling: procent(outro, afl), reviewOpen: review, achterstand,
+    schattingDagen: achterstand === null || achterstand === 0 ? null : dagen === null ? null : Math.round(dagen * 10) / 10,
+    laatsteAnalyse: laatste === null ? null : new Date(laatste).toISOString(),
+  };
+}
+
+/**
+ * Weergave van de kaart Intro en aftiteling (S-G4-38): de gedeelde toestanden van `jellyWeergave`. Een verse, lege lijst
+ * betekent dat de module in geen enkele bibliotheek aan staat: `leeg`, nooit "0 % dekking". Een tegenstrijdig of
+ * onvolledig antwoord is onbekend. De schatting van de achterstand blijft een schatting en komt nooit als meting door.
+ */
+export function introAftitelingWeergave(
+  antwoord: JellyItems | null,
+  fout: HubApiError | undefined,
+  laden: boolean,
+  nu: number,
+  oud: boolean,
+): JellyWeergave & { ia: IntroWaarden | null } {
+  const leegLijst = antwoord !== null && antwoord.next_cursor === null && antwoord.items.length === 0;
+  const w = jellyWeergave(JELLY_KAARTEN[4], leegLijst ? { ...antwoord, items: [{ episodes: 0 }] } : antwoord, fout, laden, nu, oud);
+  if (!antwoord || (w.staat !== "gevuld" && w.staat !== "verouderd")) return { ...w, ia: null };
+  if (leegLijst) return { ...w, staat: w.staat === "gevuld" ? "leeg" : w.staat, waarde: null, ia: null };
+  const ia = introWaarden(antwoord, nu);
+  if (ia === null) return { staat: "onbekend", waarde: null, observedAt: w.observedAt, reden: "Geen volledige telling in het antwoord.", ia: null };
+  return { ...w, waarde: ia.dekkingIntro, ia };
 }
 
 /** Deeplink naar Jelly Leon: alleen bij een veilig https-adres van de koppeling; anders `null`. */

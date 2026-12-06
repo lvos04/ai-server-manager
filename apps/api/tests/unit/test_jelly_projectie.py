@@ -140,3 +140,25 @@ def test_event_laat_een_niet_tekstwaarde_voor_ernst_en_reden_stil_weg(waarde: ob
 
 def test_event_severity_info_is_toegestaan() -> None:
     assert projectie.event(_jl_event({"severity": "info"})).payload == {"severity": "info"}
+
+
+def test_segment_coverage_item_van_de_plugin_komt_door_met_vast_schattingssoort() -> None:
+    # Vorm van het echte pluginitem (SegmentsModule.Connector): ondoorzichtig id, alleen aantallen en vaste woorden.
+    rij = {
+        "id": "o_" + "a" * 32, "observed_at": "2026-12-06T12:00:00Z", "library_id": "o_" + "a" * 32,
+        "episodes": 80,
+        "with_intro": 60, "with_outro": 40, "with_recap": 5, "review_open": 7, "backlog": 12,
+        "backlog_estimate_days": 2.5,
+        "backlog_estimate_kind": "schatting", "publication": "shadow", "last_run_utc": "2026-12-06T03:00:00Z",
+    }  # fmt: skip
+    uit = projectie.projecteer(rij, "segment_coverage")
+    assert (uit["backlog_estimate_kind"], uit["backlog_estimate_days"]) == ("schatting", 2.5)
+    assert "publication" not in uit
+    leeg = projectie.projecteer({**rij, "backlog_estimate_days": None, "backlog": None}, "segment_coverage")
+    assert leeg["backlog"] is None
+    slechte = ({"backlog_estimate_kind": "gemeten"}, {"episodes": "80"}, {"backlog": -1}, {"id": "bibliotheek-1"})
+    for slecht in slechte:
+        with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+            projectie.projecteer({**rij, **slecht}, "segment_coverage")
+    with pytest.raises(OutboundError, match="bron_privacyveld"):
+        projectie.controleer_inhoud({"items": [{**rij, "episode_title": "Pilot"}]})

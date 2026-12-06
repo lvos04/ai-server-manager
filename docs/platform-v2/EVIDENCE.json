@@ -1218,5 +1218,25 @@
     "opmerking": "Sim-getest; NIET GEVALIDEERD (echte NAS). OpenZFS op Linux kent geen NFSv4-ACL: ACL, overerving en EPERM zijn nagebootst. Een weigering noemt pad, eigenaar, modus, de regels die weg moeten, de errno en Strip ACL (recursief) op de dataset; de app wacht dan unhealthy en controleert elke 30 s opnieuw. Toegestaan: owner@, gebruiker 568, root en groep 544.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-11-30"
+  },
+  {
+    "id": "B03-078",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-G4-38 (deel Hub-kaart Intro en aftiteling (Jelly Leon)): apps/web/tests/unit/intro-aftiteling.test.tsx, apps/web/e2e/38-jelly-kaarten.spec.ts, apps/web/review/peil-review.spec.ts (media-jelly-*), apps/api/tests/unit/test_jelly_projectie.py en apps/api/tests/integration/test_jelly_leon.py (segment_coverage); ontwerp in docs/ontwerp/HUB_PEIL_ONTWERP.md.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): de kaart is alleen getest met een nagebootste plugin.",
+    "opmerking": "Kaart met nagebootste plugin. Alleen aantallen; de schatting van de achterstand heet altijd geschat; module uit is leeg (module uit); zonder pin onbekend; een kind ziet de kaart niet. Beoordelen gebeurt in Jelly Leon zelf (alleen een link).",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-06"
+  },
+  {
+    "id": "JLT-58",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-G4-38, deel Hub: kaart en projectie van segment_coverage met items en zonder pin (apps/web/tests/unit/intro-aftiteling.test.tsx, apps/api/tests/integration/test_jelly_leon.py).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): de kaart is alleen getest met een nagebootste plugin.",
+    "opmerking": "Deel Hub; de meting van de plugin zelf valt buiten dit werk. Een schatting wordt nooit als meting getoond.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-06"
   }
 ]

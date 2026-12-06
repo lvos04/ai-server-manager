@@ -277,6 +277,30 @@ def test_watch_together_item_van_de_plugin_wordt_gelezen_en_weigert_een_naam(adm
     assert "verboden-proefwaarde" not in response.text
 
 
+def test_segment_coverage_wordt_gelezen_en_weigert_een_titel(admin: Any, sim: Sim) -> None:
+    sim.soorten = {"segment_coverage"}
+    sim.data = {
+        "id": "o_" + "a" * 32, "observed_at": iso(utcnow()), "library_id": "o_" + "a" * 32,
+        "episodes": 80, "with_intro": 60,
+        "with_outro": 40, "with_recap": 5, "review_open": 7, "backlog": 12, "backlog_estimate_days": 2.5,
+        "backlog_estimate_kind": "schatting", "publication": "shadow", "last_run_utc": iso(utcnow()),
+    }  # fmt: skip
+    lees = sim.koppel(admin) + "/jelly-leon/items?type=segment_coverage"
+    antwoord = admin.get(lees).json()
+    rij = antwoord["items"][0]
+    gelezen = (rij["episodes"], rij["review_open"], rij["backlog"], rij["backlog_estimate_kind"])
+    assert gelezen == (80, 7, 12, "schatting")
+    assert rij["backlog_estimate_days"] == 2.5
+    assert antwoord["meting"]["status"] == "healthy"
+    sim.data["backlog_estimate_kind"] = "gemeten"
+    assert admin.get(lees).json()["details"]["reason"] == "bron_antwoord_ongeldig"
+    sim.data["backlog_estimate_kind"] = "schatting"
+    sim.data["episode_title"] = "verboden-proefwaarde"
+    response = admin.get(lees)
+    assert response.status_code == 502 and response.json()["details"]["reason"] == "bron_privacyveld"
+    assert "verboden-proefwaarde" not in response.text
+
+
 def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> None:
     pad = sim.koppel(admin)
     lees = pad + "/jelly-leon/items?type=backups"

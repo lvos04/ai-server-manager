@@ -14,7 +14,10 @@ import { ADAPTERS, allePaginas, type Koppeling, type Pagina } from "@/app/instel
 import type { HubApiError } from "@/lib/api";
 import { formatDateTime, formatNumber, formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import { JELLY_KAARTEN, jellyLink, jellyWeergave, watchTogetherWeergave, type JellyItems, type JellyKaartDef, type WatchTogetherWaarden } from "./jellyweergave";
+import {
+  INTRO_BRON, JELLY_KAARTEN, introAftitelingWeergave, jellyLink, jellyWeergave, watchTogetherWeergave,
+  type IntroWaarden, type JellyItems, type JellyKaartDef, type WatchTogetherWaarden,
+} from "./jellyweergave";
 import {
   KETEN, KOPPELSCHERM, installatie, MSO_ONBEKEND, ketenLink, mediaguardWeergave, msoWeergave,
   type Cijfer, type MediaGuardOverzicht, type MediaGuardWeergave, type MsoWeergave,
@@ -178,13 +181,22 @@ function Rij({ term, children, testid }: { term: string; children: React.ReactNo
   );
 }
 
-/** Aantallen van Watch Together, elk met eenheid; het synchronisatiegetal zonder meting is onbekend, geen nul. */
-function WatchTogetherAantallen({ w, verouderd }: { w: WatchTogetherWaarden; verouderd: boolean }) {
+/** Lijst met aantallen op een kaart; verouderd is gearceerd (O-03), nooit als actueel. */
+function Aantallen({ testid, verouderd, children }: { testid: string; verouderd: boolean; children: React.ReactNode }) {
   return (
     <dl
       className={verouderd ? "arcering flex flex-col gap-1 rounded-md border-2 border-dashed border-stale px-3 py-2 text-sm" : "flex flex-col gap-1 text-sm"}
-      data-testid="jelly-watch-together-aantallen"
+      data-testid={testid}
     >
+      {children}
+    </dl>
+  );
+}
+
+/** Aantallen van Watch Together, elk met eenheid; het synchronisatiegetal zonder meting is onbekend, geen nul. */
+function WatchTogetherAantallen({ w, verouderd }: { w: WatchTogetherWaarden; verouderd: boolean }) {
+  return (
+    <Aantallen testid="jelly-watch-together-aantallen" verouderd={verouderd}>
       <Rij testid="wt-deelnemers" term="Deelnemers">
         {formatNumber(w.deelnemers)} deelnemers, waarvan {formatNumber(w.volgers)} {w.volgers === 1 ? "volger" : "volgers"}
       </Rij>
@@ -192,7 +204,28 @@ function WatchTogetherAantallen({ w, verouderd }: { w: WatchTogetherWaarden; ver
       <Rij testid="wt-buiten" term="Van buiten">{formatNumber(w.buiten)} deelnemers</Rij>
       <Rij testid="wt-transcoderend" term="Transcoderend">{formatNumber(w.transcoderend)} deelnemers</Rij>
       <Rij testid="wt-p95" term="Synchronisatie p95 (24 uur)">{w.p95Ms === null ? "onbekend" : `${formatNumber(w.p95Ms)} ms`}</Rij>
-    </dl>
+    </Aantallen>
+  );
+}
+
+/** Aantallen van Intro en aftiteling; de schatting van de achterstand draagt altijd het label "geschat" (T-03). */
+function IntroAantallen({ w, verouderd }: { w: IntroWaarden; verouderd: boolean }) {
+  return (
+    <Aantallen testid="jelly-intro-aftiteling-aantallen" verouderd={verouderd}>
+      <Rij testid="ia-aftiteling" term="Dekking aftiteling">{formatNumber(w.dekkingAftiteling)} %</Rij>
+      <Rij testid="ia-review" term="Open reviewitems">{formatNumber(w.reviewOpen)} {w.reviewOpen === 1 ? "item" : "items"}</Rij>
+      <Rij testid="ia-achterstand" term="Achterstand">{w.achterstand === null ? "onbekend" : `${formatNumber(w.achterstand)} ${w.achterstand === 1 ? "bestand" : "bestanden"}`}</Rij>
+      {w.schattingDagen !== null ? (
+        <Rij testid="ia-schatting" term="Tijd tot ingehaald">
+          <span>≈ {formatNumber(w.schattingDagen)} {w.schattingDagen === 1 ? "dag" : "dagen"}</span>
+          {" "}<span className="text-muted-foreground">· geschat</span>
+        </Rij>
+      ) : null}
+      <Rij testid="ia-laatste" term="Laatste analyse">
+        {w.laatsteAnalyse ? <time dateTime={w.laatsteAnalyse}>{formatDateTime(w.laatsteAnalyse)}</time> : "nog niet gedraaid"}
+      </Rij>
+      <Rij testid="ia-status" term="Status">{verouderd ? "Verouderd" : "Gemeten"}</Rij>
+    </Aantallen>
   );
 }
 
@@ -234,6 +267,34 @@ export function WatchTogetherBron({ koppeling, oudeLijst, nu }: { koppeling: Kop
   );
 }
 
+/**
+ * Kaart Intro en aftiteling (Jelly Leon) (S-G4-38): dekking, open reviewitems en achterstand uit `segment_coverage`,
+ * alleen aantallen. Module uit is "leeg (module uit)", nooit "0 % dekking". De knop is een deeplink naar Jelly Leon,
+ * de Hub beoordeelt niets.
+ */
+export function IntroAftitelingBron({ koppeling, oudeLijst, nu }: { koppeling: Koppeling; oudeLijst: boolean; nu: number }) {
+  const kaart = JELLY_KAARTEN[4];
+  const { data, error, loading, stale } = useApi<JellyItems>(
+    `${ADAPTERS}/${encodeURIComponent(koppeling.id)}/jelly-leon/items?type=${kaart.type}&limit=200`, 60_000, verbindingsuitval,
+  );
+  const antwoord = data && (!error || verbindingsuitval(error)) ? data : null;
+  const { ia, ...w } = introAftitelingWeergave(antwoord, error, loading, nu, oudeLijst || stale);
+  const link = jellyLink(koppeling);
+  return (
+    <JellyKaart id={kaart.id} titel={kaart.titel} eenheid={kaart.eenheid} leegTekst="leeg (module uit)" bron={INTRO_BRON} {...w} reden={w.reden}>
+      {ia ? <IntroAantallen w={ia} verouderd={w.staat === "verouderd"} /> : null}
+      {link && w.staat !== "leeg" ? (
+        <div>
+          <a href={link} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secundair", size: "klein" })} data-testid="ia-beoordelen">
+            <ExternalLink aria-hidden="true" />
+            Beoordelen in Jelly Leon<span className="sr-only"> (opent in een nieuw tabblad)</span>
+          </a>
+        </div>
+      ) : null}
+    </JellyKaart>
+  );
+}
+
 /** Sectie Jelly Leon: vijf kaartplaatsen. Zonder koppeling staan ze grijs en verwijst de sectie naar Diensten. */
 export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppeling[]; verouderd: boolean; nu: number }) {
   const jelly = koppelingen.filter((k) => k.app_id === "jelly-leon");
@@ -260,6 +321,8 @@ export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppe
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {JELLY_KAARTEN.map((kaart) => kaart.id === "watch-together"
               ? <WatchTogetherBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
+              : kaart.id === "intro-aftiteling"
+              ? <IntroAftitelingBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
               : <JellyKaartBron key={kaart.id} koppeling={k} kaart={kaart} oudeLijst={verouderd} nu={nu} />)}
           </div>
         </div>

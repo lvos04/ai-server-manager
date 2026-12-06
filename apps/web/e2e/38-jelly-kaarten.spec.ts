@@ -15,10 +15,13 @@ function jelly(gezondheid: { status: string; observed_at: string | null; reason_
 // Vorm van het item watch_together_stats uit de plugin (BOUWPLAN F1.5): alleen aantallen en vaste woorden.
 const WT = { active_groups: 2, participants: 5, followers: 1, vpn_participants: 2, external_participants: 1, transcoding_participants: 1,
   p95_drift_ms_24h: 120, laggard_events_24h: 3, decorator_active: true, decorator_status: "healthy" };
+// Vorm van het item segment_coverage uit de plugin (SegmentsModule.Connector): per bibliotheek alleen aantallen en vaste woorden.
+const COVERAGE = { id: "o_" + "a".repeat(32), library_id: "o_" + "a".repeat(32), episodes: 80, with_intro: 60, with_outro: 40, with_recap: 5,
+  review_open: 7, backlog: 12, backlog_estimate_days: 2.5, backlog_estimate_kind: "schatting", publication: "shadow", last_run_utc: "2026-12-06T03:00:00Z" };
 function antwoord(type: string, observedAt: string | null, status = "healthy", reden: string | null = null) {
   const velden: Record<string, Record<string, unknown>> = {
     watch_together_stats: WT, recommender_status: { items: 120 }, quality_summary: { bevindingen: 3 },
-    playback_stats: { actief: 4 }, segment_coverage: { episodes: 80 },
+    playback_stats: { actief: 4 }, segment_coverage: COVERAGE,
   };
   return { type, items: [velden[type]], next_cursor: null, meting: { status, observed_at: observedAt, reason_code: reden } };
 }
@@ -56,7 +59,7 @@ test("gevuld, onbekend en geen toegang: elke toestand staat op zijn kaart, zonde
   });
   await toon(page, "jelly gevuld");
   await expect(page.getByTestId("jelly-watch-together-waarde")).toContainText("2 actieve groepen · gemeten");
-  await expect(page.getByTestId("jelly-intro-aftiteling-waarde")).toContainText("80 afleveringen · gemeten");
+  await expect(page.getByTestId("jelly-intro-aftiteling-waarde")).toContainText("75 % dekking intro · gemeten");
   await expect(page.getByTestId("jelly-aanbevelingen")).toHaveAttribute("data-staat", "onbekend");
   await expect(page.getByTestId("jelly-aanbevelingen")).not.toContainText(/\b120\b/);
   await expect(page.getByTestId("jelly-mediakwaliteit")).toHaveAttribute("data-staat", "niet_beschikbaar");
@@ -135,4 +138,71 @@ test("Watch Together: een antwoord dat de Hub weigert (naam of adres in een veld
   await toon(page, "watch together beperkt");
   await expect(kaart).toContainText("Jelly Leon meldt Beperkt");
   await expect(kaart).toContainText("v1-overgang");
+});
+
+test("Intro en aftiteling: dekking, reviewitems, achterstand met 'geschat', bron en een deeplink zonder actieknop", async ({ page }) => {
+  const nu = new Date();
+  await page.clock.install({ time: nu });
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => r.fulfill({ json: antwoord(new URL(r.request().url()).searchParams.get("type")!, new Date(nu.getTime() - 60_000).toISOString()) }));
+  await toon(page, "intro en aftiteling gevuld");
+  const kaart = page.getByTestId("jelly-intro-aftiteling");
+  await expect(kaart).toHaveAttribute("data-staat", "gevuld");
+  await expect(kaart).toContainText("Intro en aftiteling (Jelly Leon)");
+  await expect(kaart.getByTestId("ia-aftiteling")).toContainText("50 %");
+  await expect(kaart.getByTestId("ia-review")).toContainText("7 items");
+  await expect(kaart.getByTestId("ia-achterstand")).toContainText("12 bestanden");
+  await expect(kaart.getByTestId("ia-schatting")).toContainText("≈ 2,5 dagen · geschat");
+  await expect(kaart.getByTestId("ia-laatste")).toContainText("2026");
+  await expect(kaart.getByTestId("ia-status")).toContainText("Gemeten");
+  await expect(kaart).toContainText("Jelly Leon connector");
+  await expect(kaart.getByTestId("ia-beoordelen")).toHaveAttribute("href", "https://jelly.example");
+  await expect(kaart.getByTestId("ia-beoordelen")).toContainText("Beoordelen in Jelly Leon");
+  await expect(kaart.getByRole("button")).toHaveCount(0);
+  await expect(kaart).not.toContainText(/Aflevering \d|Seizoen/);
+});
+
+test("Intro en aftiteling: module uit is 'leeg (module uit)', geen '0 % dekking'; zonder pin onbekend en nooit groen", async ({ page }) => {
+  const nu = new Date();
+  const vers = new Date(nu.getTime() - 60_000).toISOString();
+  await page.clock.install({ time: nu });
+  let leeg = true;
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => {
+    const type = new URL(r.request().url()).searchParams.get("type")!;
+    if (type !== "segment_coverage") return r.fulfill({ json: antwoord(type, vers) });
+    if (!leeg) return r.fulfill({ status: 409, json: { code: "not_linked", message: "Jelly Leon is niet gekoppeld." } });
+    return r.fulfill({ json: { type, items: [], next_cursor: null, meting: { status: "healthy", observed_at: vers, reason_code: null } } });
+  });
+  await toon(page, "intro en aftiteling module uit");
+  const kaart = page.getByTestId("jelly-intro-aftiteling");
+  await expect(kaart).toHaveAttribute("data-staat", "leeg");
+  await expect(kaart).toContainText("leeg (module uit)");
+  await expect(kaart).not.toContainText(/\d\s*%|dekking/);
+  await expect(kaart.locator('[data-status="healthy"]')).toHaveCount(0);
+  await expect(kaart.getByTestId("ia-beoordelen")).toHaveCount(0);
+  leeg = false;
+  await page.reload();
+  await ready(page);
+  await expect(kaart).toHaveAttribute("data-staat", "onbekend");
+  await expect(kaart).not.toContainText(/\d\s*%|· gemeten/);
+  await expect(kaart.locator('[data-status="healthy"]')).toHaveCount(0);
+});
+
+test("Intro en aftiteling: een antwoord dat de Hub weigert is een fout zonder getal; een oude meting is verouderd, nooit actueel", async ({ page }) => {
+  const nu = new Date();
+  await page.clock.install({ time: nu });
+  await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
+  await page.route(items, (r) => r.fulfill({ status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen.", details: { reason: "bron_privacyveld" } } }));
+  await toon(page, "intro en aftiteling fout");
+  const kaart = page.getByTestId("jelly-intro-aftiteling");
+  await expect(kaart).toHaveAttribute("data-staat", "fout");
+  await expect(kaart).not.toContainText(/\d\s*%|· gemeten/);
+  await page.unroute(items);
+  await page.route(items, (r) => r.fulfill({ json: antwoord("segment_coverage", new Date(nu.getTime() - 20 * 60_000).toISOString()) }));
+  await toon(page, "intro en aftiteling verouderd");
+  await expect(kaart).toHaveAttribute("data-staat", "verouderd");
+  await expect(kaart).toContainText("Laatst bekend");
+  await expect(kaart.getByTestId("ia-status")).toContainText("Verouderd");
+  await expect(kaart).not.toContainText("· gemeten");
 });

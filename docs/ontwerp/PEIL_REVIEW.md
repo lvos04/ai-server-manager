@@ -622,6 +622,29 @@ De verouderde toestand houdt de gedempte tint van Peil (O-03), zoals bij S-G4-32
 Leon* haalde de aanraakdoelcontrole. De browserproef `e2e/38-jelly-kaarten.spec.ts` controleerde op 360, 390, 768 en
 1440 px horizontale overloop en axe voor gevuld, leeg, fout en Beperkt.
 
+## S-G4-38 · Hub-kaart Intro en aftiteling (Jelly Leon) · 6 december 2026
+
+De kaart **Intro en aftiteling (Jelly Leon)** toont dekking, open reviewitems, achterstand met de schatting, laatste
+analyse en status, met de bron *Jelly Leon connector*. De review draaide de volledige Peil-review (`make web-review`)
+op een verse build, met de nagebootste adapterlijst en leesroute en de toestanden gevuld, leeg (module uit), onbekend,
+verouderd en fout.
+
+De eerste meting gaf twee harde bevindingen: de gearceerde schattingsmarkering (T-03) om het getal "≈ 2,5 dagen" haalde
+het tekstcontrast niet (1 op 1 gemeten). De arcering is van de tekst gehaald; het ≈-teken en het woord *geschat* maken
+de schatting herkenbaar, zoals bij de meetkwaliteit in Kosten. De herhaling gaf op 93 schermen en toestanden in 1108
+metingen (320, 360, 390, 768, 1024 en 1440 px, licht en donker) nul harde bevindingen en nul axe-overtredingen.
+
+| Toestand | Metingen | Laagste tekstcontrast | Tekstparen onder 7 op 1 |
+|---|---:|---:|---:|
+| media-jelly-gevuld | 12 | 9,32 op 1 | 0 |
+| media-jelly-leeg | 12 | 9,32 op 1 | 0 |
+| media-jelly-onbekend | 12 | 9,32 op 1 | 0 |
+| media-jelly-fout | 12 | 9,32 op 1 | 0 |
+| media-jelly-verouderd | 12 | 4,56 op 1 | 10 |
+
+De verouderde toestand houdt de gedempte tint van Peil (O-03). De knop *Beoordelen in Jelly Leon* haalde de
+aanraakdoelcontrole. De onafhankelijke ontwerpbeoordeling (R-ONTWERP) staat open.
+
 ## S-P3-160 · Kosten
 
 De review gebruikt de lokale Hub met testgegevens. Voor de grafiek levert de proef een woningdag van

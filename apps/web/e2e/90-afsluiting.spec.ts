@@ -176,7 +176,7 @@ test("kind (O-05): eigen schil Home · Kijken · Zoeken · Ik, geen zijbalk of s
     await expectAccessible(k, `kind 403 ${width}`);
     await k.goto("/media");
     await expect(k.getByTestId("kind-403")).toBeVisible();
-    await expect(k.locator("body")).not.toContainText("Watch Together");
+    await expect(k.locator("body")).not.toContainText(/Watch Together|Intro en aftiteling/);
     await k.getByTestId("kind-nav").getByRole("link", { name: "Kijken" }).click();
     await expect(k.locator("main h1")).toHaveText("Kijken");
     // De API weigert kind zelf ook (de UI is nooit de poortwachter).

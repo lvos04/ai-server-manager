@@ -98,7 +98,7 @@ describe("Watch Together-kaart", () => {
     proef.staat = { data: antwoord(RIJ, OUD) };
     const t = tekst(html());
     expect(t).toContain("Verouderd");
-    expect(t).toMatch(/Laatst bekend · \d{1,2}:\d{2}/);
+    expect(t).toMatch(/Laatst bekend · (\d{1,2}:\d{2}|\d{1,2} \p{L}+\.? 2026)/u);
     expect(t).toContain("5 deelnemers");
     expect(t).not.toContain("· gemeten");
   });

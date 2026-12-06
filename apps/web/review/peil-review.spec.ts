@@ -111,13 +111,15 @@ const SCHERMEN: Scherm[] = [
         if (toestand === "fout") return route.fulfill({ status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen." } });
         const type = new URL(route.request().url()).searchParams.get("type") ?? "";
         const velden: Record<string, Record<string, unknown>> = { watch_together_stats: { active_groups: 2, participants: 5, followers: 1, vpn_participants: 2, external_participants: 1, transcoding_participants: 1, p95_drift_ms_24h: 120, laggard_events_24h: 3, decorator_active: true, decorator_status: "healthy" }, recommender_status: { items: 120 },
-          quality_summary: { bevindingen: 3 }, playback_stats: { actief: 4 }, segment_coverage: { episodes: 80 } };
+          quality_summary: { bevindingen: 3 }, playback_stats: { actief: 4 }, segment_coverage: { id: "o_" + "a".repeat(32), library_id: "o_" + "a".repeat(32), episodes: 80, with_intro: 60, with_outro: 40, with_recap: 5, review_open: 7, backlog: 12, backlog_estimate_days: 2.5, backlog_estimate_kind: "schatting", publication: "shadow", last_run_utc: "2026-12-06T03:00:00Z" } };
         const tijd = new Date(Date.now() - (toestand === "verouderd" ? 20 * 60_000 : 60_000)).toISOString();
         const meting = toestand === "onbekend" ? { status: "unknown", observed_at: null, reason_code: "meettijd_onbekend" } : { status: "healthy", observed_at: tijd, reason_code: null };
         const nul = { ...velden.watch_together_stats, active_groups: 0, participants: 0, followers: 0, vpn_participants: 0, external_participants: 0, transcoding_participants: 0, p95_drift_ms_24h: null };
-        return route.fulfill({ json: { type, items: [toestand === "leeg" && type === "watch_together_stats" ? nul : velden[type]], next_cursor: null, meting } });
+        const items = toestand === "leeg" && type === "segment_coverage" ? [] : [toestand === "leeg" && type === "watch_together_stats" ? nul : velden[type]];
+        return route.fulfill({ json: { type, items, next_cursor: null, meting } });
       });
       await page.reload(); // de eerste lezing liep zonder mock
+      await expect(page.getByTestId("jelly-intro-aftiteling")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
       await expect(page.getByTestId("jelly-watch-together")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
     },
   })),

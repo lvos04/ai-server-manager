@@ -28,6 +28,7 @@ export function JellyKaart({
   observedAt,
   reden,
   leegTekst,
+  bron = "Jelly Leon-plugin",
   children,
 }: {
   id: string;
@@ -39,6 +40,7 @@ export function JellyKaart({
   reden?: ReactNode;
   /** Tekst bij een verse meting zonder activiteit (staat `leeg`). */
   leegTekst?: string;
+  bron?: string;
   children?: ReactNode;
 }) {
   const kopId = `jelly-${id}-titel`;
@@ -77,7 +79,7 @@ export function JellyKaart({
       {grijs && (staat !== "verouderd" || getal === null) ? <p className="sr-only" aria-hidden={staat in BADGE ? true : undefined} data-testid={`jelly-${id}-waarde`}>onbekend</p> : null}
       {staat !== "laden" && staat !== "fout" && reden ? <div className="text-sm">{reden}</div> : null}
       {children}
-      <Freshness bron="Jelly Leon-plugin" label="Bijgewerkt" observedAt={observedAt} verouderd={staat === "verouderd"} />
+      <Freshness bron={bron} label="Bijgewerkt" observedAt={observedAt} verouderd={staat === "verouderd"} />
       <Validatielabel>NIET GEVALIDEERD (echte NAS)</Validatielabel>
     </article>
   );

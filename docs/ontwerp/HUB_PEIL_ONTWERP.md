@@ -918,3 +918,37 @@ geen actieknop. De kindschil heeft geen pad naar dit scherm.
 Op 360 en 390 px staan de aantallen onder het hoofdgetal in één kolom met term links en waarde rechts, en breken
 lange waarden om; op 768 en 1440 px staat de kaart in het raster van de sectie. Licht en donker gebruiken dezelfde
 Peil-tokens; de verouderde toestand gebruikt de gearceerde rand van Verouderd (O-03).
+
+#### Kaart Intro en aftiteling (Jelly Leon) (S-G4-38)
+
+De vijfde kaartplaats krijgt de titel *Intro en aftiteling (Jelly Leon)*, op dezelfde kaartbasis als Watch Together. De
+Hub leest het item `segment_coverage` (per bibliotheek) en telt de bibliotheken samen. Er komen alleen aantallen op de
+kaart: nooit een titel, afleveringsnaam, pad of bibliotheeknaam. Het hoofdgetal is de **dekking intro** in procenten
+(afleveringen met een gedetecteerde intro, naar beneden afgerond, zodat de kaart nooit meer dekking toont dan er is).
+Daaronder staan *Dekking aftiteling*, *Open reviewitems*, *Achterstand* (in bestanden), de *schatting* van die
+achterstand, *Laatste analyse* en *Status*. De bron is *Jelly Leon connector* en *Bijgewerkt* toont de meettijd.
+
+De **schatting** is een bovengrens van de plugin (`backlog_estimate_days`, soort `schatting`). Ze staat altijd als
+"≈ x dagen · geschat" (het ≈-teken en het woord, zoals bij CijferTegel; de arcering T-03 haalde op tekst het contrast niet en is daarom niet gebruikt) en komt nooit als meting door. Levert de plugin geen
+schatting mee (nog niets gemeten) of is de achterstand van een bibliotheek onbekend, dan vervalt dat veld; de Hub
+verzint er geen. Voor een totaal over meer bibliotheken geldt: één bibliotheek met achterstand zonder schatting maakt het
+totaal onvolledig, dus geen schatting.
+
+De knop *Beoordelen in Jelly Leon* is een gewone link (secundaire knopstijl, C-42) naar het veilige https-adres van de
+koppeling, in een nieuw tabblad. De Hub beoordeelt, corrigeert en publiceert niets; de kaart heeft geen schrijvende actie.
+
+| Toestand | Wat de gebruiker ziet |
+| --- | --- |
+| Vers | Dekking intro met "· gemeten", de aantallen eronder, zonder badge en zonder groen. |
+| Leeg (module uit) | "leeg (module uit)" op de plaats van het getal: de plugin meldt in een verse meting geen enkele bibliotheek met analyse. Nooit "0 % dekking" als meting; geen aantallen en geen knop. |
+| Onbekend | Grijs en gestippeld met badge Onbekend, geen getal en nooit groen. Ook zonder pin (de plugin kent de Hub nog niet), zonder meettijd, bij nul afleveringen (geen dekking), bij een deel groter dan het geheel of een ander schattingssoort. |
+| Niet gekoppeld, niet beschikbaar | Zoals bij de andere kaarten. |
+| Verouderd | Laatst bekende aantallen gearceerd met "Laatst bekend · tijd", badge Verouderd en *Status Verouderd*. |
+| Fout | Onbekend-melding met de reden; geen getal. Een antwoord met een titel of adres weigert de Hub. |
+| Laden | Het Peil-laadpatroon. |
+| Kind | Geen pad: een kind krijgt voor `/media` de kindmelding "Dit scherm is niet voor jou" en de leesroute geeft 403. |
+
+Op 360 en 390 px staan de aantallen onder het hoofdgetal in één kolom, term links en waarde rechts, met breken van
+lange waarden; op 768 en 1440 px staat de kaart in het raster van de sectie. Licht en donker gebruiken dezelfde
+Peil-tokens.
+
