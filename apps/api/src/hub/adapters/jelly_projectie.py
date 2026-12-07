@@ -268,9 +268,10 @@ def aantal_of_klein(value: Any) -> int | float | str:
 
 
 def fractie(value: Any) -> int | float:
-    if getal(value) > 1:
+    getal_waarde = getal(value)
+    if getal_waarde > 1:
         raise onjuist()
-    return value
+    return getal_waarde
 
 
 def model(value: Any) -> dict[str, Any]:
