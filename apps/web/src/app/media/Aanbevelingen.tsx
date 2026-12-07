@@ -21,11 +21,11 @@ function Aantal({ term, testid, children }: { term: string; testid: string; chil
   return <div className="flex flex-wrap justify-between gap-x-3" data-testid={testid}><dt className="text-muted-foreground">{term}</dt><dd className="font-semibold">{children}</dd></div>;
 }
 
-/** NDCG@10 met de beste stock-methode erbij; de waarde staat nooit zonder Validatielabel (C-09). */
+/** NDCG@10 met de beste standaardmethode erbij; de waarde staat nooit zonder Validatielabel (C-09). */
 export function EvaluatieRegel({ e, testid = "aa-evaluatie" }: { e: Evaluatie; testid?: string }) {
   return (
     <div className="flex flex-col gap-1" data-testid={testid}>
-      <span className="font-semibold" data-testid={`${testid}-waarde`}>NDCG@10 {twee.format(e.ndcg)} tegenover beste stock {twee.format(e.stock)}</span>
+      <span className="font-semibold" data-testid={`${testid}-waarde`}>NDCG@10 {twee.format(e.ndcg)} tegenover beste standaardmethode {twee.format(e.stock)}</span>
       <span>Claim: {CLAIM_LABEL[e.claim]}</span>
       <Validatielabel>{EVAL_LABEL}</Validatielabel>
     </div>

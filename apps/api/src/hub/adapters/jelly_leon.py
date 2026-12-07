@@ -206,7 +206,7 @@ class Adapter:
 
     def _page(self, route: str, params: dict[str, str | int]) -> dict[str, Any]:
         data = self._get(route, params)
-        projectie.controleer_inhoud(data)
+        projectie.controleer_inhoud(data, soort=str(params.get("type", "")))
         if (
             not isinstance(data.get("items"), list)
             or len(data["items"]) > int(params["limit"])

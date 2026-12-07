@@ -42,7 +42,7 @@ describe("H-1 kaart Aanbevelingen · Jelly Leon", () => {
     expect(t).toMatch(/Laatste herberekening .*0,8 s/);
     expect(t).toMatch(/Bibliotheken zonder volgorde 2/);
     expect(t).toMatch(/Embeddings Uit · bron: geen model/);
-    expect(t).toContain("NDCG@10 0,41 tegenover beste stock 0,35");
+    expect(t).toContain("NDCG@10 0,41 tegenover beste standaardmethode 0,35");
     expect(h).toContain('href="/media/aanbevelingen"');
   });
   it("(d) de evaluatiewaarde draagt altijd het Validatielabel, nooit een kale waarde", () => {
@@ -93,9 +93,15 @@ describe("H-1 kaart Aanbevelingen · Jelly Leon", () => {
     expect(h).toContain('data-staat="fout"');
     expect(tekst(h)).toContain("tr-aa-1");
   });
+  it.each(["the.matrix.1999.1080p.mkv", "breaking_bad.s01e01", "leon"])("model_name %s uit het antwoord is nooit zichtbaar", (naam) => {
+    proef.staat = () => ({ data: lijst("recommender_status", [{ ...STATUS, embeddings: { mode: "on", status: "healthy", model_name: naam } }]) });
+    const t = tekst(kaart());
+    expect(t).toMatch(/Embeddings Aan · bron: onbekend/);
+    expect(t).not.toContain(naam);
+  });
   it("afwijking toont stand en redencode in gewone taal; model nog niet berekend is leeg, geen '0 items'", () => {
     proef.staat = () => ({ data: lijst("recommender_status", [{ ...STATUS, status: "degraded", reason_code: "provider_order_not_first" }]) });
-    expect(tekst(kaart())).toMatch(/Stand van het model Beperkt.*Similar-aanbieders/);
+    expect(tekst(kaart())).toMatch(/Stand van het model Beperkt.*aanbieders van vergelijkbare titels/);
     expect(aanbevelingWeergave(lijst("recommender_status", [{ ...STATUS, model: { ...STATUS.model, items: 0, trained_at: null }, last_evaluation: null }]), undefined, false, NU, false)).toMatchObject({ staat: "leeg", waarde: null });
   });
   it("zonder meettijd: onbekend, ook met een getal in het antwoord", () => {

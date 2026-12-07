@@ -33,13 +33,13 @@ function Historie({ runs, bijgewerkt }: { runs: Evaluatie[]; bijgewerkt: string 
   const punten: Punt[] = runs.map((e) => ({ t: Date.parse(e.klaar), ndcg: e.ndcg, stock: e.stock }));
   const tekst = (p: Punt) => {
     const e = runs.find((r) => Date.parse(r.klaar) === p.t);
-    return e ? `NDCG@10 ${twee.format(e.ndcg)}, beste stock ${twee.format(e.stock)}, ${CLAIM_LABEL[e.claim]}, ${gebruikers(e)}` : "Geen meting";
+    return e ? `NDCG@10 ${twee.format(e.ndcg)}, beste standaardmethode ${twee.format(e.stock)}, ${CLAIM_LABEL[e.claim]}, ${gebruikers(e)}` : "Geen meting";
   };
   return (
     <div className="flex flex-col gap-2">
       <LineChart
         titel="Offline-evaluatie NDCG@10 per run"
-        reeksen={[{ key: "ndcg", label: "Jelly Leon", kleur: "var(--chart-1)" }, { key: "stock", label: "Beste stock", kleur: "var(--chart-2)" }]}
+        reeksen={[{ key: "ndcg", label: "Jelly Leon", kleur: "var(--chart-1)" }, { key: "stock", label: "Beste standaardmethode", kleur: "var(--chart-2)" }]}
         punten={punten}
         eenheid="NDCG@10"
         domein={[0, 1]}

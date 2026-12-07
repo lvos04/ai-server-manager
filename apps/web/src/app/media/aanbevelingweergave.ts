@@ -8,7 +8,7 @@ export const MODULE_UIT_TEKST = "Aanbevelingen staan uit in Jelly Leon (module u
 export const EVAL_LABEL = "NIET GEVALIDEERD (echte NAS)";
 
 export const CLAIM_LABEL: Record<string, string> = {
-  aantoonbaar_beter: "aantoonbaar beter dan de beste stock-methode",
+  aantoonbaar_beter: "aantoonbaar beter dan de beste standaardmethode",
   beter_dan_standaardinstelling: "beter dan de standaardinstelling",
   functioneel_synthetisch: "alleen functioneel getest (synthetisch)",
   niet_aangetoond: "niet aangetoond",
@@ -19,7 +19,7 @@ export const REDEN_UITLEG: Record<string, string> = {
   orphan_surge: "Veel feedback verwijst naar items die uit de bibliotheek zijn; Jelly Leon bevriest het koppelen tot een mens kijkt.",
   rebuild_failed: "De laatste herberekening van het model is mislukt; het vorige model blijft in gebruik.",
   rebuild_not_allowed: "Een herberekening staat klaar maar mag nu niet: er is een kijksessie of transcode, of het budget is op.",
-  provider_order_not_first: "In minstens één bibliotheek staat de Jelly Leon-aanbieder niet vooraan in de volgorde van Similar-aanbieders.",
+  provider_order_not_first: "In minstens één bibliotheek staat de Jelly Leon-aanbieder niet vooraan in de volgorde van aanbieders van vergelijkbare titels.",
 };
 export const redenUitleg = (code: string | null) => (code === null ? null : Object.hasOwn(REDEN_UITLEG, code) ? REDEN_UITLEG[code]! : "Onbekende redencode van de plugin.");
 
@@ -27,7 +27,6 @@ const heel = (v: unknown): v is number => typeof v === "number" && Number.isInte
 const fractie = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 const iso = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
 const EVAL_ID = /^eval-\d{14}-[0-9a-f]{8}$/;
-const MODEL_NAAM = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 export interface Evaluatie {
   runId: string;
@@ -72,13 +71,12 @@ function waarden(a: JellyItems): AanbevelingWaarden | null {
   if (m.last_rebuild_ms !== null && m.last_rebuild_ms !== undefined && !heel(m.last_rebuild_ms)) return null;
   if ((em.mode !== "off" && em.mode !== "on") || typeof r.status !== "string" || !Object.hasOwn(STAND_LABEL, r.status)) return null;
   if (r.reason_code !== null && r.reason_code !== undefined && typeof r.reason_code !== "string") return null;
-  const naam = em.model_name;
-  if (naam !== null && naam !== undefined && (typeof naam !== "string" || !MODEL_NAAM.test(naam))) return null;
+  const naam = em.model_name; // de plugin levert altijd null; een andere waarde wordt nooit getoond
   const laatste = r.last_evaluation === null || r.last_evaluation === undefined ? null : evaluatie(r.last_evaluation);
   if (laatste === null && r.last_evaluation !== null && r.last_evaluation !== undefined) return null;
   return {
     items: m.items, berekend: (m.trained_at as string | null) ?? null, duurMs: (m.last_rebuild_ms as number | null | undefined) ?? null,
-    zonderVolgorde: r.libraries_without_order, embeddings: { aan: em.mode === "on", bron: typeof naam === "string" ? naam : "geen model" },
+    zonderVolgorde: r.libraries_without_order, embeddings: { aan: em.mode === "on", bron: naam === null || naam === undefined ? "geen model" : "onbekend" },
     stand: r.status, reden: (r.reason_code as string | null | undefined) ?? null, laatste,
   };
 }

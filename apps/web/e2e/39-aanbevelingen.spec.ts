@@ -40,7 +40,7 @@ test("H-1: kaart gevuld met items, herberekening, bibliotheken zonder volgorde, 
   await expect(k.getByTestId("jelly-aanbevelingen-waarde")).toContainText("120 items in het model · gemeten");
   await expect(k.getByTestId("aa-zonder-volgorde")).toContainText("2");
   await expect(k.getByTestId("aa-embeddings")).toContainText("Uit · bron: geen model");
-  await expect(k.getByTestId("aa-evaluatie")).toContainText("NDCG@10 0,41 tegenover beste stock 0,35");
+  await expect(k.getByTestId("aa-evaluatie")).toContainText("NDCG@10 0,41 tegenover beste standaardmethode 0,35");
   await expect(k.getByTestId("aa-evaluatie")).toContainText("NIET GEVALIDEERD (echte NAS)");
   await expect(k.getByRole("button")).toHaveCount(0);
   await k.getByTestId("aa-details").click();

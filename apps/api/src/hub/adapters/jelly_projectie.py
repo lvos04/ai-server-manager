@@ -195,25 +195,27 @@ def onjuist() -> OutboundError:
 
 
 # (ouder, sleutel) die de plugin echt levert en waar "name" een technische code is, geen naam van iemand of iets.
+# Alleen voor deze itemtypen; `embeddings.model_name` mag alleen `null` zijn (zie `embeddings`).
 TOEGESTANE_SLEUTELS = {("embeddings", "model_name"), ("baseline_best", "name")}
+SLEUTELTYPEN = {"recommender_status", "recommender_evaluation"}
 
 
-def controleer_inhoud(value: Any, depth: int = 0, ouder: str = "") -> None:
+def controleer_inhoud(value: Any, depth: int = 0, ouder: str = "", soort: str = "") -> None:
     if depth > 24:
         raise onjuist()
     if isinstance(value, dict):
         for key, child in value.items():
-            if (ouder, key) in TOEGESTANE_SLEUTELS:
-                controleer_inhoud(child, depth + 1, key)
+            if soort in SLEUTELTYPEN and (ouder, key) in TOEGESTANE_SLEUTELS:
+                controleer_inhoud(child, depth + 1, key, soort)
                 continue
             woorden = re.sub(r"([a-z])([A-Z])", r"\1_\2", key).lower()
             delen = re.findall(r"[a-z0-9]+", woorden)
             if GEVOELIG.intersection(delen) or "".join(delen).endswith(SAMENGESTELD):
                 raise OutboundError("bron_privacyveld")
-            controleer_inhoud(child, depth + 1, key)
+            controleer_inhoud(child, depth + 1, key, soort)
     elif isinstance(value, list):
         for entry in value:
-            controleer_inhoud(entry, depth + 1, ouder)
+            controleer_inhoud(entry, depth + 1, ouder, soort)
     elif isinstance(value, str):
         if "/" in value or "\\" in value:
             raise OutboundError("bron_privacyveld")
@@ -255,7 +257,6 @@ def getal(value: Any, *, negatief: bool = False) -> int | float:
     return value
 
 
-MODEL_NAAM = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 CLAIMS = {"aantoonbaar_beter", "beter_dan_standaardinstelling", "functioneel_synthetisch", "niet_aangetoond"}
 
 
@@ -290,10 +291,9 @@ def embeddings(value: Any) -> dict[str, Any]:
         raise onjuist()
     if value.get("status") not in {"off", "healthy", "degraded", "down", "unknown"}:
         raise onjuist()
-    naam = value.get("model_name")
-    if naam is not None and not (isinstance(naam, str) and MODEL_NAAM.fullmatch(naam)):
+    if value.get("model_name") is not None:  # de plugin levert altijd null; geen open tekst doorlaten
         raise onjuist()
-    return {"mode": value["mode"], "status": value["status"], "model_name": naam}
+    return {"mode": value["mode"], "status": value["status"], "model_name": None}
 
 
 def evaluatie(value: Any) -> dict[str, Any] | None:

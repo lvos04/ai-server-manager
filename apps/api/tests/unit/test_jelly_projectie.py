@@ -268,7 +268,7 @@ STATUS = {
 
 
 def test_aanbevelingenstatus_van_de_echte_plugin_komt_door_zonder_bibliotheken() -> None:
-    projectie.controleer_inhoud({"items": [STATUS]})  # model_name en baseline_best.name zijn codes, geen namen
+    projectie.controleer_inhoud({"items": [STATUS]}, soort="recommender_status")  # model_name en baseline_best.name zijn codes, geen namen
     uit = projectie.projecteer(STATUS, "recommender_status")
     assert uit["id"] == "recommendations" and uit["libraries_without_order"] == 2
     assert uit["model"]["users_warm"] == "lt_3" and uit["model"]["items"] == 120
@@ -290,6 +290,9 @@ def test_aanbevelingen_zonder_evaluatie_blijft_null() -> None:
         {"reason_code": "Films van Leon"},
         {"embeddings": {"mode": "Leon", "status": "off"}},
         {"embeddings": {"mode": "on", "status": "healthy", "model_name": "Films van Leon"}},
+        {"embeddings": {"mode": "on", "status": "healthy", "model_name": "the.matrix.1999.1080p.mkv"}},
+        {"embeddings": {"mode": "on", "status": "healthy", "model_name": "breaking_bad.s01e01"}},
+        {"embeddings": {"mode": "on", "status": "healthy", "model_name": "leon"}},
         {"model": {"items": "veel"}},
         {"last_evaluation": {**STATUS["last_evaluation"], "claim": "gewoon top"}},
         {"last_evaluation": {**STATUS["last_evaluation"], "ndcg10": 7}},
@@ -321,3 +324,8 @@ def test_evaluatierun_van_de_echte_plugin() -> None:
             projectie.projecteer({**rij, **slecht}, "recommender_evaluation")
     with pytest.raises(OutboundError, match="bron_privacyveld"):
         projectie.controleer_inhoud({"items": [{**rij, "user_id": "x"}]})
+
+
+def test_sleuteluitzondering_geldt_alleen_voor_recommender_typen() -> None:
+    with pytest.raises(OutboundError, match="bron_privacyveld"):
+        projectie.controleer_inhoud({"items": [STATUS]}, soort="quality_summary")

@@ -1060,7 +1060,7 @@ H-2 is de subroute `/media/aanbevelingen`, bereikbaar met een knop op de kaart. 
 **H-1, kaart "Aanbevelingen · Jelly Leon".** Hoofdgetal: *items in het model*. Daaronder: *Laatste herberekening* (tijd en
 duur, of "nog niet berekend"), *Bibliotheken zonder volgorde*, *Embeddings* ("Uit" of "Aan" · bron: modelcode of "geen model"),
 *Stand van het model* (Gezond, Beperkt, Storing of Onbekend, met badge en uitleg van de redencode bij een afwijking) en *Laatste offline-evaluatie*: "NDCG@10 0,41
-tegenover beste stock 0,35", de claim in gewone taal en **altijd** het Validatielabel "NIET GEVALIDEERD (echte NAS)" ernaast.
+tegenover beste standaardmethode 0,35", de claim in gewone taal en **altijd** het Validatielabel "NIET GEVALIDEERD (echte NAS)" ernaast.
 Onderaan een knop *Details Aanbevelingen*, bron, *Bijgewerkt* en het Validatielabel van de kaart.
 
 | Toestand | Wat de gebruiker ziet |
@@ -1077,7 +1077,7 @@ Onderaan een knop *Details Aanbevelingen*, bron, *Bijgewerkt* en het Validatiela
 | Kind | Geen pad: `/media` toont de kindmelding en de leesroute geeft 403. |
 
 **H-2, scherm "Aanbevelingen (Jelly Leon)".** Van boven naar onder: de toestand en een samenvattende zin; *Evaluatiehistorie* als
-Lijngrafiek (C-32, laatste 20 runs, twee reeksen *Jelly Leon* en *Beste stock*, domein 0 tot 1, "Toon als tabel" en per punt
+Lijngrafiek (C-32, laatste 20 runs, twee reeksen *Jelly Leon* en *Beste standaardmethode*, domein 0 tot 1, "Toon als tabel" en per punt
 claim en gebruikersbucket) met het Validatielabel; *Redencodes* als definitielijst met de vier codes in gewone taal en de nu
 actieve gemarkeerd; *Back-updekking* als DekkingsMatrix (cel = symbool plus woord Ja, Nee, Onbekend): migratiekopie van de
 aanbevelingsgegevens (uit het item `backups`) en back-up via de Hub (B12), die onbekend blijft zolang de Hub die dekking niet
