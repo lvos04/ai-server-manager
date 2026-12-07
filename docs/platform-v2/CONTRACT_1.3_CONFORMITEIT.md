@@ -143,7 +143,7 @@ contract passen opnieuw bekijken bij P2 (C03); interop-test voor `POST /api/v1/s
 ADR-nummer pas kiezen na `git pull --rebase` (C05, werkwijze); bouwplan B03 "H-ITEMDETAILS" en `UG-WEB-<n>` (C07, NU);
 I01 stap 3 zonder shellopdrachten (`app.gpu_choices` + bewijsrecord D08, C08, NU); vervolgpunten Peil-review Hub-UI
 (C11); Δ-HUB-2 uit B03 hoofdstuk 18 (inventaris C12): de eventtypes van B03 §10.10 in de B09-incidenten en de
-mediakaart, en de Hub-kaarten van F1–F6 met ontwerpstap en ontwerpreview (P4).
+mediakaart, en de Hub-kaarten van F1–F6 met ontwerpstap en ontwerpreview (P4). Status Δ-HUB-2: Bezig. De Hub-baan Jelly Leon (S-G4-32 t/m S-G4-38 en de afsluiting S-G4-35) is Sim-getest; Hub tegen de echte NAS NIET GEVALIDEERD (NAS).
 
 ---
 

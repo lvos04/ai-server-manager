@@ -1,5 +1,6 @@
 """Van beheer via de lokale TLS-plugin tot de blijvende event-inbox."""
 
+import re
 import secrets
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from sqlalchemy import Text, cast, func, select, text
 
 from hub import outbound
 from hub.adapters import jelly_leon
+from hub.adapters import jelly_projectie as projectie
 from hub.catalog.discovery import discover
 from hub.inventory.collector import CollectResult, KindResult
 from hub.inventory.store import save_run
@@ -568,3 +570,76 @@ def test_kwaliteit_samenvatting_bevinding_en_bewijs_zonder_privacyvelden(admin: 
     assert bewijs["windows"] == [{"start_s": 10, "end_s": 12.5}] and bewijs["detector"]["name"] == "quality.1"
     assert set(bewijs) == {"id", "finding_id", "observed_at", "windows", "measurements", "detector", "verification"}
     assert admin.get(pad + "/jelly-leon/evidence/ongeldig").status_code == 422
+
+
+# S-G4-35: schemacontrole over alle leesroutes; de lijst is bewust los van het filter van de adapter.
+VERBODEN_SLEUTELS = {
+    "title", "titel", "name", "naam", "path", "pad", "filename", "bestandsnaam", "filepath", "username", "gebruiker",
+    "device_name", "apparaatnaam", "address", "adres", "ip", "hostname", "url", "uri", "image", "thumbnail", "poster",
+}  # fmt: skip
+
+
+def privacyschema(waarde: Any, pad: str = "") -> None:
+    """Faalt (AssertionError) bij een verboden sleutel of een tekst die op pad, adres of beeld lijkt."""
+    if isinstance(waarde, dict):
+        for sleutel, kind in waarde.items():
+            if pad == "/detector" and sleutel == "name":  # vaste detectorcode (allowlist), geen naam van iets of iemand
+                continue
+            assert sleutel.lower() not in VERBODEN_SLEUTELS, f"verboden veld {pad}/{sleutel}"
+            privacyschema(kind, f"{pad}/{sleutel}")
+    elif isinstance(waarde, list):
+        for kind in waarde:
+            privacyschema(kind, pad)
+    elif isinstance(waarde, str):
+        assert not any(t in waarde for t in ("/", "\\", "://", "data:image")), f"pad, adres of beeld in {pad}"
+        assert not re.search(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", waarde), f"IP-adres in {pad}"
+
+
+def _leesrij(soort: str, nu: str) -> dict[str, Any]:
+    """Geldige pluginrij met alle toegelaten velden, plus een onbekend veld dat de projectie moet laten vallen."""
+    if soort == "recommender_evaluation":
+        return {
+            "id": "eval-20261206120000-0a1b2c3d", "run_id": "eval-20261206120000-0a1b2c3d", "dataset": "local_holdout",
+            "observed_at": nu, "finished_at": nu, "ndcg10": 0.41, "recall10": 0.3, "users": "lt_3",
+            "baseline_best": {"name": "pop", "ndcg10": 0.35}, "claim": "niet_aangetoond", "onbekend_extra": 99,
+        }  # fmt: skip
+    rij: dict[str, Any] = {"id": "o_" + "e" * 32, "observed_at": nu, "onbekend_extra": 99}
+    rij.update(dict.fromkeys(projectie.GETALLEN[soort], 1))
+    for (s, veld), waarden in projectie.VASTE_WAARDEN.items():
+        if s == soort:
+            rij[veld] = sorted(waarden)[0]
+    return rij
+
+
+def test_privacyschema_alle_leesroutes_geen_titel_naam_pad_adres_of_beeld(admin: Any, sim: Sim) -> None:
+    nu = iso(utcnow())
+    sim.soorten = set(projectie.GETALLEN)
+    pad = sim.koppel(admin)
+    # Het item bepaalt de pluginrij; alle itemtypen van de leesroute gaan een keer door de adapter.
+    for soort in sorted(projectie.GETALLEN):
+        sim.data = _leesrij(soort, nu)
+        antwoord = admin.get(pad + f"/jelly-leon/items?type={soort}")
+        assert antwoord.status_code == 200, (soort, antwoord.text)
+        assert antwoord.json()["items"], soort
+        assert "onbekend_extra" not in antwoord.text
+        privacyschema(antwoord.json())
+    fid = "o_" + "b" * 32
+    for antwoord in (admin.get(pad + f"/jelly-leon/evidence/{fid}"), admin.get(pad + "/jelly-leon/bibliotheek")):
+        assert antwoord.status_code == 200
+        privacyschema(antwoord.json())
+
+
+def test_privacyschema_faalt_op_een_title_en_de_adapter_blokkeert_hem(admin: Any, sim: Sim) -> None:
+    """Negatief (c), eenmaal rood: de controle faalt op een nepantwoord met `title`; de adapter laat het nooit door."""
+    sim.soorten = {"watch_together_stats", "segment_coverage"}
+    nu = iso(utcnow())
+    for fout in ({"items": [{"id": "x", "title": "verboden-proefwaarde"}]}, {"items": [{"pad": "/media/film.mkv"}]},
+                 {"items": [{"id": "http://192.0.2.1/x"}]}, {"items": [{"id": "10.1.2.3"}]}):  # fmt: skip
+        with pytest.raises(AssertionError):
+            privacyschema(fout)
+    pad = sim.koppel(admin)
+    for soort in sim.soorten:
+        sim.data = {**_leesrij(soort, nu), "title": "verboden-proefwaarde"}
+        antwoord = admin.get(pad + f"/jelly-leon/items?type={soort}")
+        assert antwoord.status_code == 502 and antwoord.json()["details"]["reason"] == "bron_privacyveld"
+        assert "verboden-proefwaarde" not in antwoord.text

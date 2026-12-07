@@ -210,6 +210,35 @@ test("kind (O-05): eigen schil Home · Kijken · Zoeken · Ik, geen zijbalk of s
   }
 });
 
+test("kind (S-G4-35, negatief b): geen enkele Jelly Leon-kaart, link of subroute zichtbaar of bereikbaar, op elke breedte; de API geeft 403", async ({ browser }) => {
+  const basis = "/api/v1/adapterkoppelingen/00000000-0000-4000-8000-000000000000/jelly-leon";
+  for (const width of [360, 390, 768, 1440]) {
+    const ctx = await browser.newContext({ storageState: undefined, viewport: { width, height: 900 } });
+    const k = await ctx.newPage();
+    await k.goto("/inloggen");
+    await k.getByLabel("Gebruikersnaam").fill(KIND.username);
+    await k.getByLabel("Wachtwoord").fill(KIND.password);
+    await k.getByRole("button", { name: "Inloggen" }).click();
+    await expect(k.getByTestId("kind-home")).toBeVisible();
+    for (const pad of ["/media", "/media/aanbevelingen", "/media/apparaten"]) {
+      await k.goto(pad);
+      await expect(k.getByTestId("kind-403")).toContainText("Dit scherm is niet voor jou");
+      await expect(k.getByTestId("media-jelly")).toHaveCount(0);
+      await expect(k.locator('[data-testid^="jelly-"]')).toHaveCount(0);
+      await expect(k.locator('a[href^="/media"]')).toHaveCount(0);
+      await expect(k.locator("body")).not.toContainText(/Jelly Leon|Watch Together|Mediakwaliteit|GPU-banen|Aanbevelingen|Direct Play|Intro en aftiteling/);
+    }
+    const statussen = await k.evaluate(async (b) => {
+      const routes = ["watch_together_stats", "recommender_status", "recommender_evaluation", "quality_summary", "quality_finding", "device", "playback_stats", "gpu_lane", "segment_coverage"]
+        .map((t) => `${b}/items?type=${t}`);
+      routes.push(`${b}/evidence/o_${"b".repeat(32)}`, `${b}/bibliotheek`, "/api/v1/adapterkoppelingen/jelly-leon/registraties");
+      return Promise.all(routes.map(async (u) => (await fetch(u)).status));
+    }, basis);
+    expect(statussen.every((s) => s === 403)).toBe(true);
+    await ctx.close();
+  }
+});
+
 test("diensten: intrekken pas na het typen van de app-id; daarna ‘Ingetrokken’ (neutraal)", async ({ page }) => {
   await page.goto("/instellingen/diensten");
   await ready(page);

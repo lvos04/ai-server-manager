@@ -1058,7 +1058,7 @@ H-2 is de subroute `/media/aanbevelingen`, bereikbaar met een knop op de kaart. 
 `lt_3`, de bibliotheek-ID's en de providervolgorde per bibliotheek gaan **niet** door de projectie.
 
 **H-1, kaart "Aanbevelingen · Jelly Leon".** Hoofdgetal: *items in het model*. Daaronder: *Laatste herberekening* (tijd en
-duur, of "nog niet berekend"), *Bibliotheken zonder volgorde*, *Embeddings* ("Uit" of "Aan" · bron: modelcode of "geen model"),
+duur, of "nog niet berekend"), *Bibliotheken zonder volgorde*, *Embeddings* ("Uit" of "Aan" · bron: "geen model", of "onbekend" bij een andere waarde; nooit een modelcode),
 *Stand van het model* (Gezond, Beperkt, Storing of Onbekend, met badge en uitleg van de redencode bij een afwijking) en *Laatste offline-evaluatie*: "NDCG@10 0,41
 tegenover beste standaardmethode 0,35", de claim in gewone taal en **altijd** het Validatielabel "NIET GEVALIDEERD (echte NAS)" ernaast.
 Onderaan een knop *Details Aanbevelingen*, bron, *Bijgewerkt* en het Validatielabel van de kaart.
@@ -1089,3 +1089,21 @@ Op 320 en 360 px staan de aantallen in één kolom met term links en waarde rech
 dekkingsmatrix wordt daaronder een kaartenlijst (geen horizontaal scrollen). Op 768 px staan de kaarten twee naast elkaar en
 vanaf 1440 px drie; de grafiek beslaat de volle breedte. Licht en donker gebruiken dezelfde Peil-tokens; Verouderd gebruikt de
 gearceerde rand. Aanraakdoelen zijn minstens 44 px.
+
+#### Afsluitende ontwerpbeoordeling sectie Jelly Leon (S-G4-35)
+
+Beoordeeld: alle zes kaartplaatsen van de sectie samen (de vijf B03-kaarten, waarvan Afspelen en GPU-banen twee plaatsen
+vullen; ondertitels hoort bij P5 en ontbreekt met opzet) op 360, 390, 768 en 1440 px, licht en donker, op de Peil-review
+van de gebouwde Hub. Oordeel: **geen bijsturing nodig**, geen nieuwe kaarten en geen Peil-wijziging.
+
+- **Volgorde:** Watch Together, Aanbevelingen, Mediakwaliteit, Afspelen, Intro en aftiteling, GPU-banen, dan de knop
+  *Apparaten (Jelly Leon)*. Eerst wat live gebeurt, dan het model en de kwaliteit, dan afspelen en hardware. De e2e-test
+  legt deze volgorde vast.
+- **Dichtheid:** elke kaart heeft hetzelfde bouwpatroon (hoofdgetal, termen links en waarden rechts, bron, bijgewerkt,
+  Validatielabel). Op 360 en 390 px staan de kaarten in één kolom (lang, maar zonder horizontaal scrollen); op 768 px
+  twee naast elkaar en op 1440 px drie.
+- **Lege ruimte:** de kaarten in een rij zijn even hoog, dus op 768 px staat onder Watch Together en GPU-banen wat wit.
+  Dat is bewust: gelijke rijen lezen rustiger dan wisselende hoogtes. Op 1440 px is de onderste rij korter dan de
+  bovenste; dat is acceptabel.
+- **Licht en donker:** dezelfde Peil-tokens; geen contrast-, focus- of axe-bevinding.
+- **Embeddings (vervolgpunt S-G4-34):** de kaart toont "geen model" of "onbekend", nooit een modelcode.
