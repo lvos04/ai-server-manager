@@ -188,6 +188,15 @@ test("kind (O-05): eigen schil Home · Kijken · Zoeken · Ik, geen zijbalk of s
       return [(await fetch(`${basis}/items?type=quality_summary`)).status, (await fetch(`${basis}/items?type=quality_finding`)).status, (await fetch(`${basis}/evidence/o_${"b".repeat(32)}`)).status];
     });
     expect(kwaliteit).toEqual([403, 403, 403]);
+    // S-G4-37 (b): ook Apparaten, Afspelen en GPU-banen: kinderschil-403 op het scherm en 403 op de API.
+    await k.goto("/media/apparaten");
+    await expect(k.getByTestId("kind-403")).toBeVisible();
+    await expect(k.locator("body")).not.toContainText(/Apparaten \(Jelly Leon\)|GPU-banen|Direct Play/);
+    const apparaten = await k.evaluate(async () => {
+      const basis = "/api/v1/adapterkoppelingen/00000000-0000-4000-8000-000000000000/jelly-leon";
+      return Promise.all(["device", "playback_stats", "gpu_lane"].map(async (t) => (await fetch(`${basis}/items?type=${t}`)).status));
+    });
+    expect(apparaten).toEqual([403, 403, 403]);
     await ctx.close();
   }
 });

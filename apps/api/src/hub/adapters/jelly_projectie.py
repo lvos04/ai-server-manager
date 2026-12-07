@@ -26,9 +26,9 @@ TELLINGEN = {
     "subtitle_translation": "revision score",
     "quality_summary": "bevindingen onderdrukt scans files_known",
     "quality_finding": "",
-    "device": "sessies",
+    "device": "devices inactive",
     "playback_stats": "sessies actief direct_play direct_stream transcodes hardware_transcodes",
-    "gpu_lane": "running slots",
+    "gpu_lane": "live mediaguard capaciteit",
     "segment_coverage": "episodes with_intro with_outro with_recap review_open backlog backlog_estimate_days",
     "segment_review": "count review_open",
     "backups": "opslag_bytes migratiekopieen",
@@ -37,7 +37,6 @@ GETALLEN = {kind: frozenset(names.split()) for kind, names in TELLINGEN.items()}
 VLAGGEN = {
     "watch_together_stats": {"decorator_active"},
     "quality_finding": {"onderdrukt", "has_evidence"},
-    "gpu_lane": {"paused"},
 }
 GENESTE_TELLINGEN = {
     ("quality_summary", "open"): {"hoog", "middel", "aanwijzing", "onbekend"},
@@ -53,7 +52,20 @@ VASTE_WAARDEN = {
     ("quality_finding", "severity"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("subtitle_translation", "origin"): {"machine_translation", "sync_copy"},
     ("backups", "dekking"): {"onbekend"},
+    ("gpu_lane", "stand"): {"ok", "full", "unknown"},
+    ("gpu_lane", "topologie"): {"two_gpu", "a310_only", "uhd770_only", "single_other", "none", "onbekend"},
 }
+# B03-069: apparaatklasse, rol en venster zijn vaste woorden; nooit een naam of vrije tekst van een apparaat.
+for _soort in ("device", "playback_stats"):
+    VASTE_WAARDEN[(_soort, "device_class")] = {"tv", "browser", "mobile", "desktop", "other", "unknown"}
+    VASTE_WAARDEN[(_soort, "role")] = {
+        "jelly_leon_web",
+        "jelly_leon_app",
+        "official_app_serverweb",
+        "stock_native",
+        "unknown",
+    }
+VASTE_WAARDEN[("playback_stats", "window")] = {"24h"}
 TIJDEN = {
     "created_at",
     "updated_at",
@@ -73,6 +85,7 @@ OPAQUE = re.compile(r"(?:o_[0-9a-f]{32}|(?:f|scan)-[0-9]{1,19}|[0-9a-f]{8}(?:-[0
 VASTE_IDS = {
     "watch_together_stats": {"watch_together_stats"},
     "playback_stats": {"laatste_24u"},
+    "gpu_lane": {"a310_class", "uhd770_class", "gpu", "cpu"},
     "quality_summary": {"totaal"},
     "backups": {"core", "quality", "devices", "segments", "subtitles", "recommendations", "watchtogether"},
 }

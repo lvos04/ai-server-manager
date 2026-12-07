@@ -1258,5 +1258,25 @@
     "opmerking": "deel Hub-UI; de kwaliteitscontrole van de plugin zelf valt buiten dit werk.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-06"
+  },
+  {
+    "id": "B03-069",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware)",
+    "bewijs": "S-G4-37 (deel Hub-weergave: kaarten Jelly Leon · Afspelen en GPU-banen, scherm Apparaten): apps/web/tests/unit/afspelen.test.tsx, apps/web/e2e/37-afspelen-apparaten.spec.ts, apps/web/e2e/90-afsluiting.spec.ts (kind), apps/web/review/peil-review.spec.ts (media-jelly-*, media-apparaten-*), apps/api/tests/unit/test_jelly_projectie.py en apps/api/tests/integration/test_jelly_leon.py (test_apparaten_afspelen_en_gpubanen_vaste_woorden_en_nooit_group_by); ontwerp in docs/ontwerp/HUB_PEIL_ONTWERP.md; testbewijs in docs/platform-v2/test-evidence/S-G4-37-afspelen-gpu-apparaten.md.",
+    "blokkade": "GPU-waarden met echte hardware NIET GEVALIDEERD (hardware). NIET GEVALIDEERD (echte NAS): alleen getest met een nagebootste plugin.",
+    "opmerking": "Alleen lezen. De plugin levert 24 uur per apparaatklasse en rol; mislukte starts en momenten GPU's vol over 7 dagen worden niet aangeleverd en staan als niet aangeleverd, nooit als 0. Een ongemeten GPU-baan wordt nooit als gemeten getoond. Geen apparaatnaam, gebruikersnaam of titel; deeplink alleen voor beheerders.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-07"
+  },
+  {
+    "id": "JLT-48",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-G4-37, deel Hub: de adapter vraagt nooit een uitsplitsing per apparaat aan (geen group_by in enig verzoek) en een 403 toont fout met trace_id, niet leeg (apps/api/tests/integration/test_jelly_leon.py, apps/web/tests/unit/afspelen.test.tsx, apps/web/e2e/37-afspelen-apparaten.spec.ts).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): alleen getest met een nagebootste plugin.",
+    "opmerking": "deel Hub; de weigering van group_by=device door de plugin zelf valt buiten dit werk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-07"
   }
 ]

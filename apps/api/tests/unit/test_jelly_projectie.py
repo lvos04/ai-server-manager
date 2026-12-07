@@ -18,9 +18,9 @@ from hub.outbound import OutboundError
         ("subtitle_coverage", "total"),
         ("subtitle_translation", "revision"),
         ("quality_summary", "scans"),
-        ("device", "sessies"),
+        ("device", "devices"),
         ("playback_stats", "direct_play"),
-        ("gpu_lane", "slots"),
+        ("gpu_lane", "capaciteit"),
         ("segment_coverage", "episodes"),
         ("segment_review", "review_open"),
         ("backups", "migratiekopieen"),
@@ -228,3 +228,26 @@ def test_type_en_categorie_alleen_uit_de_plugin() -> None:
     rij = {"id": fid, "type": "the.matrix.1999.mkv", "category": "breaking_bad"}
     smokkel = projectie.projecteer(rij, "quality_finding")
     assert smokkel["type"] is None and smokkel["category"] is None
+
+
+@pytest.mark.parametrize(
+    "soort,veld,waarde",
+    [
+        ("device", "device_class", "Woonkamer-TV"),
+        ("device", "role", "Leon"),
+        ("playback_stats", "window", "7d"),
+        ("gpu_lane", "stand", "gemeten"),
+        ("gpu_lane", "topologie", "Intel A310 van Leon"),
+    ],
+)
+def test_vaste_woorden_voor_apparaat_afspelen_en_gpubaan(soort: str, veld: str, waarde: str) -> None:
+    # B03-069: een naam of vrije tekst in een vast-woordveld maakt het antwoord ongeldig.
+    with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+        projectie.projecteer({veld: waarde}, soort)
+
+
+def test_gpubaan_ongemeten_blijft_null() -> None:
+    rij = {"id": "cpu", "topologie": "none", "live": None, "mediaguard": None, "capaciteit": None, "stand": "unknown"}
+    assert projectie.projecteer(rij, "gpu_lane") == rij
+    with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+        projectie.projecteer({**rij, "id": "Leons-GPU"}, "gpu_lane")

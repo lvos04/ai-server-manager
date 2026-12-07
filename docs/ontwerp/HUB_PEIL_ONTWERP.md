@@ -1000,3 +1000,50 @@ geen link. Er is geen knop, geen formulier en geen verzoek naar MediaGuard of ee
 Op 320 en 360 px staan de aantallen in één kolom met term links en waarde rechts, en de rijen en het paneel breken lange
 waarden om; op 768 en 1440 px beslaat het inbox-paneel de volle rasterbreedte onder de kaarten. Licht en donker gebruiken
 dezelfde Peil-tokens; de verouderde toestand gebruikt de gearceerde rand (O-03).
+
+#### Kaarten Afspelen en GPU-banen en het scherm Apparaten (Jelly Leon) (S-G4-37)
+
+Het ontwerp komt vóór de bouw. Alles is alleen lezen. De hoofdnavigatie van Peil blijft ongewijzigd (besluit van de
+regisseur): H3 is een eigen subroute `/media/apparaten`, bereikbaar met een knop onder de kaarten van de sectie Jelly Leon.
+Het ontwerp volgt het **echte** contract van de plugin (`DeviceItem`, `PlaybackStatsItem`, `GpuLaneItem`): `playback_stats`
+geeft alleen een venster van **24 uur** per apparaatklasse en rol. Cijfers die de plugin niet levert (mislukte starts en
+momenten "GPU's vol" over 7 dagen) staan er daarom als **"niet aangeleverd"**, nooit als 0.
+
+**H1, kaart "Jelly Leon · Afspelen".** Hoofdgetal: het aandeel **Direct Play** over 24 uur (`direct_play` van `sessies`,
+naar beneden afgerond, samengeteld over alle klassen en rollen). Daaronder in één kolom: *Sessies (24 uur)* met het aantal
+actief, *Transcodes (24 uur)*, *Aandeel hardware* (`hardware_transcodes` van `transcodes`; zonder transcodes
+"geen transcodes"), *Mislukte starts (7 dagen)* en *Momenten "GPU's vol" (7 dagen)*, beide "niet aangeleverd". Bron
+*Jelly Leon-plugin*, *Bijgewerkt*, Validatielabel.
+
+| Toestand | Wat de gebruiker ziet |
+| --- | --- |
+| Normaal | "50 % Direct Play (24 uur) · gemeten" met de aantallen. Geen groen, geen badge. |
+| Leeg | "Nog geen afspeelgegevens" (lege lijst, of nul sessies in het venster). Nooit "0 %". |
+| Onbekend | Grijs, gestippeld, badge Onbekend, geen getal. Zonder pin (409): "Jelly Leon nog niet gekoppeld". Ook zonder meettijd of bij een tegenstrijdig antwoord. |
+| Verouderd | Laatst bekende waarde gearceerd met "Laatst bekend · tijd" en badge Verouderd. |
+| Niet beschikbaar (501) | Grijs, badge Niet beschikbaar, "De plugin biedt deze gegevens niet aan." |
+| Fout | Onbekend-melding met de reden en het `trace_id`; een 403 is een fout, nooit leeg. |
+| Laden | Het Peil-laadpatroon. |
+| Kind | Geen pad: `/media` toont de kindmelding en de leesroute geeft 403. |
+
+**H2, kaart "GPU-banen (Jelly Leon)".** Per nodeklasse (A310-klasse, UHD 770-klasse, GPU, CPU) een rij met de naam en het
+label **gemeten** of **ongemeten**. Een baan is alleen *gemeten* met een gemeten capaciteit én een gelezen
+MediaGuard-waarde (`stand` ok of vol); dan staat er "Bezet N van M" (live plus MediaGuard, `vol` bij stand full). Een
+ongemeten baan toont "Bezetting onbekend", nooit een getal of een stand ok. Elke rij heeft *MediaGuard: N* als gelezen
+waarde of **"MediaGuard: onbekend"**. Een tegenstrijdige baan (stand ok of full zonder capaciteit) geldt als ongemeten.
+Is geen enkele baan gemeten, dan is de hele kaart Onbekend. De indeling (`topologie`) staat als vast woord boven de rijen.
+Onder de kaart: "GPU-waarden met echte hardware: NIET GEVALIDEERD (hardware)". De andere toestanden zijn die van H1; leeg is
+"Geen GPU-banen gemeld".
+
+**H3, scherm "Apparaten (Jelly Leon)".** Een lijst per apparaatklasse en rol in `ResponsiveList` (C-34): vanaf 1024 px een
+tabel, daaronder kaartjes met dezelfde velden, geen horizontaal scrollen. Kolommen: *Apparaatklasse*, *Rol*, *Apparaten*,
+*Inactief* en het ondoorzichtige ID (`o_` + 32 hex). Klasse en rol komen uit een vaste lijst; al het andere is "Onbekend" of
+maakt het antwoord onbekend. Er staat **nooit** een apparaatnaam, gebruikersnaam of titel op het scherm en de Hub vraagt
+nooit een uitsplitsing per apparaat (`group_by=device` bestaat niet in de adapter; de plugin antwoordt er 403 op).
+De alleen-lezen knop *Open in Jelly Leon* (https, nieuw tabblad, `noopener noreferrer`) staat **alleen voor een beheerder**;
+een gewone gebruiker ziet de knop en het adres niet. Toestanden: normaal, leeg ("Nog geen apparaten gemeld"), onbekend (pin
+ontbreekt: "Jelly Leon nog niet gekoppeld"), verouderd, niet beschikbaar, fout met `trace_id`, en voor een kind de kindmelding.
+
+Op 320 en 360 px staan de aantallen en rijen in één kolom en breken lange waarden om; op 768 en 1440 px staan de
+kaarten in het raster van de sectie. Aanraakdoelen zijn minstens 44 px (knop *Apparaten (Jelly Leon)*, *Open in Jelly Leon*).
+Licht en donker gebruiken dezelfde Peil-tokens; Verouderd gebruikt de gearceerde rand (O-03).

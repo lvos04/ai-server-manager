@@ -6,8 +6,9 @@ export const JELLY_KAARTEN = [
   { id: "watch-together", titel: "Watch Together", type: "watch_together_stats", veld: "active_groups", eenheid: "actieve groepen" },
   { id: "aanbevelingen", titel: "Aanbevelingen", type: "recommender_status", veld: "items", eenheid: "items in het model" },
   { id: "mediakwaliteit", titel: "Mediakwaliteit", type: "quality_summary", veld: "files_known", eenheid: "open problemen" },
-  { id: "afspelen", titel: "Afspelen en GPU-banen", type: "playback_stats", veld: "actief", eenheid: "actieve sessies" },
+  { id: "afspelen", titel: "Jelly Leon · Afspelen", type: "playback_stats", veld: "sessies", eenheid: "% Direct Play (24 uur)" },
   { id: "intro-aftiteling", titel: "Intro en aftiteling (Jelly Leon)", type: "segment_coverage", veld: "episodes", eenheid: "% dekking intro" },
+  { id: "gpu-banen", titel: "GPU-banen (Jelly Leon)", type: "gpu_lane", veld: "id", eenheid: "banen" },
 ] as const;
 export type JellyKaartDef = (typeof JELLY_KAARTEN)[number];
 

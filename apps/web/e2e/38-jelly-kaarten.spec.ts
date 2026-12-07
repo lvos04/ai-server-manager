@@ -5,7 +5,7 @@ import { expectAccessible, expectNoHorizontalScroll, ready } from "./helpers";
 // Alleen de adapterlijst en de Jelly Leon-leesroute zijn gesimuleerd; sessie, schil en navigatie zijn de echte Hub.
 const lijst = "**/api/v1/adapterkoppelingen?*";
 const items = "**/api/v1/adapterkoppelingen/*/jelly-leon/items?*";
-const KAARTEN = ["watch-together", "aanbevelingen", "mediakwaliteit", "afspelen", "intro-aftiteling"];
+const KAARTEN = ["watch-together", "aanbevelingen", "mediakwaliteit", "afspelen", "intro-aftiteling", "gpu-banen"];
 const verbinding = { status: "unknown", observed_at: null, reason_code: null };
 
 function jelly(gezondheid: { status: string; observed_at: string | null; reason_code: string | null } = verbinding) {
@@ -21,7 +21,8 @@ const COVERAGE = { id: "o_" + "a".repeat(32), library_id: "o_" + "a".repeat(32),
 function antwoord(type: string, observedAt: string | null, status = "healthy", reden: string | null = null) {
   const velden: Record<string, Record<string, unknown>> = {
     watch_together_stats: WT, recommender_status: { items: 120 }, quality_summary: { id: "totaal", observed_at: null, files_known: 10, validation: "niet_gevalideerd_nas", open: { hoog: 2, middel: 1, aanwijzing: 0, onbekend: 0 }, coverage: { level0_pct: 100, level1_pct: 50, level1_5_pct: 20, level2_pct: 10, level3_pct: 0 } },
-    playback_stats: { actief: 4 }, segment_coverage: COVERAGE,
+    playback_stats: { id: "o_" + "d".repeat(32), device_class: "tv", role: "stock_native", window: "24h", sessies: 10, actief: 4, direct_play: 6, direct_stream: 1, transcodes: 3, hardware_transcodes: 1 },
+    gpu_lane: { id: "a310_class", topologie: "two_gpu", live: 1, mediaguard: 0, capaciteit: 3, stand: "ok" }, segment_coverage: COVERAGE,
   };
   return { type, items: [velden[type]], next_cursor: null, meting: { status, observed_at: observedAt, reason_code: reden } };
 }

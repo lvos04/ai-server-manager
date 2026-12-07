@@ -311,6 +311,51 @@ def test_segment_coverage_wordt_gelezen_en_weigert_een_titel(admin: Any, sim: Si
     assert "verboden-proefwaarde" not in response.text
 
 
+def test_apparaten_afspelen_en_gpubanen_vaste_woorden_en_nooit_group_by(admin: Any, app: Any, sim: Sim) -> None:
+    """S-G4-37 (B03-069): echte pluginvorm; geen group_by in elk verzoek; 403 blijft 403; kind ziet niets."""
+    sim.soorten = {"device", "playback_stats", "gpu_lane"}
+    nu = iso(utcnow())
+    sim.data = {
+        "id": "o_" + "c" * 32,
+        "observed_at": nu,
+        "device_class": "tv",
+        "role": "stock_native",
+        "devices": 3,
+        "inactive": 1,
+    }
+    pad = sim.koppel(admin)
+    antwoord = admin.get(pad + "/jelly-leon/items?type=device").json()
+    assert antwoord["items"][0] == {**sim.data}
+    sim.data = {
+        "id": "o_" + "d" * 32, "observed_at": nu, "device_class": "browser", "role": "jelly_leon_web", "window": "24h",
+        "sessies": 5, "actief": 1, "direct_play": 3, "direct_stream": 0, "transcodes": 2, "hardware_transcodes": 1,
+    }  # fmt: skip
+    assert admin.get(pad + "/jelly-leon/items?type=playback_stats").json()["items"][0]["direct_play"] == 3
+    sim.data = {
+        "id": "a310_class", "observed_at": nu, "topologie": "two_gpu", "live": 1, "mediaguard": None,
+        "capaciteit": None,
+        "stand": "unknown",
+    }  # fmt: skip
+    rij = admin.get(pad + "/jelly-leon/items?type=gpu_lane").json()["items"][0]
+    assert rij["capaciteit"] is None and rij["mediaguard"] is None and rij["stand"] == "unknown"
+    # Vrije tekst in een vast-woordveld wordt geweigerd; een apparaatnaam komt er niet door.
+    for veld, waarde in (("topologie", "Woonkamer-TV"), ("stand", "gemeten")):
+        sim.data[veld] = waarde
+        assert admin.get(pad + "/jelly-leon/items?type=gpu_lane").status_code == 502
+    sim.data.update(topologie="two_gpu", stand="ok", device_name="verboden-proefwaarde")
+    assert admin.get(pad + "/jelly-leon/items?type=gpu_lane").json()["details"]["reason"] == "bron_privacyveld"
+    # De adapter vraagt nooit een uitsplitsing per apparaat; ook niet als de beller er zelf om vraagt.
+    admin.get(pad + "/jelly-leon/items?type=device&group_by=device")
+    assert not any("group_by" in p for _, p in sim.plugin.verzoeken)
+    # Een 403 van de plugin blijft 403 (de UI toont "fout", niet leeg).
+    sim.resultaat = Reply(403, {"code": "forbidden", "details": {"reason": "group_by_device"}})
+    assert admin.get(pad + "/jelly-leon/items?type=device").status_code == 403
+    make_user(admin, "apparaatkind", "kind")
+    with login_as(app, "apparaatkind") as kind:
+        for soort in ("device", "playback_stats", "gpu_lane"):
+            assert kind.get(pad + f"/jelly-leon/items?type={soort}").status_code == 403
+
+
 def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> None:
     pad = sim.koppel(admin)
     lees = pad + "/jelly-leon/items?type=backups"

@@ -29,9 +29,9 @@ const bron = () => renderToStaticMarkup(<JellyKaartBron koppeling={JL} kaart={WT
 describe("Jelly Leon-kaart: toestanden", () => {
   beforeEach(() => { proef.staat = {}; });
 
-  it("(a) niet gekoppeld: vijf grijze kaarten met Onbekend, geen getal en geen groen, met link naar Diensten", () => {
+  it("(a) niet gekoppeld: zes grijze kaarten met Onbekend, geen getal en geen groen, met link naar Diensten", () => {
     const html = renderToStaticMarkup(<JellySectie koppelingen={[]} verouderd={false} nu={NU} />);
-    expect(html.match(/data-staat="niet_gekoppeld"/g)).toHaveLength(5);
+    expect(html.match(/data-staat="niet_gekoppeld"/g)).toHaveLength(6);
     expect(html).toContain('href="/instellingen/diensten"');
     expect(html).not.toMatch(/Gezond|· gemeten/);
     expect(tekst(html)).toContain("Niet gekoppeld");
@@ -112,10 +112,10 @@ describe("Jelly Leon-kaart: toestanden", () => {
     expect(kaart(antwoord({}, [{ active_groups: 2 }, { active_groups: 3 }]))).toMatchObject({ staat: "gevuld", waarde: 5 });
   });
 
-  it("gekoppeld: de sectie toont per installatie vijf kaarten en geen verwijzing naar niet-gekoppeld", () => {
+  it("gekoppeld: de sectie toont per installatie zes kaarten en geen verwijzing naar niet-gekoppeld", () => {
     proef.staat = { data: antwoord() };
     const html = renderToStaticMarkup(<JellySectie koppelingen={[JL]} verouderd={false} nu={NU} />);
-    expect(html.match(/data-testid="jelly-[a-z-]+" data-staat/g)).toHaveLength(5);
+    expect(html.match(/data-testid="jelly-[a-z-]+" data-staat/g)).toHaveLength(6);
     expect(tekst(html)).not.toContain("Jelly Leon is niet gekoppeld");
   });
 
