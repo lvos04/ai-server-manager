@@ -20,8 +20,8 @@ TELLINGEN = {
         "active_groups participants followers vpn_participants external_participants "
         "transcoding_participants p95_drift_ms_24h laggard_events_24h"
     ),
-    "recommender_status": "items users_warm users_cold last_rebuild_ms",
-    "recommender_evaluation": "samples users items k",
+    "recommender_status": "libraries_without_order",
+    "recommender_evaluation": "",
     "subtitle_coverage": "total with_nl without_nl unknown",
     "subtitle_translation": "revision score",
     "quality_summary": "bevindingen onderdrukt scans files_known",
@@ -41,7 +41,6 @@ VLAGGEN = {
 GENESTE_TELLINGEN = {
     ("quality_summary", "open"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("quality_summary", "coverage"): {"level0_pct", "level1_pct", "level1_5_pct", "level2_pct", "level3_pct"},
-    ("recommender_status", "model"): {"items", "users_warm", "users_cold", "last_rebuild_ms", "pss_delta_mib"},
 }
 VASTE_WAARDEN = {
     ("recommender_status", "status"): {"healthy", "degraded", "down", "unknown"},
@@ -75,11 +74,13 @@ TIJDEN = {
     "laatste_scan",
     "laatste_migratiekopie",
     "last_run_utc",
+    "finished_at",
     "first_seen_at",
     "last_seen_at",
     "start_utc",
     "end_utc",
 }
+EVAL_ID = re.compile(r"eval-[0-9]{14}-[0-9a-f]{8}")
 IDS = {"id", "finding_id", "evidence_id", "library_id", "translation_id", "series_id", "run_id"}
 OPAQUE = re.compile(r"(?:o_[0-9a-f]{32}|(?:f|scan)-[0-9]{1,19}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})")
 VASTE_IDS = {
@@ -87,6 +88,7 @@ VASTE_IDS = {
     "playback_stats": {"laatste_24u"},
     "gpu_lane": {"a310_class", "uhd770_class", "gpu", "cpu"},
     "quality_summary": {"totaal"},
+    "recommender_status": {"recommendations"},
     "backups": {"core", "quality", "devices", "segments", "subtitles", "recommendations", "watchtogether"},
 }
 GEVOELIG = {
@@ -171,7 +173,7 @@ EVENT_REDENEN = frozenset(
 
 # Vaste codes van een bevinding (type, categorie, status, dekking, reden): kleine letters, cijfers, punt en streepje.
 CODE = re.compile(r"[a-z0-9][a-z0-9_.]{0,47}")
-CODES = {("quality_finding", k) for k in ("status", "coverage_level", "reason_code")}
+CODES = {("quality_finding", k) for k in ("status", "coverage_level", "reason_code")} | {("recommender_status", "reason_code")}
 # Echte bevindingstypen en categorieën van de plugin (Detectie.cs, Detectie.Niveau3.cs); al het andere wordt null.
 BEVINDING_TYPEN = frozenset(
     {
@@ -192,19 +194,26 @@ def onjuist() -> OutboundError:
     return OutboundError("bron_antwoord_ongeldig")
 
 
-def controleer_inhoud(value: Any, depth: int = 0) -> None:
+# (ouder, sleutel) die de plugin echt levert en waar "name" een technische code is, geen naam van iemand of iets.
+TOEGESTANE_SLEUTELS = {("embeddings", "model_name"), ("baseline_best", "name")}
+
+
+def controleer_inhoud(value: Any, depth: int = 0, ouder: str = "") -> None:
     if depth > 24:
         raise onjuist()
     if isinstance(value, dict):
         for key, child in value.items():
+            if (ouder, key) in TOEGESTANE_SLEUTELS:
+                controleer_inhoud(child, depth + 1, key)
+                continue
             woorden = re.sub(r"([a-z])([A-Z])", r"\1_\2", key).lower()
             delen = re.findall(r"[a-z0-9]+", woorden)
             if GEVOELIG.intersection(delen) or "".join(delen).endswith(SAMENGESTELD):
                 raise OutboundError("bron_privacyveld")
-            controleer_inhoud(child, depth + 1)
+            controleer_inhoud(child, depth + 1, key)
     elif isinstance(value, list):
         for entry in value:
-            controleer_inhoud(entry, depth + 1)
+            controleer_inhoud(entry, depth + 1, ouder)
     elif isinstance(value, str):
         if "/" in value or "\\" in value:
             raise OutboundError("bron_privacyveld")
@@ -246,12 +255,97 @@ def getal(value: Any, *, negatief: bool = False) -> int | float:
     return value
 
 
+MODEL_NAAM = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+CLAIMS = {"aantoonbaar_beter", "beter_dan_standaardinstelling", "functioneel_synthetisch", "niet_aangetoond"}
+
+
+def aantal_of_klein(value: Any) -> int | float | str:
+    """Gebruikersaantal van de plugin: een getal, of `lt_3` als er te weinig zijn om te tonen."""
+    return value if value == "lt_3" else getal(value)
+
+
+def fractie(value: Any) -> int | float:
+    if getal(value) > 1:
+        raise onjuist()
+    return value
+
+
+def model(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise onjuist()
+    out: dict[str, Any] = {}
+    for naam in ("items", "last_rebuild_ms", "pss_delta_mib"):
+        if naam in value:
+            out[naam] = None if value[naam] is None else getal(value[naam], negatief=naam == "pss_delta_mib")
+    for naam in ("users_warm", "users_cold"):
+        if naam in value:
+            out[naam] = None if value[naam] is None else aantal_of_klein(value[naam])
+    if "trained_at" in value:
+        out["trained_at"] = None if value["trained_at"] is None else iso(tijd(value["trained_at"]))
+    return out
+
+
+def embeddings(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or value.get("mode") not in {"off", "on"}:
+        raise onjuist()
+    if value.get("status") not in {"off", "healthy", "degraded", "down", "unknown"}:
+        raise onjuist()
+    naam = value.get("model_name")
+    if naam is not None and not (isinstance(naam, str) and MODEL_NAAM.fullmatch(naam)):
+        raise onjuist()
+    return {"mode": value["mode"], "status": value["status"], "model_name": naam}
+
+
+def evaluatie(value: Any) -> dict[str, Any] | None:
+    """Eén offline-evaluatierun: alleen aggregaten, een vaste claim en een run-ID; nooit een gebruiker of item."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise onjuist()
+    basis = value.get("baseline_best", {}).get("ndcg10") if isinstance(value.get("baseline_best"), dict) else None
+    if not isinstance(value.get("run_id"), str) or not EVAL_ID.fullmatch(value["run_id"]):
+        raise onjuist()
+    if value.get("dataset") != "local_holdout" or value.get("claim") not in CLAIMS:
+        raise onjuist()
+    return {
+        "run_id": value["run_id"],
+        "dataset": "local_holdout",
+        "finished_at": iso(tijd(value.get("finished_at"))),
+        "ndcg10": fractie(value.get("ndcg10")),
+        "recall10": fractie(value.get("recall10")),
+        "baseline_best_ndcg10": fractie(basis if basis is not None else value.get("baseline_best_ndcg10")),
+        "users": aantal_of_klein(value.get("users")),
+        "claim": value["claim"],
+    }
+
+
+GENESTE_PROJECTIES = {
+    ("recommender_status", "model"): model,
+    ("recommender_status", "embeddings"): embeddings,
+    ("recommender_status", "last_evaluation"): evaluatie,
+}
+
+
+def evaluatierij(row: dict[str, Any]) -> dict[str, Any]:
+    uit = evaluatie(row)
+    if uit is None or row.get("id") not in (None, uit["run_id"]):
+        raise onjuist()
+    uit["id"] = uit["run_id"]
+    if row.get("observed_at") is not None:
+        uit["observed_at"] = iso(tijd(row["observed_at"]))
+    return uit
+
+
 def projecteer(row: Any, soort: str) -> dict[str, Any]:
     if not isinstance(row, dict):
         raise onjuist()
+    if soort == "recommender_evaluation":
+        return evaluatierij(row)
     out: dict[str, Any] = {}
     for k, v in row.items():
-        if k in IDS:
+        if (project := GENESTE_PROJECTIES.get((soort, k))) is not None:
+            out[k] = project(v)
+        elif k in IDS:
             if v is not None and (
                 not isinstance(v, str) or not (OPAQUE.fullmatch(v) or (k == "id" and v in VASTE_IDS.get(soort, set())))
             ):

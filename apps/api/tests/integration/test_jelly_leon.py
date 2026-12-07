@@ -356,6 +356,47 @@ def test_apparaten_afspelen_en_gpubanen_vaste_woorden_en_nooit_group_by(admin: A
             assert kind.get(pad + f"/jelly-leon/items?type={soort}").status_code == 403
 
 
+def test_aanbevelingen_status_en_evaluatie_echte_vorm_zonder_titels_en_bibliotheeknamen(admin: Any, app: Any, sim: Sim) -> None:
+    """S-G4-34 (B03-039): pluginvorm; geen evaluatie = null; vreemde velden weg; 401, 501 en kind blijven eerlijk."""
+    sim.soorten = {"recommender_status", "recommender_evaluation", "backups"}
+    nu = iso(utcnow())
+    evaluatie = {
+        "run_id": "eval-20261206120000-0a1b2c3d", "dataset": "local_holdout", "finished_at": nu, "ndcg10": 0.41,
+        "recall10": 0.3, "baseline_best": {"name": "pop", "ndcg10": 0.35}, "users": "lt_3", "claim": "niet_aangetoond",
+    }  # fmt: skip
+    sim.data = {
+        "id": "recommendations", "observed_at": nu, "status": "healthy", "reason_code": None,
+        "model": {"version": "klassiek-1", "trained_at": nu, "items": 120, "users_warm": "lt_3", "users_cold": 4,
+                  "last_rebuild_ms": 800, "pss_delta_mib": None},
+        "embeddings": {"mode": "off", "status": "off", "model_name": None, "model_digest": None, "dim": None, "coverage": None},
+        "provider_order": [{"library_id": "o_" + "a" * 32, "library_kind": "movies", "type": "movie", "first": True}],
+        "libraries_without_order": 0, "last_evaluation": None, "bibliotheken": ["Films van Leon"],
+    }  # fmt: skip
+    pad = sim.koppel(admin)
+    lees = pad + "/jelly-leon/items?type=recommender_status"
+    rij = admin.get(lees).json()["items"][0]
+    assert rij["last_evaluation"] is None and rij["model"]["items"] == 120 and rij["model"]["users_warm"] == "lt_3"
+    assert "Films van Leon" not in str(rij) and "provider_order" not in rij and "bibliotheken" not in rij
+    sim.data = {**evaluatie, "id": evaluatie["run_id"], "observed_at": nu}
+    run = admin.get(pad + "/jelly-leon/items?type=recommender_evaluation").json()["items"][0]
+    assert run["baseline_best_ndcg10"] == 0.35 and run["users"] == "lt_3" and "baseline_best" not in run
+    # Een bibliotheeknaam of titel als sleutel maakt het hele antwoord ongeldig: niets daarvan bereikt de UI.
+    sim.data = {"id": "recommendations", "observed_at": nu, "library_name": "Films van Leon"}
+    fout = admin.get(lees)
+    assert fout.status_code == 502 and fout.json()["details"]["reason"] == "bron_privacyveld"
+    assert "Films van Leon" not in fout.text
+    sim.resultaat = Reply(401, {"code": "unauthorized", "details": {"reason": "not_linked"}})
+    assert admin.get(lees).json()["code"] == "not_linked"
+    sim.resultaat = Reply(501, {"code": "capability_unavailable"})
+    assert admin.get(lees).status_code == 501
+    sim.resultaat = Reply(403, {"code": "forbidden"})
+    assert admin.get(lees).status_code == 403
+    make_user(admin, "aanbevelingkind", "kind")
+    with login_as(app, "aanbevelingkind") as kind:
+        for soort in ("recommender_status", "recommender_evaluation"):
+            assert kind.get(pad + f"/jelly-leon/items?type={soort}").status_code == 403
+
+
 def test_ontbrekende_pin_kind_en_doelbinding(admin: Any, app: Any, sim: Sim) -> None:
     pad = sim.koppel(admin)
     lees = pad + "/jelly-leon/items?type=backups"

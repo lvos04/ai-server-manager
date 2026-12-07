@@ -1047,3 +1047,45 @@ ontbreekt: "Jelly Leon nog niet gekoppeld"), verouderd, niet beschikbaar, fout m
 Op 320 en 360 px staan de aantallen en rijen in één kolom en breken lange waarden om; op 768 en 1440 px staan de
 kaarten in het raster van de sectie. Aanraakdoelen zijn minstens 44 px (knop *Apparaten (Jelly Leon)*, *Open in Jelly Leon*).
 Licht en donker gebruiken dezelfde Peil-tokens; Verouderd gebruikt de gearceerde rand (O-03).
+
+#### Kaart "Aanbevelingen · Jelly Leon" en het scherm Aanbevelingen (S-G4-34)
+
+Het ontwerp komt vóór de bouw en blijft binnen de bestaande Peil-onderdelen (`COMPONENTEN.md`): StatKaart met Versheid en
+Validatielabel (C-05, C-06, C-09), StatusBadge (C-03), CapabilityUnavailable inline (C-12), Lijngrafiek (C-32),
+DekkingsMatrix (C-33) en ResponsieveLijst (C-34). Er komt **geen nieuw onderdeel** bij en geen nieuw hoofdpunt in `nav.ts`:
+H-2 is de subroute `/media/aanbevelingen`, bereikbaar met een knop op de kaart. Alles is alleen lezen. Het ontwerp volgt het
+**echte** contract van de plugin (`recommender_status`, `recommender_evaluation`): kleine gebruikersaantallen staan als
+`lt_3`, de bibliotheek-ID's en de providervolgorde per bibliotheek gaan **niet** door de projectie.
+
+**H-1, kaart "Aanbevelingen · Jelly Leon".** Hoofdgetal: *items in het model*. Daaronder: *Laatste herberekening* (tijd en
+duur, of "nog niet berekend"), *Bibliotheken zonder volgorde*, *Embeddings* ("Uit" of "Aan" · bron: modelcode of "geen model"),
+*Stand van het model* (Gezond, Beperkt, Storing of Onbekend, met badge en uitleg van de redencode bij een afwijking) en *Laatste offline-evaluatie*: "NDCG@10 0,41
+tegenover beste stock 0,35", de claim in gewone taal en **altijd** het Validatielabel "NIET GEVALIDEERD (echte NAS)" ernaast.
+Onderaan een knop *Details Aanbevelingen*, bron, *Bijgewerkt* en het Validatielabel van de kaart.
+
+| Toestand | Wat de gebruiker ziet |
+| --- | --- |
+| Normaal | "120 items in het model · gemeten" met de aantallen. Geen groen, geen badge bij een verse, gezonde meting. |
+| Geen evaluatie | De rij *Laatste offline-evaluatie* staat op "onbekend · nog geen evaluatie gedraaid". Nooit 0 en nooit een Validatielabel zonder waarde. |
+| Leeg | Model nog niet berekend (0 items, geen berekentijd): "Nog geen aanbevelingsmodel". Nooit "0 items · gemeten". |
+| Onbekend | Grijs, gestippeld, badge Onbekend, geen getal: geen meettijd, tegenstrijdig of onvolledig antwoord, ongeldige evaluatie. |
+| Verouderd | Laatst bekende waarde gearceerd met "Laatst bekend · tijd" en badge Verouderd (O-03). |
+| Niet gekoppeld | De plugin gaf 401 `not_linked` (de Hub antwoordt 409): badge **Niet gekoppeld**, nooit groen, met CapabilityUnavailable-melding "Hub-sleutelset niet gepind" en de code `capability_unavailable`. |
+| Module uit | 501: badge Niet beschikbaar en dezelfde CapabilityUnavailable-melding "Aanbevelingen staan uit in Jelly Leon". |
+| Fout | Onbekend-melding met de reden en het `trace_id`; een 403 is een fout, nooit leeg. |
+| Laden | Het Peil-laadpatroon. |
+| Kind | Geen pad: `/media` toont de kindmelding en de leesroute geeft 403. |
+
+**H-2, scherm "Aanbevelingen (Jelly Leon)".** Van boven naar onder: de toestand en een samenvattende zin; *Evaluatiehistorie* als
+Lijngrafiek (C-32, laatste 20 runs, twee reeksen *Jelly Leon* en *Beste stock*, domein 0 tot 1, "Toon als tabel" en per punt
+claim en gebruikersbucket) met het Validatielabel; *Redencodes* als definitielijst met de vier codes in gewone taal en de nu
+actieve gemarkeerd; *Back-updekking* als DekkingsMatrix (cel = symbool plus woord Ja, Nee, Onbekend): migratiekopie van de
+aanbevelingsgegevens (uit het item `backups`) en back-up via de Hub (B12), die onbekend blijft zolang de Hub die dekking niet
+kent; ten slotte bron, *Bijgewerkt* en voor een beheerder de knop *Open in Jelly Leon* (https, nieuw tabblad, `noopener
+noreferrer`). Zonder evaluaties staat er "Nog geen evaluatie gedraaid: onbekend, geen waarde" en **geen lege grafiek**. Er is
+geen knop, geen formulier en geen verzoek dat iets wijzigt. Geen gegevens per gebruiker, geen titels, geen bibliotheeknamen.
+
+Op 320 en 360 px staan de aantallen in één kolom met term links en waarde rechts en breken lange waarden om; de
+dekkingsmatrix wordt daaronder een kaartenlijst (geen horizontaal scrollen). Op 768 px staan de kaarten twee naast elkaar en
+vanaf 1440 px drie; de grafiek beslaat de volle breedte. Licht en donker gebruiken dezelfde Peil-tokens; Verouderd gebruikt de
+gearceerde rand. Aanraakdoelen zijn minstens 44 px.

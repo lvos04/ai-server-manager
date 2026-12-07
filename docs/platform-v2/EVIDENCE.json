@@ -1278,5 +1278,15 @@
     "opmerking": "deel Hub; de weigering van group_by=device door de plugin zelf valt buiten dit werk.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-07"
+  },
+  {
+    "id": "B03-039",
+    "status": "Bezig",
+    "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-G4-34 (deel Hub-kaart H-1 en detail H-2): apps/web/tests/unit/aanbevelingen.test.tsx, apps/web/e2e/39-aanbevelingen.spec.ts, apps/web/e2e/90-afsluiting.spec.ts (kind), apps/web/review/peil-review.spec.ts (media-jelly-*, media-aanbevelingen-*), apps/api/tests/unit/test_jelly_projectie.py en apps/api/tests/integration/test_jelly_leon.py (test_aanbevelingen_status_en_evaluatie_echte_vorm_zonder_titels_en_bibliotheeknamen); ontwerp in docs/ontwerp/HUB_PEIL_ONTWERP.md; testbewijs in docs/platform-v2/test-evidence/S-G4-34-aanbevelingen.md.",
+    "blokkade": "kaart met nagebootste plugin; de evaluatie op echte kijkgeschiedenis valt onder BG-37 en JLT-15 en is NIET GEVALIDEERD",
+    "opmerking": "Alleen lezen. Geen gegevens per gebruiker, titels of bibliotheeknamen; geen evaluatie is onbekend, nooit 0; elke evaluatiewaarde draagt het Validatielabel. Prestatiemeting, upstream-syncproef en de lokale evaluatie op echte huishoudhistorie van B03-039 vallen buiten dit deel.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-07"
   }
 ]

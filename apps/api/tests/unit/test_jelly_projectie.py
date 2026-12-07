@@ -13,8 +13,7 @@ from hub.outbound import OutboundError
     "soort,veld",
     [
         ("watch_together_stats", "participants"),
-        ("recommender_status", "users_warm"),
-        ("recommender_evaluation", "samples"),
+        ("recommender_status", "libraries_without_order"),
         ("subtitle_coverage", "total"),
         ("subtitle_translation", "revision"),
         ("quality_summary", "scans"),
@@ -251,3 +250,74 @@ def test_gpubaan_ongemeten_blijft_null() -> None:
     assert projectie.projecteer(rij, "gpu_lane") == rij
     with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
         projectie.projecteer({**rij, "id": "Leons-GPU"}, "gpu_lane")
+
+
+NU = "2026-12-07T10:00:00Z"
+EVAL = "eval-20261206120000-0a1b2c3d"
+# Vorm van het echte pluginitem (RecommendationsModule.Statusobject, voorHub = true; S-G4-12).
+STATUS = {
+    "id": "recommendations", "observed_at": NU, "status": "degraded", "reason_code": "provider_order_not_first",
+    "model": {"version": "klassiek-1", "trained_at": NU, "items": 120, "users_warm": "lt_3", "users_cold": 5,
+              "last_rebuild_ms": 900, "pss_delta_mib": None},
+    "embeddings": {"mode": "off", "status": "off", "model_name": None, "model_digest": None, "dim": None, "coverage": None},
+    "provider_order": [{"library_id": "o_" + "a" * 32, "library_kind": "movies", "type": "movie", "first": False}],
+    "libraries_without_order": 2,
+    "last_evaluation": {"run_id": EVAL, "dataset": "local_holdout", "finished_at": NU, "ndcg10": 0.4123, "recall10": 0.3,
+                        "baseline_best": {"name": "pop", "ndcg10": 0.35}, "users": "lt_3", "claim": "niet_aangetoond"},
+}  # fmt: skip
+
+
+def test_aanbevelingenstatus_van_de_echte_plugin_komt_door_zonder_bibliotheken() -> None:
+    projectie.controleer_inhoud({"items": [STATUS]})  # model_name en baseline_best.name zijn codes, geen namen
+    uit = projectie.projecteer(STATUS, "recommender_status")
+    assert uit["id"] == "recommendations" and uit["libraries_without_order"] == 2
+    assert uit["model"]["users_warm"] == "lt_3" and uit["model"]["items"] == 120
+    assert uit["embeddings"] == {"mode": "off", "status": "off", "model_name": None}
+    assert uit["last_evaluation"]["baseline_best_ndcg10"] == 0.35 and uit["last_evaluation"]["users"] == "lt_3"
+    assert "provider_order" not in uit and "library_id" not in str(uit)
+
+
+def test_aanbevelingen_zonder_evaluatie_blijft_null() -> None:
+    uit = projectie.projecteer({**STATUS, "last_evaluation": None}, "recommender_status")
+    assert uit["last_evaluation"] is None
+
+
+@pytest.mark.parametrize(
+    "wijziging",
+    [
+        {"id": "Films van Leon"},
+        {"status": "gezond"},
+        {"reason_code": "Films van Leon"},
+        {"embeddings": {"mode": "Leon", "status": "off"}},
+        {"embeddings": {"mode": "on", "status": "healthy", "model_name": "Films van Leon"}},
+        {"model": {"items": "veel"}},
+        {"last_evaluation": {**STATUS["last_evaluation"], "claim": "gewoon top"}},
+        {"last_evaluation": {**STATUS["last_evaluation"], "ndcg10": 7}},
+        {"last_evaluation": {**STATUS["last_evaluation"], "run_id": "eval-Leon"}},
+    ],
+)
+def test_aanbevelingen_weigert_vrije_tekst_in_vaste_velden(wijziging: dict) -> None:
+    with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+        projectie.projecteer({**STATUS, **wijziging}, "recommender_status")
+
+
+def test_aanbevelingen_negeert_titels_en_bibliotheeknamen_en_weigert_hun_sleutels() -> None:
+    # Een onbekende sleutel valt weg; een sleutel die een naam of titel draagt maakt het antwoord ongeldig.
+    uit = projectie.projecteer({**STATUS, "bibliotheken": ["Films van Leon"], "gebruikers": {"leon": 3}}, "recommender_status")
+    assert "Films van Leon" not in str(uit) and "leon" not in str(uit)
+    for sleutel in ("library_name", "title", "user_name", "naam", "path"):
+        with pytest.raises(OutboundError, match="bron_privacyveld"):
+            projectie.controleer_inhoud({"items": [{**STATUS, sleutel: "Films van Leon"}]})
+    with pytest.raises(OutboundError, match="bron_privacyveld"):
+        projectie.controleer_inhoud({"items": [{**STATUS, "model": {"title": "x"}}]})
+
+
+def test_evaluatierun_van_de_echte_plugin() -> None:
+    rij = {**STATUS["last_evaluation"], "id": EVAL, "observed_at": NU}
+    uit = projectie.projecteer(rij, "recommender_evaluation")
+    assert uit["id"] == EVAL and uit["baseline_best_ndcg10"] == 0.35 and uit["claim"] == "niet_aangetoond"
+    for slecht in ({"id": "o_" + "a" * 32}, {"dataset": "d_ml"}, {"users": "Leon"}, {"claim": "top"}):
+        with pytest.raises(OutboundError, match="bron_antwoord_ongeldig"):
+            projectie.projecteer({**rij, **slecht}, "recommender_evaluation")
+    with pytest.raises(OutboundError, match="bron_privacyveld"):
+        projectie.controleer_inhoud({"items": [{**rij, "user_id": "x"}]})

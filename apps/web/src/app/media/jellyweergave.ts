@@ -4,7 +4,7 @@ import { veiligAdres, type Koppeling } from "@/app/instellingen/diensten/adapter
 /** De vijf kaartplaatsen van Jelly Leon op het scherm Media. De volgende stappen vullen elke kaart met meer. */
 export const JELLY_KAARTEN = [
   { id: "watch-together", titel: "Watch Together", type: "watch_together_stats", veld: "active_groups", eenheid: "actieve groepen" },
-  { id: "aanbevelingen", titel: "Aanbevelingen", type: "recommender_status", veld: "items", eenheid: "items in het model" },
+  { id: "aanbevelingen", titel: "Aanbevelingen · Jelly Leon", type: "recommender_status", veld: "items", eenheid: "items in het model" },
   { id: "mediakwaliteit", titel: "Mediakwaliteit", type: "quality_summary", veld: "files_known", eenheid: "open problemen" },
   { id: "afspelen", titel: "Jelly Leon · Afspelen", type: "playback_stats", veld: "sessies", eenheid: "% Direct Play (24 uur)" },
   { id: "intro-aftiteling", titel: "Intro en aftiteling (Jelly Leon)", type: "segment_coverage", veld: "episodes", eenheid: "% dekking intro" },

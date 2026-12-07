@@ -14,6 +14,7 @@ import { ADAPTERS, allePaginas, type Koppeling, type Pagina } from "@/app/instel
 import type { HubApiError } from "@/lib/api";
 import { formatDateTime, formatNumber, formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
+import { AanbevelingenBron } from "./Aanbevelingen";
 import { AfspelenBron, GpuBanenBron } from "./Afspelen";
 import { MediakwaliteitBron } from "./Mediakwaliteit";
 import {
@@ -315,7 +316,7 @@ export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppe
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {JELLY_KAARTEN.map((k) => (
-              <JellyKaart key={k.id} id={k.id} titel={k.titel} eenheid={k.eenheid} staat="niet_gekoppeld" waarde={null} observedAt={null} reden={k.id === "afspelen" || k.id === "gpu-banen" ? "Jelly Leon nog niet gekoppeld" : "Zonder koppeling heeft de Hub hier geen gegevens."} />
+              <JellyKaart key={k.id} id={k.id} titel={k.titel} eenheid={k.eenheid} staat="niet_gekoppeld" waarde={null} observedAt={null} reden={k.id === "afspelen" || k.id === "gpu-banen" || k.id === "aanbevelingen" ? "Jelly Leon nog niet gekoppeld" : "Zonder koppeling heeft de Hub hier geen gegevens."} />
             ))}
           </div>
         </>
@@ -329,11 +330,11 @@ export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppe
               ? <IntroAftitelingBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
               : kaart.id === "mediakwaliteit"
               ? <MediakwaliteitBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} mediaguardLink={mediaguardLink} />
+              : kaart.id === "aanbevelingen"
+              ? <AanbevelingenBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
               : kaart.id === "afspelen"
               ? <AfspelenBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
-              : kaart.id === "gpu-banen"
-              ? <GpuBanenBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
-              : <JellyKaartBron key={kaart.id} koppeling={k} kaart={kaart} oudeLijst={verouderd} nu={nu} />)}
+              : <GpuBanenBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />)}
           </div>
           <p><Link href="/media/apparaten" className={buttonVariants({ variant: "secundair", size: "klein" })} data-testid="media-apparaten-link">Apparaten (Jelly Leon)</Link></p>
         </div>

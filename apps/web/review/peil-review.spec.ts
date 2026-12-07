@@ -110,13 +110,13 @@ const SCHERMEN: Scherm[] = [
       await page.route("**/api/v1/adapterkoppelingen/*/jelly-leon/items?*", (route) => {
         if (toestand === "fout") return route.fulfill({ status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen." } });
         const type = new URL(route.request().url()).searchParams.get("type") ?? "";
-        const velden: Record<string, Record<string, unknown>> = { watch_together_stats: { active_groups: 2, participants: 5, followers: 1, vpn_participants: 2, external_participants: 1, transcoding_participants: 1, p95_drift_ms_24h: 120, laggard_events_24h: 3, decorator_active: true, decorator_status: "healthy" }, recommender_status: { items: 120 },
+        const velden: Record<string, Record<string, unknown>> = { watch_together_stats: { active_groups: 2, participants: 5, followers: 1, vpn_participants: 2, external_participants: 1, transcoding_participants: 1, p95_drift_ms_24h: 120, laggard_events_24h: 3, decorator_active: true, decorator_status: "healthy" }, recommender_status: { id: "recommendations", status: "healthy", reason_code: null, model: { trained_at: "2026-12-07T03:00:00Z", items: 120, users_warm: "lt_3", users_cold: 4, last_rebuild_ms: 800, pss_delta_mib: null }, embeddings: { mode: "off", status: "off", model_name: null }, libraries_without_order: 2, last_evaluation: { run_id: "eval-20261206120000-0a1b2c3d", dataset: "local_holdout", finished_at: "2026-12-06T12:00:00Z", ndcg10: 0.4123, recall10: 0.3, baseline_best_ndcg10: 0.35, users: "lt_3", claim: "niet_aangetoond" } },
           quality_summary: { id: "totaal", observed_at: "2026-12-06T12:00:00Z", files_known: 10, validation: "niet_gevalideerd_nas", open: { hoog: 2, middel: 1, aanwijzing: 0, onbekend: 0 }, coverage: { level0_pct: 100, level1_pct: 50, level1_5_pct: 20, level2_pct: 10, level3_pct: 0 } }, playback_stats: { id: "o_" + "d".repeat(32), device_class: "tv", role: "stock_native", window: "24h", sessies: 10, actief: 2, direct_play: 6, direct_stream: 1, transcodes: 3, hardware_transcodes: 1 }, gpu_lane: { id: "a310_class", topologie: "two_gpu", live: 1, mediaguard: 0, capaciteit: 3, stand: "ok" }, segment_coverage: { id: "o_" + "a".repeat(32), library_id: "o_" + "a".repeat(32), episodes: 80, with_intro: 60, with_outro: 40, with_recap: 5, review_open: 7, backlog: 12, backlog_estimate_days: 2.5, backlog_estimate_kind: "schatting", publication: "shadow", last_run_utc: "2026-12-06T03:00:00Z" } };
         const tijd = new Date(Date.now() - (toestand === "verouderd" ? 20 * 60_000 : 60_000)).toISOString();
         const meting = toestand === "onbekend" ? { status: "unknown", observed_at: null, reason_code: "meettijd_onbekend" } : { status: "healthy", observed_at: tijd, reason_code: null };
         const nul = { ...velden.watch_together_stats, active_groups: 0, participants: 0, followers: 0, vpn_participants: 0, external_participants: 0, transcoding_participants: 0, p95_drift_ms_24h: null };
         const nulKwaliteit = { ...velden.quality_summary, open: { hoog: 0, middel: 0, aanwijzing: 0, onbekend: 0 } };
-        const items = toestand === "leeg" && ["segment_coverage", "playback_stats", "gpu_lane"].includes(type) ? [] : toestand === "leeg" && type === "quality_summary" ? [nulKwaliteit] : [toestand === "leeg" && type === "watch_together_stats" ? nul : velden[type]];
+        const items = toestand === "leeg" && ["segment_coverage", "playback_stats", "gpu_lane", "recommender_status"].includes(type) ? [] : toestand === "leeg" && type === "quality_summary" ? [nulKwaliteit] : [toestand === "leeg" && type === "watch_together_stats" ? nul : velden[type]];
         return route.fulfill({ json: { type, items, next_cursor: null, meting } });
       });
       await page.reload(); // de eerste lezing liep zonder mock
@@ -126,6 +126,8 @@ const SCHERMEN: Scherm[] = [
       // S-G4-37: Afspelen (H1) en GPU-banen (H2) volgen dezelfde toestanden.
       await expect(page.getByTestId("jelly-afspelen")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
       await expect(page.getByTestId("jelly-gpu-banen")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
+      // S-G4-34: Aanbevelingen (H-1) volgt dezelfde toestanden.
+      await expect(page.getByTestId("jelly-aanbevelingen")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
     },
   })),
   // S-G4-37: scherm Apparaten (Jelly Leon) (H3); alleen aantallen per klasse en rol, deeplink voor de beheerder.
@@ -145,6 +147,35 @@ const SCHERMEN: Scherm[] = [
       });
       await page.reload();
       await expect(page.getByTestId("apparaten-installatie")).toHaveAttribute("data-staat", toestand);
+    },
+  })),
+  // S-G4-34: scherm Aanbevelingen (Jelly Leon) (H-2); grafiek, redencodes en dekkingsmatrix, alleen lezen.
+  ...(["gevuld", "leeg", "onbekend", "verouderd", "fout", "niet-gekoppeld", "module-uit"] as const).map((toestand) => ({
+    naam: "media-aanbevelingen-" + toestand, rol: "beheerder" as const, pad: "/media/aanbevelingen",
+    voor: async (page: Page) => {
+      const leeg = { status: "unknown", observed_at: null, reason_code: null };
+      const koppeling = { id: "22222222-2222-4222-8222-222222222222", app_id: "jelly-leon", catalog_app_id: "33333333-3333-4333-8333-333333333333",
+        basis_url: "https://jelly.example", laatste4: "", ingevoerd_op: null, version: 1, verbinding: leeg, gezondheid: leeg };
+      await page.route("**/api/v1/adapterkoppelingen?*", (route) => route.fulfill({ json: { items: [koppeling], next_cursor: null } }));
+      await page.route("**/api/v1/adapterkoppelingen/*/jelly-leon/items?*", (route) => {
+        if (toestand === "fout") return route.fulfill({ status: 403, json: { code: "forbidden", message: "De plugin weigert deze leestoegang.", trace_id: "tr-review-34" } });
+        if (toestand === "niet-gekoppeld") return route.fulfill({ status: 409, json: { code: "not_linked", message: "Jelly Leon is niet gekoppeld." } });
+        if (toestand === "module-uit") return route.fulfill({ status: 501, json: { code: "capability_unavailable", message: "Deze functie is niet beschikbaar in de plugin." } });
+        const type = new URL(route.request().url()).searchParams.get("type") ?? "";
+        const tijd = new Date(Date.now() - (toestand === "verouderd" ? 20 * 60_000 : 60_000)).toISOString();
+        const meting = toestand === "onbekend" ? { status: "unknown", observed_at: null, reason_code: "meettijd_onbekend" } : { status: "healthy", observed_at: tijd, reason_code: null };
+        const run = (dag: string, ndcg: number) => ({ id: `eval-2026120${dag}120000-0a1b2c3d`, run_id: `eval-2026120${dag}120000-0a1b2c3d`, dataset: "local_holdout", finished_at: `2026-12-0${dag}T12:00:00Z`, ndcg10: ndcg, recall10: 0.3, baseline_best_ndcg10: 0.35, users: "lt_3", claim: "niet_aangetoond" });
+        const status = { id: "recommendations", status: "degraded", reason_code: "provider_order_not_first", model: { trained_at: "2026-12-07T03:00:00Z", items: 120, users_warm: "lt_3", users_cold: 4, last_rebuild_ms: 800, pss_delta_mib: null }, embeddings: { mode: "off", status: "off", model_name: null }, libraries_without_order: 2, last_evaluation: run("6", 0.41) };
+        const rijen: Record<string, unknown[]> = {
+          recommender_status: toestand === "leeg" ? [] : [status],
+          recommender_evaluation: toestand === "leeg" ? [] : [run("2", 0.3), run("4", 0.36), run("6", 0.41)],
+          backups: [{ id: "recommendations", observed_at: tijd, opslag_bytes: 2048, migratiekopieen: 1, dekking: "onbekend" }],
+        };
+        return route.fulfill({ json: { type, items: rijen[type] ?? [], next_cursor: null, meting } });
+      });
+      await page.reload();
+      const staat = { gevuld: "gevuld", leeg: "leeg", onbekend: "onbekend", verouderd: "verouderd", fout: "fout", "niet-gekoppeld": "niet_gekoppeld", "module-uit": "niet_beschikbaar" }[toestand];
+      await expect(page.getByTestId("aanbevelingen-installatie")).toHaveAttribute("data-staat", staat);
     },
   })),
   // S-G4-36: problemen-inbox met bewijs (H2) en het geblokkeerde herstel (H3), en de kaart zonder pin (409) en met module uit (501).

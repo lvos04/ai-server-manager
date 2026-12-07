@@ -21,7 +21,7 @@ const naarBoven = (deel: number, totaal: number) => Math.floor((deel * 100) / to
 type Meer = { traceId?: string };
 
 /** Basisstaat van een kaart; `leegLijst` en 409 krijgen eigen tekst. De eigen cijfers komen er in `waarden` bij. */
-function basis(kaartIdx: number, antwoord: JellyItems | null, fout: HubApiError | undefined, laden: boolean, nu: number, oud: boolean) {
+export function basis(kaartIdx: number, antwoord: JellyItems | null, fout: HubApiError | undefined, laden: boolean, nu: number, oud: boolean) {
   const leegLijst = antwoord !== null && antwoord.next_cursor === null && antwoord.items.length === 0;
   // Een synthetisch item laat jellyWeergave de tijd- en statuscontrole doen; de eigen cijfers controleren we hierna.
   const kaart = { ...JELLY_KAARTEN[kaartIdx], veld: "x" } as unknown as JellyKaartDef;
