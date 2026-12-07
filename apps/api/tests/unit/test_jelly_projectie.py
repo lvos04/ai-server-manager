@@ -259,16 +259,18 @@ STATUS = {
     "id": "recommendations", "observed_at": NU, "status": "degraded", "reason_code": "provider_order_not_first",
     "model": {"version": "klassiek-1", "trained_at": NU, "items": 120, "users_warm": "lt_3", "users_cold": 5,
               "last_rebuild_ms": 900, "pss_delta_mib": None},
-    "embeddings": {"mode": "off", "status": "off", "model_name": None, "model_digest": None, "dim": None, "coverage": None},
+    "embeddings": {"mode": "off", "status": "off", "model_name": None, "model_digest": None, "dim": None,
+                   "coverage": None},
     "provider_order": [{"library_id": "o_" + "a" * 32, "library_kind": "movies", "type": "movie", "first": False}],
     "libraries_without_order": 2,
-    "last_evaluation": {"run_id": EVAL, "dataset": "local_holdout", "finished_at": NU, "ndcg10": 0.4123, "recall10": 0.3,
-                        "baseline_best": {"name": "pop", "ndcg10": 0.35}, "users": "lt_3", "claim": "niet_aangetoond"},
+    "last_evaluation": {"run_id": EVAL, "dataset": "local_holdout", "finished_at": NU, "ndcg10": 0.4123,
+                        "recall10": 0.3, "baseline_best": {"name": "pop", "ndcg10": 0.35},
+                        "users": "lt_3", "claim": "niet_aangetoond"},
 }  # fmt: skip
 
 
 def test_aanbevelingenstatus_van_de_echte_plugin_komt_door_zonder_bibliotheken() -> None:
-    projectie.controleer_inhoud({"items": [STATUS]}, soort="recommender_status")  # model_name en baseline_best.name zijn codes, geen namen
+    projectie.controleer_inhoud({"items": [STATUS]}, soort="recommender_status")  # codes, geen namen
     uit = projectie.projecteer(STATUS, "recommender_status")
     assert uit["id"] == "recommendations" and uit["libraries_without_order"] == 2
     assert uit["model"]["users_warm"] == "lt_3" and uit["model"]["items"] == 120
@@ -306,7 +308,8 @@ def test_aanbevelingen_weigert_vrije_tekst_in_vaste_velden(wijziging: dict) -> N
 
 def test_aanbevelingen_negeert_titels_en_bibliotheeknamen_en_weigert_hun_sleutels() -> None:
     # Een onbekende sleutel valt weg; een sleutel die een naam of titel draagt maakt het antwoord ongeldig.
-    uit = projectie.projecteer({**STATUS, "bibliotheken": ["Films van Leon"], "gebruikers": {"leon": 3}}, "recommender_status")
+    status = {**STATUS, "bibliotheken": ["Films van Leon"], "gebruikers": {"leon": 3}}
+    uit = projectie.projecteer(status, "recommender_status")
     assert "Films van Leon" not in str(uit) and "leon" not in str(uit)
     for sleutel in ("library_name", "title", "user_name", "naam", "path"):
         with pytest.raises(OutboundError, match="bron_privacyveld"):

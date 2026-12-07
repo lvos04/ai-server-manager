@@ -173,7 +173,9 @@ EVENT_REDENEN = frozenset(
 
 # Vaste codes van een bevinding (type, categorie, status, dekking, reden): kleine letters, cijfers, punt en streepje.
 CODE = re.compile(r"[a-z0-9][a-z0-9_.]{0,47}")
-CODES = {("quality_finding", k) for k in ("status", "coverage_level", "reason_code")} | {("recommender_status", "reason_code")}
+CODES = {("quality_finding", k) for k in ("status", "coverage_level", "reason_code")} | {
+    ("recommender_status", "reason_code")
+}
 # Echte bevindingstypen en categorieën van de plugin (Detectie.cs, Detectie.Niveau3.cs); al het andere wordt null.
 BEVINDING_TYPEN = frozenset(
     {

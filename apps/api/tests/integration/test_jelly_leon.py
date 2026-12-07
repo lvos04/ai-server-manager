@@ -356,7 +356,9 @@ def test_apparaten_afspelen_en_gpubanen_vaste_woorden_en_nooit_group_by(admin: A
             assert kind.get(pad + f"/jelly-leon/items?type={soort}").status_code == 403
 
 
-def test_aanbevelingen_status_en_evaluatie_echte_vorm_zonder_titels_en_bibliotheeknamen(admin: Any, app: Any, sim: Sim) -> None:
+def test_aanbevelingen_status_en_evaluatie_echte_vorm_zonder_titels_en_bibliotheeknamen(
+    admin: Any, app: Any, sim: Sim
+) -> None:
     """S-G4-34 (B03-039): pluginvorm; geen evaluatie = null; vreemde velden weg; 401, 501 en kind blijven eerlijk."""
     sim.soorten = {"recommender_status", "recommender_evaluation", "backups"}
     nu = iso(utcnow())
@@ -368,7 +370,8 @@ def test_aanbevelingen_status_en_evaluatie_echte_vorm_zonder_titels_en_bibliothe
         "id": "recommendations", "observed_at": nu, "status": "healthy", "reason_code": None,
         "model": {"version": "klassiek-1", "trained_at": nu, "items": 120, "users_warm": "lt_3", "users_cold": 4,
                   "last_rebuild_ms": 800, "pss_delta_mib": None},
-        "embeddings": {"mode": "off", "status": "off", "model_name": None, "model_digest": None, "dim": None, "coverage": None},
+        "embeddings": {"mode": "off", "status": "off", "model_name": None, "model_digest": None, "dim": None,
+                       "coverage": None},
         "provider_order": [{"library_id": "o_" + "a" * 32, "library_kind": "movies", "type": "movie", "first": True}],
         "libraries_without_order": 0, "last_evaluation": None, "bibliotheken": ["Films van Leon"],
     }  # fmt: skip
