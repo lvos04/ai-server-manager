@@ -11,6 +11,8 @@ import { RolMelding } from "@/components/RolMelding";
 import { SERVER_SUBNAV, Subnav } from "@/components/Subnav";
 import { Button } from "@/components/ui/button";
 import type { ActieVerzoek } from "@/lib/acties";
+import { APP_DOEL, terugzetPunten } from "@/lib/appbeheer";
+import type { CatalogList } from "@/lib/catalog";
 import { HubApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { hasRole, ROLE_LABEL, useRole } from "@/lib/session";
@@ -60,9 +62,20 @@ const VERSIE_RE = /^\d{1,6}(\.\d{1,6}){1,3}$/;
 export const redenOnbekend = (r: string | null) => (r && CATALOGUS_REDEN[r]) || `De catalogus van appstore-en-fork is niet bereikbaar of niet gelezen${r ? ` (${r})` : ""}.`;
 export const onderbreking = (v: number | string) => (typeof v === "number" ? `ongeveer ${v} seconden` : "onbekend");
 
+/** De body van `POST /api/v1/actions` voor een voorstel (target en parameters zoals het beleid ze eist). */
+export const voorstelBody = (app: string, actie: "app.update" | "app.rollback", parameters: Record<string, unknown>) =>
+  ({ action_id: actie, target: APP_DOEL(app), parameters, reason: `Hub updatecentrum: ${actie}` });
+
+/** Alleen een catalogusapp krijgt `catalog_version`; voor een Custom App kent de Hub geen goedgekeurd doel (zoals `updateDoel`). */
+export const GEEN_DOEL_UPDATE = "Bijwerken via de Hub kan alleen voor een catalogusapp; voor deze app kent de Hub nog geen goedgekeurde doelversie.";
+export const GEEN_DOEL_TERUGZETTEN = "Terugzetten naar een eerdere versie kan pas zodra er een eerdere update-actie via de Hub is uitgevoerd of een eerdere catalogusversie bekend is.";
+export const updateParameters = (d: UpdateDetail, wijze: string | undefined) =>
+  wijze === "catalog_app" && d.versie.beschikbaar ? { catalog_version: d.versie.beschikbaar.versie } : null;
+
 /** Waarom "Bijwerken" uit staat; leeg = bruikbaar. De server weigert daarna nogmaals. */
-export function updateRedenen(d: UpdateDetail): string[] {
+export function updateRedenen(d: UpdateDetail, wijze?: string): string[] {
   const r: string[] = [];
+  if (wijze !== "catalog_app") r.push(GEEN_DOEL_UPDATE);
   const b = d.versie.beschikbaar;
   if (d.versie.status !== "update_beschikbaar" || !b) r.push("Er is geen update aangeboden.");
   else if (!VERSIE_RE.test(b.versie)) r.push("De doelversie heeft geen vaste versienummering; bijwerken kan nog niet via de Hub.");
@@ -77,7 +90,7 @@ export function Herstelpunten({ punten }: { punten: Herstelpunt[] }) {
   return <p data-testid="herstelpunt">{punten.length ? "Herstelpunt verlopen of niet geverifieerd." : "Geen herstelpunt."}</p>;
 }
 
-function Terugzetten({ d, rol, terugzet, onVorige, bezig }: { d: UpdateDetail; rol: Role | undefined; terugzet: Terugzet; onVorige: () => void; bezig: boolean }) {
+function Terugzetten({ d, rol, terugzet, onVorige, bezig, heeftDoel }: { d: UpdateDetail; rol: Role | undefined; terugzet: Terugzet; onVorige: () => void; bezig: boolean; heeftDoel: boolean }) {
   if (terugzet.stand === "laden") return <Loading text="Terugzetplan controleren…" regels={1} />;
   if (terugzet.stand === "fout") return <ErrorPanel error={terugzet.fout} title="Terugzetplan ophalen mislukt" alert={false} />;
   if (terugzet.stand === "geweigerd") {
@@ -89,7 +102,7 @@ function Terugzetten({ d, rol, terugzet, onVorige, bezig }: { d: UpdateDetail; r
         {p ? (
           <div data-testid="herstelplan">
             <p className="font-semibold">Herstelplan (dataset en database)</p>
-            <ol className="list-decimal pl-6">{p.stappen.map((s) => <li key={s}>{s}</li>)}</ol>
+            <ol className="list-decimal pl-6">{p.stappen.map((s, i) => <li key={`${s}-${i}`}>{s}</li>)}</ol>
             <p>Dataset-snapshot: {p.dataset_snapshot.length ? p.dataset_snapshot.map((s) => `${s.snapshot ?? "onbekend"}${s.telt ? "" : " (verlopen)"}`).join(", ") : "geen"}.</p>
             <p>Database-export: {p.database_export.length ? p.database_export.join(", ") : "geen"}.</p>
             {!p.herstelpunt_beschikbaar && <p>Er is nu geen bruikbaar herstelpunt.</p>}
@@ -98,7 +111,16 @@ function Terugzetten({ d, rol, terugzet, onVorige, bezig }: { d: UpdateDetail; r
       </Melding>
     );
   }
-  if (!hasRole(rol, "operator") || d.beleid["app.rollback"].blokkades.length) return null;
+  if (!hasRole(rol, "operator")) return null;
+  const blokkades = d.beleid["app.rollback"].blokkades;
+  if (blokkades.length) {
+    return (
+      <Melding soort="gate" titel="Terugzetten is door het beleid geblokkeerd" data-testid="terugzetten-beleid">
+        <ul className="list-disc pl-6">{blokkades.map((b, i) => <li key={`${b.reden}-${i}`}>{b.reden}</li>)}</ul>
+      </Melding>
+    );
+  }
+  if (!heeftDoel) return <p data-testid="terugzetten-geen-doel">{GEEN_DOEL_TERUGZETTEN}</p>;
   return (
     <div className="flex flex-col gap-1">
       <p>Het schema is verenigbaar: terugzetten naar de vorige versie opent eerst een voorstel met preview. Er gebeurt nog niets.</p>
@@ -108,13 +130,13 @@ function Terugzetten({ d, rol, terugzet, onVorige, bezig }: { d: UpdateDetail; r
 }
 
 /** Detail van één app: versieverschil, risico, onderbreking, herstelpunt en de twee knoppen met hun poorten. Zuiver op props. */
-export function AppUpdate({ d, rol, terugzet, voorstel, onBijwerken, onVorige, bezig, fout }: {
-  d: UpdateDetail; rol: Role | undefined; terugzet: Terugzet; voorstel: ActieVerzoek | null; onBijwerken: () => void; onVorige: () => void; bezig: boolean; fout?: unknown;
+export function AppUpdate({ d, rol, terugzet, voorstel, onBijwerken, onVorige, bezig, fout, wijze, heeftDoel }: {
+  wijze?: string; heeftDoel: boolean; d: UpdateDetail; rol: Role | undefined; terugzet: Terugzet; voorstel: ActieVerzoek | null; onBijwerken: () => void; onVorige: () => void; bezig: boolean; fout?: unknown;
 }) {
   const stand = d.versie;
   const b = stand.beschikbaar;
   const operator = hasRole(rol, "operator");
-  const redenen = updateRedenen(d);
+  const redenen = updateRedenen(d, wijze);
   const uit = redenen.length > 0;
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-lg border-2 border-border bg-card p-4" aria-labelledby={`upd-${d.app}`} data-testid="update-app" data-app={d.app}>
@@ -137,7 +159,7 @@ export function AppUpdate({ d, rol, terugzet, voorstel, onBijwerken, onVorige, b
       {d.beschermd ? (
         <Melding soort="info" titel="Beschermde app" data-testid="beschermd">
           <p>Deze app blijft beschermd: bijwerken en terugzetten gaan hier niet via de Hub, zodat je kijkgeschiedenis en afspelen beschikbaar blijven.</p>
-          <ul className="list-disc pl-6">{[...new Set(Object.values(d.acties).map((a) => a.reden).filter(Boolean))].map((r) => <li key={r}>{r}</li>)}</ul>
+          <ul className="list-disc pl-6">{[...new Set(Object.values(d.acties).map((a) => a.reden).filter(Boolean))].map((r, i) => <li key={`${r}-${i}`}>{r}</li>)}</ul>
         </Melding>
       ) : stand.status === "onbekend" ? (
         <Melding soort="onbekend" titel="Updatestand onbekend" data-testid="catalogus-onbekend"><p>{redenOnbekend(stand.reden)}</p></Melding>
@@ -160,10 +182,10 @@ export function AppUpdate({ d, rol, terugzet, voorstel, onBijwerken, onVorige, b
                   <Button variant="primair" uit={uit} bezig={bezig} aria-describedby={uit ? `reden-${d.app}` : undefined} onClick={onBijwerken} data-testid="bijwerken">Bijwerken</Button>
                 </div>
                 {uit && (
-                  <ul id={`reden-${d.app}`} className="list-disc pl-6" data-testid="bijwerken-reden">{redenen.map((r) => <li key={r}>{r}</li>)}</ul>
+                  <ul id={`reden-${d.app}`} className="list-disc pl-6" data-testid="bijwerken-reden">{redenen.map((r, i) => <li key={`${r}-${i}`}>{r}</li>)}</ul>
                 )}
               </div>
-              <Terugzetten d={d} rol={rol} terugzet={terugzet} onVorige={onVorige} bezig={bezig} />
+              <Terugzetten d={d} rol={rol} terugzet={terugzet} onVorige={onVorige} bezig={bezig} heeftDoel={heeftDoel} />
             </div>
           )}
         </>
@@ -179,9 +201,11 @@ export function AppUpdate({ d, rol, terugzet, voorstel, onBijwerken, onVorige, b
   );
 }
 
-function AppRij({ rij, rol }: { rij: UpdateRij; rol: Role | undefined }) {
+function AppRij({ rij, rol, wijze }: { rij: UpdateRij; rol: Role | undefined; wijze: string | undefined }) {
   const detail = useApi<UpdateDetail>(`/api/v1/updatecentrum/apps/${encodeURIComponent(rij.app)}`);
   const operator = hasRole(rol, "operator");
+  const uitgevoerd = useApi<{ items: ActieVerzoek[] }>(operator && !rij.beschermd ? "/api/v1/actions?action_id=app.update&status=uitgevoerd&limit=50" : null);
+  const herstelVan = uitgevoerd.data && !uitgevoerd.stale ? terugzetPunten(uitgevoerd.data.items, rij.app)[0]?.request_id : undefined;
   const plan = useAction<unknown>();
   const voorstel = useAction<ActieVerzoek>();
   const toetsbaar = operator && !rij.beschermd;
@@ -197,7 +221,7 @@ function AppRij({ rij, rol }: { rij: UpdateRij; rol: Role | undefined }) {
     : plan.result ? { stand: "toegestaan" } : { stand: "laden" };
   if (detail.error && !detail.data) return <ErrorPanel error={detail.error} title={`Updatestand van ${rij.naam} ophalen mislukt`} onRetry={() => void detail.reload()} alert={false} />;
   if (!detail.data) return <Loading text={`Updatestand van ${rij.naam} laden…`} />;
-  const stel = (actie: string, parameters: Record<string, unknown>) => void voorstel.run("/api/v1/actions", { body: { action_id: actie, target: { host_id: "nas-primary", app_id: rij.app }, parameters, reason: `Hub updatecentrum: ${actie}` }, variant: actie });
+  const stel = (actie: "app.update" | "app.rollback", parameters: Record<string, unknown>) => void voorstel.run("/api/v1/actions", { body: voorstelBody(rij.app, actie, parameters), variant: actie });
   return (
     <AppUpdate
       d={detail.data}
@@ -206,8 +230,10 @@ function AppRij({ rij, rol }: { rij: UpdateRij; rol: Role | undefined }) {
       voorstel={voorstel.result}
       bezig={voorstel.busy}
       fout={voorstel.error}
-      onBijwerken={() => detail.data?.versie.beschikbaar && stel("app.update", { catalog_version: detail.data.versie.beschikbaar.versie })}
-      onVorige={() => stel("app.rollback", {})}
+      wijze={wijze}
+      heeftDoel={Boolean(herstelVan)}
+      onBijwerken={() => { const p = detail.data && updateParameters(detail.data, wijze); if (p) stel("app.update", p); }}
+      onVorige={() => { if (herstelVan) stel("app.rollback", { herstel_van: herstelVan }); }}
     />
   );
 }
@@ -215,6 +241,8 @@ function AppRij({ rij, rol }: { rij: UpdateRij; rol: Role | undefined }) {
 export function UpdatesScreen() {
   const rol = useRole();
   const lijst = useApi<{ items: UpdateRij[]; observed_at: string }>("/api/v1/updatecentrum/apps", 300_000);
+  const catalogus = useApi<CatalogList>("/api/v1/apps?limit=100", 300_000);
+  const wijzen = new Map((catalogus.data?.items ?? []).map((a) => [a.runtime_id, a.installatiewijze]));
   const err = lijst.error instanceof HubApiError ? lijst.error : null;
   return (
     <>
@@ -233,7 +261,7 @@ export function UpdatesScreen() {
         ) : lijst.data.items.length === 0 ? (
           <Melding soort="info" titel="Geen apps in de catalogus" data-testid="updates-leeg"><p>Er zijn nog geen apps om bij te werken. Vernieuw eerst de inventaris.</p></Melding>
         ) : (
-          lijst.data.items.map((r) => <AppRij key={r.app} rij={r} rol={rol} />)
+          lijst.data.items.map((r) => <AppRij key={r.app} rij={r} rol={rol} wijze={wijzen.get(r.app)} />)
         )}
       </div>
     </>

@@ -10,7 +10,7 @@ vi.mock("@/lib/use-api", () => ({ useApi: () => ({ reload: vi.fn(), ...proef.sta
 vi.mock("@/lib/session", async () => ({ ...(await vi.importActual<Record<string, unknown>>("@/lib/session")), useRole: () => proef.rol }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/apps/updates", useRouter: () => ({ push: () => undefined }) }));
 
-const { AppUpdate, UpdatesScreen } = await import("@/app/apps/updates/UpdatesScreen");
+const { AppUpdate, UpdatesScreen, voorstelBody, updateParameters } = await import("@/app/apps/updates/UpdatesScreen");
 type Detail = Parameters<typeof AppUpdate>[0]["d"];
 type Terugzet = Parameters<typeof AppUpdate>[0]["terugzet"];
 
@@ -30,8 +30,8 @@ const GOED: Detail = {
 const PLAN = { stappen: ["app stoppen", "dataset terugzetten", "database terugzetten"], dataset_snapshot: [{ snapshot: "tank/apps/x@pre", telt: true, verlopen: false }], database_export: ["x.sql"], herstelpunt_beschikbaar: true };
 const geweigerd = (schema: string): Terugzet => ({ stand: "geweigerd", schema, plan: PLAN, reden: "Terugzetten met alleen de vorige tag is geweigerd." });
 const nop = () => undefined;
-const kaart = (d: Detail, terugzet: Terugzet = { stand: "toegestaan" }, rol = "operator", voorstel: ActieVerzoek | null = null) =>
-  renderToStaticMarkup(<AppUpdate d={d} rol={rol as never} terugzet={terugzet} voorstel={voorstel} onBijwerken={nop} onVorige={nop} bezig={false} />);
+const kaart = (d: Detail, terugzet: Terugzet = { stand: "toegestaan" }, rol = "operator", voorstel: ActieVerzoek | null = null, doel = true) =>
+  renderToStaticMarkup(<AppUpdate d={d} rol={rol as never} terugzet={terugzet} voorstel={voorstel} onBijwerken={nop} onVorige={nop} bezig={false} wijze="catalog_app" heeftDoel={doel} />);
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NU); proef.rol = "operator"; proef.staat = {}; });
 afterEach(() => vi.useRealTimers());
@@ -52,10 +52,39 @@ describe("Updates", () => {
   it("positief: bij een bewezen verenigbaar schema staat Vorige versie er", () => {
     expect(kaart(GOED)).toContain("Vorige versie");
   });
+  it("negatief: zonder terugzetdoel geen Vorige versie maar een toelichting", () => {
+    const h = kaart(GOED, { stand: "toegestaan" }, "operator", null, false);
+    expect(h).not.toContain("Vorige versie");
+    expect(h).toContain("terugzetten-geen-doel");
+    expect(h).toContain("eerdere update-actie");
+  });
+  it("negatief: beleidsblokkade op terugzetten toont de redenen", () => {
+    const d = { ...GOED, beleid: { ...GOED.beleid, "app.rollback": { ...BELEID, blokkades: [{ id: "x", code: "c", reden: "Terugzetten staat dicht." }] } } };
+    const h = kaart(d);
+    expect(h).toContain("Terugzetten staat dicht.");
+    expect(h).not.toContain("Vorige versie");
+  });
+  it("negatief: een Custom App heeft geen Bijwerken-doel en Bijwerken is uit met reden", () => {
+    expect(updateParameters(GOED, "custom_app")).toBeNull();
+    expect(updateParameters(GOED, undefined)).toBeNull();
+    const h = renderToStaticMarkup(<AppUpdate d={GOED} rol="operator" terugzet={{ stand: "toegestaan" }} voorstel={null} onBijwerken={nop} onVorige={nop} bezig={false} wijze="custom_app" heeftDoel />);
+    expect(h).toMatch(/aria-disabled="true"[^>]*data-testid="bijwerken"/);
+    expect(h).toContain("alleen voor een catalogusapp");
+  });
+  it("de verstuurde POST /api/v1/actions-body: app.update en app.rollback", () => {
+    const doel = { host_id: "nas-primary", app_id: "sonarr" };
+    expect(voorstelBody("sonarr", "app.update", updateParameters(GOED, "catalog_app")!)).toEqual({
+      action_id: "app.update", target: doel, parameters: { catalog_version: "1.1" }, reason: "Hub updatecentrum: app.update",
+    });
+    const uuid = "11111111-1111-4111-8111-111111111111";
+    const rb = voorstelBody("sonarr", "app.rollback", { herstel_van: uuid });
+    expect(rb).toEqual({ action_id: "app.rollback", target: doel, parameters: { herstel_van: uuid }, reason: "Hub updatecentrum: app.rollback" });
+    expect(rb.parameters).not.toEqual({});
+  });
   it("negatief: zonder herstelpunt is Bijwerken uit met reden en doet een klik niets (V-065)", () => {
     const onBijwerken = vi.fn();
     const d = { ...GOED, herstelpunten: [] };
-    const h = renderToStaticMarkup(<AppUpdate d={d} rol="operator" terugzet={{ stand: "toegestaan" }} voorstel={null} onBijwerken={onBijwerken} onVorige={nop} bezig={false} />);
+    const h = renderToStaticMarkup(<AppUpdate d={d} rol="operator" terugzet={{ stand: "toegestaan" }} voorstel={null} onBijwerken={onBijwerken} onVorige={nop} bezig={false} wijze="catalog_app" heeftDoel />);
     expect(h).toMatch(/<button[^>]*aria-disabled="true"[^>]*data-testid="bijwerken"/);
     expect(h).toContain("Er is geen geverifieerd, recent herstelpunt");
     expect(h).toContain('aria-describedby="reden-sonarr"');

@@ -19,6 +19,9 @@ const EMBY = rij("emby", "Emby", versie("geen_updates"), true);
 
 async function stel(page: Page, items: object[], details: Record<string, object>, plan: { status: number; json: object }): Promise<void> {
   await page.route(LIJST, (r) => r.fulfill({ json: { items, observed_at: new Date().toISOString() } }));
+  const wijzen = items.map((i) => ({ runtime_id: (i as { app: string }).app, installatiewijze: "catalog_app" }));
+  await page.route(/\/api\/v1\/apps\?/, (r) => r.fulfill({ json: { items: wijzen } }));
+  await page.route(/\/api\/v1\/actions\?/, (r) => r.fulfill({ json: { items: [] } }));
   await page.route("**/api/v1/updatecentrum/apps/*/terugzetplan", (r) => r.fulfill(plan));
   await page.route(/\/api\/v1\/updatecentrum\/apps\/[^/]+$/, (r) => r.fulfill({ json: details[r.request().url().split("/").pop()!] }));
   await page.goto("/apps/updates");
