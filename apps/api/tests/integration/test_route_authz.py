@@ -158,6 +158,14 @@ MATRIX: dict[tuple[str, str], str] = {
     # S-P5-57: elke rol, ook kind; de zoekdienst beslist met de doorgegeven gebruikerscontext wat iemand ziet.
     ("GET", "/api/v1/zoeken"): "kind",
     ("GET", "/api/v1/zoeken/antwoord"): "kind",
+    # S-P5-58: bronnen lezen mag elke rol (de dienst beslist); toestemming, intrekken en herindexeren minstens operator.
+    ("GET", "/api/v1/zoeken/bronnen"): "kind",
+    ("GET", "/api/v1/zoeken/bronnen/toestemmingstekst"): "kind",
+    ("GET", "/api/v1/zoeken/bronnen/{bron}/runs"): "kind",
+    ("GET", "/api/v1/zoeken/privacy"): "kind",
+    ("POST", "/api/v1/zoeken/bronnen/{bron}/toestemming"): "operator",
+    ("POST", "/api/v1/zoeken/bronnen/{bron}/intrekken"): "operator",
+    ("POST", "/api/v1/zoeken/bronnen/{bron}/herindexeren"): "operator",
     # S-P5-60: forkregister alleen lezen; kind nooit.
     ("GET", "/api/v1/forks"): "viewer",
     ("GET", "/api/v1/forks/{sleutel}"): "viewer",

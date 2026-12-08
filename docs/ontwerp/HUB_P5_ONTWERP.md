@@ -312,3 +312,32 @@ de GPU-regel. Er is nooit een tweede producent: bij een soort met een producent 
 
 **Toegankelijkheid.** Een kop per kaart, status en reden in woorden, reden van de uitgeschakelde knop via `aria-describedby`; geen
 horizontaal scrollen op 360–1440 px.
+
+## S-P5-58 · Zoekbronnen
+
+**Plaats.** `/instellingen/bronnen`, onder Instellingen; link "Zoekbronnen en privacy" in de subnavigatie en op de Instellingen-index.
+Bronnen: `GET /api/v1/zoeken/bronnen` (+ `/toestemmingstekst`, `/bronnen/{bron}/runs`, `/privacy`) voor elke rol; schrijven via
+`POST …/bronnen/{bron}/toestemming`, `…/intrekken` en `…/herindexeren` (operator of beheerder, met `Idempotency-Key`; de Hub weigert viewer en
+kind met 403). De Hub roept `zoeken-en-persoonlijke-ai` aan met een gebruikers-JWT; de dienst beslist wat iemand ziet en of de aanroeper de eigenaar is.
+Peil-componenten: PageHeader, Subnav (layout), Melding, RolMelding, Button (met `uit` en `bezig`), Freshness, ErrorPanel, Loading.
+
+**Eén kaart per bron.** Kop met naam en status in woorden (*Uit (nog geen toestemming)*, *Aan*, *Gepauzeerd*, *Ingetrokken*). Daaronder: soort,
+wie mag doorzoeken (de leesrechten van de bron), wat wordt gelezen (onderdelen in gewone woorden en de toegestane mappen), toestemming sinds.
+Elke bron staat standaard uit; er is nergens een knop die een bron aanzet zonder de toestemmingsstap.
+
+**Toestanden.**
+- *Uit (concept)*: knop "Toestemming geven" opent een paneel met de toestemmingstekst van de dienst en een keuze per onderdeel. De bevestigknop is
+  `aria-disabled` met reden tot minstens één onderdeel is gekozen én "Ik heb de tekst gelezen" is aangevinkt. **Geen knop "Opnieuw indexeren" (EX43).**
+- *Aan*: sectie Indexstatus: laatste run (bezig, voltooid of mislukt), aantallen, fout in woorden en Freshness ("Laatste run"). Knop "Opnieuw
+  indexeren" (alleen operator of beheerder); tijdens een lopende run staat er "Indexeren loopt…" met `aria-busy`, het scherm ververst elke 10 s.
+- *Toestemming intrekken*: bevestigingspaneel met wat verwijderd wordt (documenten, tekstdelen, embeddings, transcripten uit de dienst zelf).
+  Na bevestigen toont de kaart **alleen** op basis van de teruggelezen aantallen van de dienst: *Verwijderd* bij 0 resterende documenten en een
+  gecontroleerde opschoonrun (EX44); anders *Niet gelukt* met de reden (fout van de dienst, resterend > 0, ontbrekend aantal of geen controle).
+  Het scherm neemt nooit zelf aan dat het gelukt is.
+- *Ingetrokken*: geen knoppen behalve uitleg; de bron leest niets meer.
+- *Dienst onbereikbaar of niet gekoppeld*: Melding "Onbekend" met de reden in woorden (nooit een lege lijst of kale fout); de Hub geeft `status: "onbekend"`.
+- *Viewer en kind*: kaarten en indexstatus zonder één knop, korte RolMelding. Kind ziet alleen wat de dienst voor kind teruggeeft.
+- *Storing van de Hub*: ErrorPanel met Opnieuw proberen. *Laden*: Loading.
+
+**Toegankelijkheid.** Een kop per kaart, status en reden in woorden, bevestigingen als losse paneel met kop, reden van de uitgeschakelde knop via
+`aria-describedby`, `role="alert"` bij Niet gelukt; geen horizontaal scrollen op 360–1440 px.

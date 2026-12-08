@@ -1348,5 +1348,55 @@
     "bijgewerkt": "2026-12-08",
     "bewijs": "apps/api/tests/integration/test_b01_010_updatecentrum.py::test_afgekeurde_versie_wordt_niet_aangeboden en ::test_catalogus_onbereikbaar_is_onbekend_niet_geen_updates. apps/web/tests/unit/forks.test.tsx; apps/web/e2e/44-forks.spec.ts (nog niet gedraaid).",
     "opmerking": "Hub-deel: een door de catalogus afgekeurde versie (ongeldig manifest of gemarkeerd) wordt niet als update aangeboden. Overzicht, schemacontrole en herstelplan getest met nagebootste catalogus- en inventarisrijen in PostgreSQL (geen TrueNAS-simulator). NIET GEVALIDEERD: echte update en echt terugzetten van een app op de NAS. Schermdeel (S-P5-60): rode of onbekende controle toont 'niet naar productie' en een uitgeschakelde knop Samenvoegen met reden; viewer en kind hebben geen knop. Scherm Forks (/apps/forks) en Hub-leesroutes /api/v1/forks getest tegen een nagebootste dienst. De e2e-specificatie (apps/web/e2e/44-forks.spec.ts) bootst antwoorden na en is nog niet lokaal gedraaid. NIET GEVALIDEERD: echte forks met een echte toegangssleutel."
+  },
+  {
+    "id": "B07-001",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b07_bronnen_privacy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/bronnen-privacy.test.tsx; apps/web/e2e/47-bronnen-privacy.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte Immich- en mediabronnen op de NAS.",
+    "opmerking": "Schermen getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte Immich- en mediabronnen op de NAS. Schermdeel (S-P5-58): per bron aan of uit (standaard uit), wie mag doorzoeken en wat wordt gelezen; toestemming geven en intrekken met bevestiging; viewer en kind hebben geen knoppen. Hub-routes /api/v1/zoeken/bronnen en /api/v1/zoeken/privacy, scherm /instellingen/bronnen. ",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B07-002",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b07_bronnen_privacy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/bronnen-privacy.test.tsx; apps/web/e2e/47-bronnen-privacy.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte Immich- en mediabronnen op de NAS.",
+    "opmerking": "Schermen getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte Immich- en mediabronnen op de NAS. Schermdeel (S-P5-58): indexstatus per bron met laatste run, aantallen, fouten en versheid; Opnieuw indexeren met voortgang, alleen met toestemming en juiste rol. Hub-routes /api/v1/zoeken/bronnen en /api/v1/zoeken/privacy, scherm /instellingen/bronnen. ",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B07-006",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b07_bronnen_privacy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/bronnen-privacy.test.tsx; apps/web/e2e/47-bronnen-privacy.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte Immich- en mediabronnen op de NAS.",
+    "opmerking": "Schermen getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte Immich- en mediabronnen op de NAS. Schermdeel (S-P5-58): toestemming intrekken toont wat verwijderd wordt en bevestigt daarna alleen met de teruggelezen aantallen van de dienst. Hub-routes /api/v1/zoeken/bronnen en /api/v1/zoeken/privacy, scherm /instellingen/bronnen. ",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "EX43",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b07_bronnen_privacy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/bronnen-privacy.test.tsx; apps/web/e2e/47-bronnen-privacy.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte Immich- en mediabronnen op de NAS.",
+    "opmerking": "Schermen getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte Immich- en mediabronnen op de NAS. Schermdeel (S-P5-58): een bron zonder toestemming heeft geen knop Opnieuw indexeren (ook niet voor de beheerder). Hub-routes /api/v1/zoeken/bronnen en /api/v1/zoeken/privacy, scherm /instellingen/bronnen. ",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "EX44",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b07_bronnen_privacy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/bronnen-privacy.test.tsx; apps/web/e2e/47-bronnen-privacy.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte Immich- en mediabronnen op de NAS.",
+    "opmerking": "Schermen getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte Immich- en mediabronnen op de NAS. Schermdeel (S-P5-58): Verwijderd staat er pas als de dienst 0 resterende documenten teruglas; bij een fout of resterend > 0 staat er Niet gelukt met reden. Hub-routes /api/v1/zoeken/bronnen en /api/v1/zoeken/privacy, scherm /instellingen/bronnen. ",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
   }
 ]

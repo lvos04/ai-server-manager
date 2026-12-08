@@ -23,6 +23,7 @@ const UITLEG: Record<string, string> = {
   "/instellingen/noodaccount": "Noodlogin met wachtwoord en TOTP, voor als SSO niet werkt.",
   "/instellingen/diensten": "Diensten koppelen met een koppelcode of enrollment-token, rotatie en intrekken.",
   "/instellingen/monitoring": "Uptime Kuma, Beszel, alertregels, Gotify en melden als de Hub uitvalt.",
+  "/instellingen/bronnen": "Welke bronnen de zoekdienst mag lezen, indexstatus en intrekken met opschonen.",
   "/instellingen/apparaat": "Offline-schil (PWA) op dit apparaat.",
   "/instellingen/audit": "Wie wat deed, en de controle van de auditketting.",
   "/instellingen/over": "Versies, validatiestatus en links.",

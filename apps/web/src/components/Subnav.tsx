@@ -56,6 +56,7 @@ export const INSTELLINGEN_SUBNAV: SubnavItem[] = [
   { href: "/instellingen/noodaccount", label: "Noodaccount" },
   { href: "/instellingen/diensten", label: "Diensten" },
   { href: "/instellingen/monitoring", label: "Monitoring en meldingen" },
+  { href: "/instellingen/bronnen", label: "Zoekbronnen en privacy" },
   { href: "/instellingen/apparaat", label: "Apparaat en app" },
   { href: "/instellingen/audit", label: "Auditspoor" },
   { href: "/instellingen/over", label: "Over deze Hub" },

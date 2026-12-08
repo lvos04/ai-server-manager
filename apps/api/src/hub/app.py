@@ -54,6 +54,7 @@ from hub.routers import (
     services,
     updatecentrum,
     verwijderen,
+    zoekbronnen,
     zoeken,
 )
 from hub.vault import Vault, VaultError
@@ -352,6 +353,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logs.router,
         events.router,
         zoeken.router,
+        zoekbronnen.router,
         forks.router,
         verwijderen.router,
     ):

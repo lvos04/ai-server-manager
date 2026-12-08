@@ -2421,6 +2421,19 @@
         "title": "InstallPlanIn",
         "type": "object"
       },
+      "Intrekking": {
+        "additionalProperties": false,
+        "properties": {
+          "reden": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Reden",
+            "type": "string"
+          }
+        },
+        "title": "Intrekking",
+        "type": "object"
+      },
       "InventarisBron": {
         "properties": {
           "aantal_apps": {
@@ -6304,6 +6317,38 @@
           "na_laatste_dag"
         ],
         "title": "Tijdvak",
+        "type": "object"
+      },
+      "Toestemming": {
+        "additionalProperties": false,
+        "properties": {
+          "bevestiging": {
+            "const": true,
+            "description": "De eigenaar heeft de toestemmingstekst gelezen.",
+            "title": "Bevestiging",
+            "type": "boolean"
+          },
+          "consent_text_version": {
+            "maxLength": 40,
+            "title": "Consent Text Version",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scopes",
+          "consent_text_version",
+          "bevestiging"
+        ],
+        "title": "Toestemming",
         "type": "object"
       },
       "Toets": {
@@ -17789,6 +17834,296 @@
         "summary": "Antwoordkaart: passages met bron en, alleen met een lokale taalmodel-app, een antwoord",
         "tags": [
           "zoeken"
+        ]
+      }
+    },
+    "/api/v1/zoeken/bronnen": {
+      "get": {
+        "operationId": "bronnen_api_v1_zoeken_bronnen_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Bronnen Api V1 Zoeken Bronnen Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Zoekbronnen met toestemming en afgeleide data (de zoekdienst beslist wat je ziet)",
+        "tags": [
+          "zoekbronnen"
+        ]
+      }
+    },
+    "/api/v1/zoeken/bronnen/toestemmingstekst": {
+      "get": {
+        "operationId": "toestemmingstekst_api_v1_zoeken_bronnen_toestemmingstekst_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Toestemmingstekst Api V1 Zoeken Bronnen Toestemmingstekst Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Actuele toestemmingstekst en scopes per bronsoort",
+        "tags": [
+          "zoekbronnen"
+        ]
+      }
+    },
+    "/api/v1/zoeken/bronnen/{bron}/herindexeren": {
+      "post": {
+        "operationId": "herindexeer_api_v1_zoeken_bronnen__bron__herindexeren_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bron",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bron",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Herindexeer Api V1 Zoeken Bronnen  Bron  Herindexeren Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Opnieuw indexeren aanvragen (alleen met toestemming; operator of beheerder)",
+        "tags": [
+          "zoekbronnen"
+        ]
+      }
+    },
+    "/api/v1/zoeken/bronnen/{bron}/intrekken": {
+      "post": {
+        "operationId": "trek_in_api_v1_zoeken_bronnen__bron__intrekken_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bron",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bron",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Intrekking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Trek In Api V1 Zoeken Bronnen  Bron  Intrekken Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toestemming intrekken en alle afgeleide data van de bron verwijderen",
+        "tags": [
+          "zoekbronnen"
+        ]
+      }
+    },
+    "/api/v1/zoeken/bronnen/{bron}/runs": {
+      "get": {
+        "operationId": "runs_api_v1_zoeken_bronnen__bron__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bron",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bron",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Runs Api V1 Zoeken Bronnen  Bron  Runs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Indexstatus: laatste runs van een bron met aantallen en fouten",
+        "tags": [
+          "zoekbronnen"
+        ]
+      }
+    },
+    "/api/v1/zoeken/bronnen/{bron}/toestemming": {
+      "post": {
+        "operationId": "geef_toestemming_api_v1_zoeken_bronnen__bron__toestemming_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bron",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bron",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Toestemming"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Geef Toestemming Api V1 Zoeken Bronnen  Bron  Toestemming Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toestemming geven voor één bron (operator of beheerder; de dienst controleert de eigenaar)",
+        "tags": [
+          "zoekbronnen"
+        ]
+      }
+    },
+    "/api/v1/zoeken/privacy": {
+      "get": {
+        "operationId": "privacy_api_v1_zoeken_privacy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Privacy Api V1 Zoeken Privacy Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Privacyrapport van de ingelogde gebruiker (eigen bronnen en afgeleide data)",
+        "tags": [
+          "zoekbronnen"
         ]
       }
     },
