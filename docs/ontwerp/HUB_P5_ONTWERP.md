@@ -202,3 +202,42 @@ Nederlandse reden, nooit een kale 500 (V-041). Herhaling na fout gebruikt een ni
 in het geheugen van de wizard tot het herstel; nooit in HTML, `console`, `localStorage` of een URL.
 
 **Toegankelijkheid.** Redenen gekoppeld met `aria-describedby`; status in woorden; geen horizontaal scrollen op 360–1440 px.
+
+## S-P5-60 · Forks
+
+**Doel.** Per fork van appstore-en-fork zien hoe ver die van zijn upstream af staat en wat samenvoegen zou betekenen (B08-005,
+EX48 schermdeel). Bronnen: `B08_APPSTORE_LIFECYCLE.md#B08-005`, `COMPONENTEN.md` ‘15. ActiePreview (C-19) en DiffWeergave (C-20)’.
+Geen nieuwe componenten: PageHeader, Subnav, KopieerVeld (C-15), Freshness (C-06), Melding, RolMelding, Loading, ErrorPanel, Button.
+
+**Plaats in de navigatie.** `/apps/forks`, onder Apps (desktop: Server), als link "Forks" in de Server-subnavigatie naast "Updates".
+Zichtbaar voor viewer, operator en admin; de Hub weigert kind (403) en anoniem (401).
+
+**Gegevens (Hub-leesroutes, alleen GET; dienst-JWT met gebruikerscontext, geen redirects, antwoord hooguit 1 MiB).**
+`/api/v1/forks` (lijst), `/api/v1/forks/{sleutel}` (detail) en `/api/v1/forks/{sleutel}/voorstel` (samenvoegvoorstel). Antwoord
+`{status: "ok", resultaat, observed_at}` of `{status: "onbekend", reden, detail?}` (niet gekoppeld, niet bereikbaar, nog niet
+gemeten, leesrecht geweigerd). Onbekende fork geeft 404. Nooit een lege lijst bij een storing.
+
+**Overzicht.** Per fork een kaart: stand ten opzichte van upstream in woorden, eigen commit en upstream-commit als volledige
+40-tekens SHA in KopieerVeld, commits voor en achter, licentiepunten (aantal), controlestatus (groen, rood of onbekend) en de laatste
+meting met versheid. "Details en voorstel" toont de detailsectie onder de kaart.
+
+**Detail en samenvoegvoorstel.** Risico met reden, van- en naar-commit, samenvatting van de upstream-wijzigingen als platte tekst,
+afwijkingen van de fork (bestanden uit PATCHES.md die ook upstream wijzigen) en de licentiesignalen. Daaronder de controlestatus en,
+alleen voor operator en admin, de knop "Samenvoegen".
+
+**Harde eis (EX48, V-065).** "Samenvoegen" is uitsluitend een voorstel met goedkeuring en schrijft nooit naar een repository. Is
+de controle rood, onbekend of loopt ze nog (of is het voorstel niet te lezen), dan staat "niet naar productie" in beeld en is de knop
+uit: `aria-disabled="true"`, `aria-describedby` naar de zichtbare Nederlandse reden, klik doet niets. Viewer en kind krijgen geen
+knop in de HTML. Is de knop bruikbaar, dan meldt een klik alleen dat het voorstel eerst goedgekeurd moet worden; er is nog geen
+Hub-actie die het voorstel uitvoert (open punt).
+
+**Toestanden.**
+- *Laden*: Loading "Forks laden…" en "Voorstel laden…". *Leeg*: "Er staan nog geen forks in het register."
+- *Storing van de Hub*: ErrorPanel met Opnieuw proberen. *appstore-en-fork niet gekoppeld of onbereikbaar*: Melding "Forks onbekend"
+  met Nederlandse reden en code.
+- *Upstream niet bereikbaar of nooit gemeten*: "Upstream onbekend: laatste meting 2 uur geleden" (of "nog nooit gemeten"), nooit "bij".
+  "Bij met upstream" staat alleen bij een gelukte meting met uitkomst "bij".
+- *Controle rood of onbekend*: "niet naar productie" en Samenvoegen uit met reden. *Viewer*: RolMelding en geen knop.
+
+**Toegankelijkheid.** Status in woorden, nooit alleen kleur; redenen gekoppeld met `aria-describedby`; SHA's breken af (`break-all`)
+en blijven kopieerbaar; geen horizontaal scrollen op 360–1440 px.

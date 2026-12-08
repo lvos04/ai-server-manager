@@ -157,6 +157,10 @@ MATRIX: dict[tuple[str, str], str] = {
     # S-P5-57: elke rol, ook kind; de zoekdienst beslist met de doorgegeven gebruikerscontext wat iemand ziet.
     ("GET", "/api/v1/zoeken"): "kind",
     ("GET", "/api/v1/zoeken/antwoord"): "kind",
+    # S-P5-60: forkregister alleen lezen; kind nooit.
+    ("GET", "/api/v1/forks"): "viewer",
+    ("GET", "/api/v1/forks/{sleutel}"): "viewer",
+    ("GET", "/api/v1/forks/{sleutel}/voorstel"): "viewer",
     ("GET", "/api/v1/metrics/series"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/metrics/query"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/alerts"): "viewer",

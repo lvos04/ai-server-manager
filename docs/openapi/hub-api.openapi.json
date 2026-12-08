@@ -12785,6 +12785,123 @@
         ]
       }
     },
+    "/api/v1/forks": {
+      "get": {
+        "operationId": "lijst_api_v1_forks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Lijst Api V1 Forks Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Forkregister: stand van elke fork ten opzichte van zijn upstream (alleen lezen)",
+        "tags": [
+          "forks"
+        ]
+      }
+    },
+    "/api/v1/forks/{sleutel}": {
+      "get": {
+        "operationId": "detail_api_v1_forks__sleutel__get",
+        "parameters": [
+          {
+            "description": "Sleutel van de fork.",
+            "in": "path",
+            "name": "sleutel",
+            "required": true,
+            "schema": {
+              "description": "Sleutel van de fork.",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Sleutel",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Detail Api V1 Forks  Sleutel  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Eén fork met zijn laatste meting, licentiepunten en poort",
+        "tags": [
+          "forks"
+        ]
+      }
+    },
+    "/api/v1/forks/{sleutel}/voorstel": {
+      "get": {
+        "operationId": "voorstel_api_v1_forks__sleutel__voorstel_get",
+        "parameters": [
+          {
+            "description": "Sleutel van de fork.",
+            "in": "path",
+            "name": "sleutel",
+            "required": true,
+            "schema": {
+              "description": "Sleutel van de fork.",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Sleutel",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Voorstel Api V1 Forks  Sleutel  Voorstel Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Samenvoegvoorstel (alleen een gegeven; nooit een merge)",
+        "tags": [
+          "forks"
+        ]
+      }
+    },
     "/api/v1/gates": {
       "get": {
         "operationId": "get_gates_api_v1_gates_get",

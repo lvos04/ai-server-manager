@@ -43,6 +43,7 @@ export const SERVER_SUBNAV: SubnavItem[] = [
   { href: "/server", label: "Overzicht" },
   { href: "/apps", label: "Apps" },
   { href: "/apps/updates", label: "Updates" },
+  { href: "/apps/forks", label: "Forks" },
   { href: "/server/metrieken", label: "Metrieken" },
   { href: "/server/meetdekking", label: "Meetdekking" },
   { href: "/server/logs", label: "Logs" },

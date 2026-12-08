@@ -36,6 +36,7 @@ from hub.routers import (
     catalog_plans,
     draagbaar,
     events,
+    forks,
     health,
     incidents,
     inventory,
@@ -349,6 +350,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logs.router,
         events.router,
         zoeken.router,
+        forks.router,
     ):
         app.include_router(r)
     return app
