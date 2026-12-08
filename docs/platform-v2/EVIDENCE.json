@@ -1030,6 +1030,16 @@
     "bijgewerkt": "2026-11-27"
   },
   {
+    "id": "B02-009",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-50. apps/api/tests/unit/test_b02_009_voorspelling.py en apps/api/tests/integration/test_b02_009_voorspelling.py. Een reeks van 3 uur geeft geen datum en geen getal, wel de reden. Een gat van een dag verlaagt de zekerheid. Een bron in storing geeft geen nieuwe verwachting en de oude blijft als verouderd staan. De kijker krijgt 403 bij het markeren.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte meetreeksen van de NAS over weken ontbreken.",
+    "opmerking": "Verwachtingen berekend en getest op nagemaakte tijdreeksen. NIET GEVALIDEERD: echte meetreeksen van de NAS over weken. Terugkoppeling onterecht staat als auditgebeurtenis (geen migratie) en raakt het risicobeleid niet.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
     "id": "B02-010",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",

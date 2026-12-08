@@ -522,6 +522,35 @@ def confirm_out_of_band(body: OutOfBandIn, db: DB, settings: SettingsDep, princi
     return idem.save(201, status(db, settings, utcnow()))
 
 
+# ------------------------------------------------------------------ voorspellend onderhoud (B02-009)
+class OnterechtIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sleutel: str = Field(min_length=1, max_length=255, description="sleutel van de verwachting")
+    reden: str | None = Field(default=None, max_length=300)
+
+
+@router.get(
+    "/voorspellingen", summary="Verwachtingen uit de tijdreeksen met methode, zekerheid en onderliggende reeksen"
+)
+def list_forecasts(db: DB, _: Viewer) -> dict[str, Any]:
+    from hub.monitoring import forecast
+
+    return forecast.lijst(db)
+
+
+@router.post(
+    "/voorspellingen/onterecht",
+    status_code=201,
+    summary="Verwachting als onterecht markeren (operator): verhoogt de drempel van die reeks, nooit het beleid",
+)
+def mark_forecast_wrong(body: OnterechtIn, db: DB, principal: Operator, idem: Idem) -> JSONResponse:
+    from hub.monitoring import forecast
+
+    if (replay := idem.replay()) is not None:
+        return replay
+    return idem.save(201, forecast.markeer_onterecht(db, body.sleutel, principal.name, body.reden))
+
+
 # ------------------------------------------------------------------ monitorplan per app (C1.3-ASM-20, contract §9)
 class MonitorBevestigingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")

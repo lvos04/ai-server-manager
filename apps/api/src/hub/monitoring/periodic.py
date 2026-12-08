@@ -229,6 +229,12 @@ def _task_alerts(db: Session, ctx: Context) -> dict[str, Any]:
     return {"standaardregels_toegevoegd": added, **alerts.evaluate(db, ctx.settings, now=ctx.now)}
 
 
+def _task_voorspellingen(db: Session, ctx: Context) -> dict[str, Any]:
+    from hub.monitoring import forecast
+
+    return forecast.ververs(db, ctx.settings, now=ctx.now)
+
+
 def _task_notify(db: Session, ctx: Context) -> dict[str, Any]:
     return dispatch(db, ctx.settings, ctx.vault, now=ctx.now)
 
@@ -379,6 +385,7 @@ TASKS: list[Task] = [
     Task("my_house_vernieuwen", lambda _s: 3600, _task_my_house),
     Task("gezondheid_vastleggen", lambda s: s.health_record_interval_seconds, _task_health),
     Task("alerts_evalueren", lambda s: s.alert_interval_seconds, _task_alerts),
+    Task("voorspellingen_berekenen", lambda _s: 3600, _task_voorspellingen),
     Task("incidenten_bijwerken", lambda s: s.incident_interval_seconds, _task_incidents),
     Task("meldingen_versturen", lambda s: 0, _task_notify),
     Task("tijdreeksen_onderhoud", lambda s: s.metrics_maintenance_interval_seconds, _task_maintenance),

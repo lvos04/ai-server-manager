@@ -3623,6 +3623,35 @@
         "title": "OidcIn",
         "type": "object"
       },
+      "OnterechtIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reden": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reden"
+          },
+          "sleutel": {
+            "description": "sleutel van de verwachting",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Sleutel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sleutel"
+        ],
+        "title": "OnterechtIn",
+        "type": "object"
+      },
       "OplosIn": {
         "additionalProperties": false,
         "properties": {
@@ -15548,6 +15577,79 @@
           }
         },
         "summary": "Periodieke taken (meten, alerts, meldingen, tijdreeksonderhoud) en bronnen",
+        "tags": [
+          "monitoring"
+        ]
+      }
+    },
+    "/api/v1/monitoring/voorspellingen": {
+      "get": {
+        "operationId": "list_forecasts_api_v1_monitoring_voorspellingen_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Forecasts Api V1 Monitoring Voorspellingen Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Verwachtingen uit de tijdreeksen met methode, zekerheid en onderliggende reeksen",
+        "tags": [
+          "monitoring"
+        ]
+      }
+    },
+    "/api/v1/monitoring/voorspellingen/onterecht": {
+      "post": {
+        "operationId": "mark_forecast_wrong_api_v1_monitoring_voorspellingen_onterecht_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnterechtIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verwachting als onterecht markeren (operator): verhoogt de drempel van die reeks, nooit het beleid",
         "tags": [
           "monitoring"
         ]
