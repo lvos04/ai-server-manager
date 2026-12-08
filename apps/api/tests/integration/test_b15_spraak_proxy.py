@@ -272,3 +272,21 @@ def test_dienst_onbereikbaar_of_redirect_is_onbekend(admin: Any, dienst: Spraakd
     dienst.redirect_to = None
     dienst.stop()
     assert admin.get(f"{S}/status").json()["reden"] == "bron_niet_bereikbaar"
+
+
+def test_b15_transcripttekst_staat_nooit_in_idempotency_record(admin: Any, app: Any, dienst: Spraakdienst) -> None:
+    geheim = "GEHEIME-TRANSCRIPTTEKST-7731"
+    dienst.antwoord = Reply(
+        201,
+        {"id": TR, "text": geheim, "answer": geheim, "citations": [geheim], "message_nl": geheim, "decision": "answer"},
+    )
+    r = admin.post(f"{S}/sessies/{SES}/beurten", json={"text": geheim}, headers=idem())
+    assert geheim in r.text  # de gebruiker krijgt de tekst wel
+    r = admin.post(f"{S}/sessies/{SES}/transcripten/{TR}/intentie", headers=idem())
+    assert geheim in r.text
+    dienst.antwoord = None
+    assert admin.delete(f"{S}/sessies/{SES}", headers=idem()).status_code == 200
+    with app.state.sessionmaker() as db:
+        rijen = db.query(IdempotencyRecord).all()
+        assert len(rijen) == 3 and not [x for x in rijen if geheim in str(x.response_body)]
+        assert any(x.response_body["resultaat"].get("id") == TR for x in rijen)

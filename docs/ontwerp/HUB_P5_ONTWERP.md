@@ -419,9 +419,9 @@ de microfoon, de browser of de spraakdienst ontbreekt. De browser praat alleen m
 de dienst; de 1 MiB-grens van contract §5 blijft gelden (audio daarboven krijgt `413`).
 
 **Microfoonknop.** "Houd ingedrukt om te praten" (push-to-talk, ook met spatie of Enter vast). De microfoon is alleen open tussen
-indrukken en loslaten; er is geen achtergrondluisteren. Toestemming per browser via de browser zelf; daarnaast opt-in per apparaat bij
+indrukken en loslaten; er is geen achtergrondluisteren. Loslaten, annuleren (`pointercancel`, de aanwijzer die de knop verlaat, focusverlies) of de pagina verlaten sluit de microfoon direct en verstuurt niets, ook als de browser nog om toestemming vraagt. Toestemming per browser via de browser zelf; daarnaast opt-in per apparaat bij
 de dienst (microfoon en spraakverwerking) met knop "Toestemming geven voor dit apparaat". Ruwe audio blijft in het geheugen van de
-opname en gaat alleen via de Hub; nooit naar `localStorage`, `sessionStorage` of IndexedDB.
+opname en gaat alleen via de Hub; nooit naar `localStorage`, `sessionStorage` of IndexedDB. Alleen het willekeurige apparaat-ID (`browser-xxxxxxxx`, geen audio en geen tekst) staat in `localStorage`, zodat toestemming per apparaat een herlaadbeurt overleeft (zonder `localStorage`: in het geheugen).
 
 **Transcript ter bevestiging (EX49).** De herkende tekst komt in het tekstveld; er wordt nooit stil verstuurd. Bij lage zekerheid
 (zekerheid onbekend of onder 0,7, of de dienst vraagt zelf om bevestiging) staat er een zichtbare waarschuwing ("Let op: ik ben niet
@@ -429,12 +429,17 @@ zeker of ik je goed verstond …", `role="alert"`). Knop "Bevestig tekst en bepa
 bron; een actie of gevaarlijke opdracht wordt hoogstens een **voorstel** met link naar Goedkeuringen ("Er is niets uitgevoerd").
 
 **Privacy-indicator.** Zichtbaar en `aria-live="polite"`: "● De microfoon is open. Er wordt nu opgenomen." zolang er wordt opgenomen,
-anders "De microfoon is dicht." Opnamegeschiedenis staat standaard uit (transcripten worden niet bewaard); knop "Eigen spraaksessies
+anders "De microfoon is dicht." Audio wordt niet opgeslagen. Transcripten blijven alleen tijdens de sessie (max. 1 uur) en verdwijnen direct bij wissen; de Hub bewaart nooit transcript- of antwoordtekst in het idempotentie-antwoord (een herhaling met dezelfde sleutel geeft alleen de niet-gevoelige velden terug). Knop "Eigen spraaksessies
 wissen" vraagt eerst een bevestiging en verwijdert dan alle eigen sessies (`DELETE`).
 
 **Uitspraak (B15-004).** Schakelaar "Antwoord uitspreken", standaard uit, per gebruiker. Naast de schakelaar "Geluid dempen": bij
 gedempt geluid wordt niets afgespeeld, gaat er geen uitspraakverzoek naar de Hub of dienst en blijft het tekstantwoord volledig staan.
 Een browser geeft geen systeemdemping door; "gedempt" is dus deze schakelaar.
+
+**Bekende grenzen.**
+- A-1: het antwoord van de dienst is bij uitspraak beperkt tot 1 MiB en 15 s (servicecalls); langere antwoorden geven "Uitspraak niet beschikbaar".
+- A-6: voorlezen gaat nu via `/turns` en wordt dus een getypte beurt; een eigen route voor losse tekst is een vervolgpunt voor de dienst.
+- K-5: dempen tijdens een lopend `/uitspraak`-verzoek speelt niets af, maar het verzoek zelf is dan al verstuurd.
 
 **Toestanden.** rust · opnemen (privacy-indicator open) · bezig met verwerken · transcript klaar · lage zekerheid ·
 **"microfoon geweigerd"** (Nederlandse melding, knop uit met reden, tekstveld werkt, geen `console.error`) · geen `mediaDevices`

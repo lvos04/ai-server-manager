@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  MELDING, bevestigEnBepaal, isLageZekerheid, maakSessie, spreekUit, startOpname, verwerkSpraak, wisEigenSessies,
+  MELDING, apparaatId, bevestigEnBepaal, isLageZekerheid, maakSessie, probeer, pushToTalk, spreekUit, startOpname, verwerkSpraak, wisEigenSessies,
   type Opname, type SpraakDeps,
 } from "@/lib/spraak";
 import type { ApiState } from "@/lib/use-api";
@@ -43,7 +43,7 @@ const weergave = (extra: object = {}) => ({
   stand: "rust" as const, uitReden: null, tts: true, uitspraakAan: false, gedempt: false, melding: null, waarschuwing: false,
   toestemmingNodig: false, voorstel: null, transcriptKlaar: false, wisBevestiging: false, ...extra,
 });
-const h = () => ({ druk: vi.fn(), los: vi.fn(), toestemming: vi.fn(), uitspraak: vi.fn(), demp: vi.fn(), bevestig: vi.fn(), wisVraag: vi.fn(), wis: vi.fn(), annuleerWis: vi.fn() });
+const h = () => ({ druk: vi.fn(), los: vi.fn(), annuleer: vi.fn(), toestemming: vi.fn(), uitspraak: vi.fn(), demp: vi.fn(), bevestig: vi.fn(), wisVraag: vi.fn(), wis: vi.fn(), annuleerWis: vi.fn() });
 const toon = (extra: object = {}) => renderToStaticMarkup(<SpraakWeergave w={weergave(extra)} h={h()} />);
 
 let fouten: ReturnType<typeof vi.spyOn>;
@@ -189,7 +189,7 @@ describe("positief: push-to-talk, bevestigen, wissen, uitspraak", () => {
     expect(p.calls.filter(c => c.startsWith("DELETE"))).toHaveLength(2);
     expect(toon({ wisBevestiging: true })).toContain("Ja, wis mijn sessies");
     expect(toon()).toContain("Eigen spraaksessies wissen");
-    expect(toon()).toContain("Opnamegeschiedenis staat uit");
+    expect(toon()).toContain("Audio wordt niet opgeslagen");
   });
   it("uitspraak aan en niet gedempt → één beurt, één uitspraakverzoek, één keer afspelen", async () => {
     const p = maak({ "POST /api/v1/spraak/sessies/S/beurten": ok({ id: TR }) });
@@ -199,5 +199,81 @@ describe("positief: push-to-talk, bevestigen, wissen, uitspraak", () => {
   });
   it("uitspraak staat standaard uit", () => {
     expect(toon()).not.toContain("checked");
+  });
+});
+
+
+describe("B-2: push-to-talk sluit de microfoon altijd (geen achtergrondluisteren)", () => {
+  /** getUserMedia lost pas op als de test dat wil; annuleer stopt de tracks zoals de echte opname. */
+  function traag() {
+    let los!: () => void;
+    const stop = vi.fn();
+    const upload = vi.fn();
+    const stream = { getTracks: () => [{ stop }, { stop }] };
+    const p = maak();
+    p.deps.mediaDevices = { getUserMedia: () => new Promise((ok) => { los = () => ok(stream); }) };
+    p.deps.maakOpname = (s) => ({ stop: async () => { upload(); return new Blob(); }, annuleer: () => s.getTracks().forEach(t => t.stop()) });
+    return { p, stop, upload, oplossen: () => los() };
+  }
+  for (const gebaar of ["los", "annuleer"] as const) {
+    it(`${gebaar} vóór getUserMedia terugkomt: alle tracks direct dicht, 0 upload, geen opname`, async () => {
+      const t = traag();
+      const pt = pushToTalk(t.p.deps);
+      const start = pt.druk();
+      if (gebaar === "los") expect(pt.los()).toBeNull(); else expect(pt.annuleer()).toBe(true);
+      t.oplossen();
+      expect(await start).toEqual({ soort: "afgebroken" });
+      expect(t.stop).toHaveBeenCalledTimes(2);
+      expect(t.upload).not.toHaveBeenCalled();
+      expect(pt.los()).toBeNull();
+      expect(t.p.calls).toEqual([]);
+    });
+  }
+  it("blur tijdens opnemen annuleert zonder iets te verzenden", async () => {
+    const t = traag();
+    const pt = pushToTalk(t.p.deps);
+    const start = pt.druk();
+    t.oplossen();
+    expect((await start).soort).toBe("opname");
+    expect(pt.annuleer()).toBe(true);
+    expect(t.stop).toHaveBeenCalledTimes(2);
+    expect(pt.los()).toBeNull();
+    expect(pt.annuleer()).toBe(false);
+  });
+  it("de knop heeft pointercancel, pointerleave en blur als annuleer", () => {
+    const f = h();
+    const el = SpraakWeergave({ w: weergave(), h: f }) as { props: { children: { props: { children: unknown }[] }[] } };
+    expect(JSON.stringify(el, (_k, v) => typeof v === "function" ? (v === f.annuleer ? "ANNULEER" : "fn") : v).match(/ANNULEER/g)).toHaveLength(3);
+  });
+});
+
+describe("A-2/A-3/K-2: foutpaden, apparaat-ID en wissen over meer pagina's", () => {
+  it("409 bij bevestigen wordt een Nederlandse melding, geen onafgevangen fout of console.error", async () => {
+    const p = maak();
+    p.deps.api = async () => { throw Object.assign(new Error("conflict"), { status: 409, code: "session_inactive" }); };
+    const meldingen: string[] = [];
+    await probeer(async () => { await bevestigEnBepaal(p.deps, SES, TR); }, m => meldingen.push(m));
+    await probeer(async () => { await wisEigenSessies(p.deps); }, m => meldingen.push(m));
+    expect(meldingen).toEqual([MELDING.fout, MELDING.fout]);
+    expect(fouten).not.toHaveBeenCalled();
+  });
+  it("apparaat-ID blijft stabiel in localStorage (alleen het ID) en valt terug op geheugen", () => {
+    const opslag = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => opslag.get(k) ?? null, setItem: (k: string, v: string) => opslag.set(k, v) });
+    const a = apparaatId();
+    expect(apparaatId()).toBe(a);
+    expect([...opslag.values()]).toEqual([a]);
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("uit"); }, setItem: () => { throw new Error("uit"); } });
+    expect(apparaatId()).toBe(apparaatId());
+  });
+  it("wisEigenSessies wist meer dan één pagina (telkens de eerste pagina opnieuw)", async () => {
+    const p = maak();
+    let rest = 120;
+    p.deps.api = async <T,>(pad: string, o?: { method?: string }) => {
+      if (o?.method === "DELETE") { rest--; return ok({}) as T; }
+      return ok({ items: Array.from({ length: Math.min(50, rest) }, (_, i) => ({ id: `s${i}` })), next_cursor: rest > 50 ? "50" : null }) as T;
+    };
+    expect(await wisEigenSessies(p.deps)).toBe(120);
+    expect(rest).toBe(0);
   });
 });

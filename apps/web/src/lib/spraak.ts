@@ -57,6 +57,7 @@ export const MELDING = {
   niet_ondersteund: "Deze browser of verbinding ondersteunt geen microfoon. Typen werkt gewoon.",
   niet_beschikbaar: "Spraak niet beschikbaar. Spraakherkenning is nog niet ingesteld; typ je vraag.",
   uitspraak_niet_beschikbaar: "Uitspraak niet beschikbaar. Het antwoord blijft als tekst staan.",
+  fout: "Dat lukte nu niet. Probeer het zo opnieuw; typen werkt gewoon.",
   gedempt: "Geluid is gedempt: er wordt niets uitgesproken. Het antwoord blijft als tekst staan.",
 } as const;
 
@@ -70,6 +71,48 @@ export async function startOpname(d: SpraakDeps): Promise<StartUitkomst> {
   } catch {
     return { soort: "geweigerd" };
   }
+}
+
+/**
+ * Push-to-talk-besturing: de microfoon is alleen open zolang er ingedrukt wordt. Wordt er losgelaten of geannuleerd
+ * terwijl `getUserMedia` nog bezig is, dan stopt de opname direct zodra de stream er is (alle tracks dicht).
+ */
+export function pushToTalk(d: SpraakDeps) {
+  let gedrukt = false;
+  let opname: Opname | null = null;
+  return {
+    async druk(): Promise<StartUitkomst | { soort: "afgebroken" }> {
+      if (gedrukt || opname) return { soort: "afgebroken" };
+      gedrukt = true;
+      const s = await startOpname(d);
+      if (!gedrukt) { // losgelaten of geannuleerd tijdens het starten
+        if (s.soort === "opname") s.opname.annuleer();
+        return { soort: "afgebroken" };
+      }
+      if (s.soort === "opname") opname = s.opname; else gedrukt = false;
+      return s;
+    },
+    /** Loslaten: geeft de lopende opname terug (of `null`). */
+    los(): Opname | null {
+      gedrukt = false;
+      const o = opname;
+      opname = null;
+      return o;
+    },
+    /** Annuleren zonder te verzenden. `true` als er iets actiefs was. */
+    annuleer(): boolean {
+      const actief = gedrukt || opname !== null;
+      gedrukt = false;
+      opname?.annuleer();
+      opname = null;
+      return actief;
+    },
+  };
+}
+
+/** Een mislukte aanroep (404, 409, 500) wordt een Nederlandse melding, nooit een onafgevangen promise. */
+export async function probeer(f: () => Promise<void>, melding: (m: string) => void): Promise<void> {
+  try { await f(); } catch { melding(MELDING.fout); }
 }
 
 export type SpraakUitkomst =
@@ -127,12 +170,17 @@ export async function spreekUit(d: SpraakDeps, sessie: string, tekst: string): P
   return { soort: "gespeeld" };
 }
 
-/** Eigen spraaksessies wissen (opnamegeschiedenis staat standaard uit; dit is de knop om alles te verwijderen). */
+/** Eigen spraaksessies wissen: telkens de eerste pagina ophalen en wissen zolang er een `next_cursor` is (een cursor schuift mee bij wissen), max. 20 pagina's. */
 export async function wisEigenSessies(d: SpraakDeps): Promise<number> {
-  const lijst = await d.api<Lezing<{ items: { id: string }[] }>>(`${SPRAAK}/sessies`);
-  if (lijst.status !== "ok") return 0;
-  for (const s of lijst.resultaat.items) await d.api(`${SPRAAK}/sessies/${s.id}`, { method: "DELETE" });
-  return lijst.resultaat.items.length;
+  let n = 0;
+  for (let pagina = 0; pagina < 20; pagina++) {
+    const lijst = await d.api<Lezing<{ items: { id: string }[]; next_cursor?: string | null }>>(`${SPRAAK}/sessies`);
+    if (lijst.status !== "ok" || lijst.resultaat.items.length === 0) break;
+    for (const s of lijst.resultaat.items) await d.api(`${SPRAAK}/sessies/${s.id}`, { method: "DELETE" });
+    n += lijst.resultaat.items.length;
+    if (!lijst.resultaat.next_cursor) break; // er is geen volgende pagina
+  }
+  return n;
 }
 
 /** Opt-in voor microfoon en spraakverwerking op dit apparaat (B15-005); pas na een bevestiging van de gebruiker. */
@@ -144,4 +192,20 @@ export async function geefToestemming(d: SpraakDeps, apparaat: string, versie: s
   return true;
 }
 
-export const apparaatId = (): string => `browser-${uuidv4().slice(0, 8)}`;
+let geheugenId: string | null = null;
+const SLEUTEL = "spraak-apparaat-id";
+/**
+ * Stabiel apparaat-ID zodat toestemming per apparaat een herlaadbeurt overleeft. Het is een willekeurige ID en dus
+ * GEEN audio en geen tekst: alleen dit ene ID staat in `localStorage` (valt terug op geheugen als dat niet kan).
+ */
+export function apparaatId(): string {
+  try {
+    const bewaard = localStorage.getItem(SLEUTEL);
+    if (bewaard && /^browser-[0-9a-f]{8}$/.test(bewaard)) return bewaard;
+    const nieuw = `browser-${uuidv4().slice(0, 8)}`;
+    localStorage.setItem(SLEUTEL, nieuw);
+    return nieuw;
+  } catch {
+    return (geheugenId ??= `browser-${uuidv4().slice(0, 8)}`);
+  }
+}

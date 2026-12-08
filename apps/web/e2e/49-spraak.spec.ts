@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible, expectNoHorizontalScroll, ready } from "./helpers";
 
+// "geen_apparaat": de nagebootste microfoon geeft NotFoundError (er is geen opname; spraak zelf wordt in de unit-tests bewezen).
 // Microfoon en spraakdienst worden nagebootst in de browser; de breedtes komen uit de viewport-projecten van playwright.config.ts.
 const SES = "11111111-1111-4111-8111-111111111111";
 const status = (tts: boolean) => ({ status: "ok", resultaat: { capabilities: { typed_chat: "available", stt: "capability_unavailable", tts: tts ? "available" : "capability_unavailable" }, consent_text_version: "b15-2026-12" } });
 const GEEN_SPRAAK = { status: "onbekend", reden: "capability_unavailable", melding_nl: "Spraakherkenning is niet beschikbaar.", observed_at: "2026-12-08T10:00:00Z" };
 
-async function stel(page: Page, opts: { mic: "geweigerd" | "toegestaan"; tts?: boolean; status?: object }): Promise<{ spraakCalls: string[]; fouten: string[] }> {
+async function stel(page: Page, opts: { mic: "geweigerd" | "geen_apparaat"; tts?: boolean; status?: object }): Promise<{ spraakCalls: string[]; fouten: string[] }> {
   const spraakCalls: string[] = [];
   const fouten: string[] = [];
   page.on("console", (m) => { if (m.type() === "error") fouten.push(m.text()); });
@@ -42,7 +43,7 @@ test("Spraak: geweigerde microfoon geeft een Nederlandse melding, het tekstveld 
 });
 
 test("Spraak: spraakdienst uit (501) → knop uit met reden en het tekstveld werkt", async ({ page }) => {
-  const { spraakCalls } = await stel(page, { mic: "toegestaan", status: GEEN_SPRAAK });
+  const { spraakCalls } = await stel(page, { mic: "geen_apparaat", status: GEEN_SPRAAK });
   const knop = page.getByRole("button", { name: "Houd ingedrukt om te praten" });
   await expect(knop).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByText(/Spraak niet beschikbaar/)).toBeVisible();
@@ -54,7 +55,7 @@ test("Spraak: spraakdienst uit (501) → knop uit met reden en het tekstveld wer
 });
 
 test("Spraak: gedempt geluid → geen uitspraakverzoek en het tekstantwoord blijft zichtbaar (B15-004)", async ({ page }) => {
-  const { spraakCalls } = await stel(page, { mic: "toegestaan", tts: true });
+  const { spraakCalls } = await stel(page, { mic: "geen_apparaat", tts: true });
   await expect(page.getByLabel(/Antwoord uitspreken/)).not.toBeChecked(); // standaard uit
   await page.getByLabel(/Antwoord uitspreken/).check();
   await page.getByLabel("Geluid dempen").check();
@@ -65,9 +66,18 @@ test("Spraak: gedempt geluid → geen uitspraakverzoek en het tekstantwoord blij
   expect(spraakCalls.filter((c) => /uitspraak|beurten/.test(c))).toEqual([]);
 });
 
+test("Spraak: zonder dempen volgt wel een uitspraakverzoek (positieve controle B15-004)", async ({ page }) => {
+  const { spraakCalls } = await stel(page, { mic: "geen_apparaat", tts: true });
+  await page.getByLabel(/Antwoord uitspreken/).check();
+  await page.getByLabel("Je vraag").fill("Hoeveel apps zijn er?");
+  await page.getByRole("button", { name: "Verstuur vraag" }).click();
+  await expect(page.getByText(/Ik weet het niet/)).toBeVisible();
+  await expect.poll(() => spraakCalls.filter((c) => /beurten/.test(c)).length).toBeGreaterThan(0);
+});
+
 test("Spraak: eigen sessies wissen vraagt eerst een bevestiging", async ({ page }) => {
-  const { spraakCalls } = await stel(page, { mic: "toegestaan", tts: true });
-  await expect(page.getByText("Opnamegeschiedenis staat uit: transcripten worden niet bewaard.")).toBeVisible();
+  const { spraakCalls } = await stel(page, { mic: "geen_apparaat", tts: true });
+  await expect(page.getByText("Audio wordt niet opgeslagen. Transcripten blijven alleen tijdens deze sessie (max. 1 uur) en verdwijnen direct bij wissen.")).toBeVisible();
   await page.getByRole("button", { name: "Eigen spraaksessies wissen" }).click();
   expect(spraakCalls.filter((c) => c.startsWith("DELETE"))).toEqual([]);
   await page.getByRole("button", { name: "Annuleren" }).click();

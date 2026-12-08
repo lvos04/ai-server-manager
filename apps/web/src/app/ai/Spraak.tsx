@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/use-api";
 import {
-  MELDING, SPRAAK, apparaatId, bevestigEnBepaal, browserDeps, geefToestemming, maakSessie, spreekUit, startOpname, verwerkSpraak, wisEigenSessies,
-  type IntentieUitkomst, type Lezing, type Opname, type SpraakDeps, type Status,
+  MELDING, SPRAAK, apparaatId, bevestigEnBepaal, browserDeps, geefToestemming, maakSessie, probeer, pushToTalk, spreekUit, verwerkSpraak, wisEigenSessies,
+  type IntentieUitkomst, type Lezing, type SpraakDeps, type Status,
 } from "@/lib/spraak";
 
 export type Stand = "rust" | "opnemen" | "bezig";
@@ -25,7 +25,7 @@ export interface Weergave {
   wisBevestiging: boolean;
 }
 export interface Handlers {
-  druk: () => void; los: () => void; toestemming: () => void; uitspraak: (aan: boolean) => void; demp: (aan: boolean) => void;
+  druk: () => void; los: () => void; annuleer: () => void; toestemming: () => void; uitspraak: (aan: boolean) => void; demp: (aan: boolean) => void;
   bevestig: () => void; wisVraag: () => void; wis: () => void; annuleerWis: () => void;
 }
 
@@ -37,7 +37,7 @@ export function SpraakWeergave({ w, h }: { w: Weergave; h: Handlers }) {
     <p id="spraak-uitleg">Houd de knop ingedrukt om te praten. De herkende tekst komt in het tekstveld; jij bevestigt en verstuurt zelf.</p>
     {kanPraten
       ? <Button type="button" variant="secundair" aria-pressed={w.stand === "opnemen"} aria-describedby="spraak-uitleg" bezig={w.stand === "bezig"}
-        onPointerDown={h.druk} onPointerUp={h.los} onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) h.druk(); } }}
+        onPointerDown={h.druk} onPointerUp={h.los} onPointerCancel={h.annuleer} onPointerLeave={h.annuleer} onBlur={h.annuleer} onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) h.druk(); } }}
         onKeyUp={e => { if (e.key === " " || e.key === "Enter") h.los(); }}>{w.stand === "opnemen" ? "Loslaten om te stoppen" : "Houd ingedrukt om te praten"}</Button>
       : <><Button type="button" uit aria-disabled="true" aria-describedby="spraak-reden">Houd ingedrukt om te praten</Button>
         <p id="spraak-reden" role="status">{w.uitReden}</p></>}
@@ -55,7 +55,7 @@ export function SpraakWeergave({ w, h }: { w: Weergave; h: Handlers }) {
         <label><input type="checkbox" checked={w.gedempt} onChange={e => h.demp(e.target.checked)} /> Geluid dempen</label>
         {w.gedempt && <p role="status">{MELDING.gedempt}</p>}</>
       : <p>{MELDING.uitspraak_niet_beschikbaar}</p>}
-    <p>Opnamegeschiedenis staat uit: transcripten worden niet bewaard.</p>
+    <p>Audio wordt niet opgeslagen. Transcripten blijven alleen tijdens deze sessie (max. 1 uur) en verdwijnen direct bij wissen.</p>
     {w.wisBevestiging
       ? <div role="alertdialog" aria-label="Spraaksessies wissen bevestigen" className="stack"><p>Alle eigen spraaksessies en transcripten verwijderen?</p>
         <Button type="button" variant="gevaar" onClick={h.wis}>Ja, wis mijn sessies</Button><Button type="button" onClick={h.annuleerWis}>Annuleren</Button></div>
@@ -77,10 +77,11 @@ export function SpraakBediening({ onTekst, antwoord, deps: gegeven }: { onTekst:
   const [transcript, zetTranscript] = useState<string | null>(null);
   const [wisBevestiging, zetWis] = useState(false);
   const demp = useRef(false);
-  const opname = useRef<Opname | null>(null);
   const sessie = useRef<string | null>(null);
   const apparaat = useRef(apparaatId());
   const d = useMemo(() => gegeven ?? browserDeps(() => demp.current), [gegeven]);
+  const pt = useMemo(() => pushToTalk(d), [d]);
+  useEffect(() => () => { pt.annuleer(); }, [pt]); // microfoon dicht bij het verlaten van de pagina
   const dienst = status.data?.status === "ok" ? status.data.resultaat : null;
   const uitReden = harduit ?? (status.data && !dienst ? MELDING.niet_beschikbaar : null);
   const tts = dienst?.capabilities?.tts === "available";
@@ -92,15 +93,15 @@ export function SpraakBediening({ onTekst, antwoord, deps: gegeven }: { onTekst:
   async function druk() {
     if (stand !== "rust") return;
     zetMelding(null); zetWaarschuwing(false); zetVoorstel(null);
-    const s = await startOpname(d);
+    const s = await pt.druk();
+    if (s.soort === "afgebroken") return;
     if (s.soort !== "opname") { zetHarduit(MELDING[s.soort]); return; }
-    opname.current = s.opname;
     zetStand("opnemen");
   }
+  function annuleer() { if (pt.annuleer()) zetStand("rust"); }
   async function los() {
-    const o = opname.current;
+    const o = pt.los();
     if (!o) return;
-    opname.current = null;
     zetStand("bezig");
     try {
       const id = await sessieId();
@@ -115,25 +116,25 @@ export function SpraakBediening({ onTekst, antwoord, deps: gegeven }: { onTekst:
     } finally { zetStand("rust"); }
   }
   const h: Handlers = {
-    druk: () => { void druk(); }, los: () => { void los(); },
-    toestemming: () => { void (async () => {
+    druk: () => { void druk(); }, annuleer, los: () => { void los(); },
+    toestemming: () => { void probeer(async () => {
       const ok = await geefToestemming(d, apparaat.current, dienst?.consent_text_version ?? "b15-2026-12");
       zetToestemming(!ok); zetMelding(ok ? "Toestemming gegeven. Je kunt nu spreken." : "Toestemming geven lukte niet. Typen werkt gewoon.");
-    })(); },
-    uitspraak: aan => { zetUitspraak(aan); if (aan && antwoord) void leesVoor(antwoord); },
+    }, zetMelding); },
+    uitspraak: aan => { zetUitspraak(aan); if (aan && antwoord) void probeer(() => leesVoor(antwoord), zetMelding); },
     demp: aan => { demp.current = aan; zetGedempt(aan); },
-    bevestig: () => { void (async () => {
+    bevestig: () => { void probeer(async () => {
       const id = sessie.current;
       if (!id || !transcript) return;
       zetVoorstel(await bevestigEnBepaal(d, id, transcript));
       zetTranscript(null);
-    })(); },
+    }, zetMelding); },
     wisVraag: () => zetWis(true), annuleerWis: () => zetWis(false),
-    wis: () => { void (async () => {
+    wis: () => { void probeer(async () => {
       const n = await wisEigenSessies(d);
       sessie.current = null; zetTranscript(null); zetWis(false);
       zetMelding(`${n} spraaksessie${n === 1 ? "" : "s"} gewist.`);
-    })(); },
+    }, zetMelding); },
   };
   async function leesVoor(tekst: string) {
     const id = await sessieId();
@@ -145,7 +146,8 @@ export function SpraakBediening({ onTekst, antwoord, deps: gegeven }: { onTekst:
   useEffect(() => {
     if (!antwoord || antwoord === vorig.current) return;
     vorig.current = antwoord;
-    if (uitspraakAan) void leesVoor(antwoord);
-  });
+    if (uitspraakAan) void probeer(() => leesVoor(antwoord), zetMelding);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- leesVoor is elke render nieuw; `vorig` bewaakt dubbel voorlezen
+  }, [antwoord, uitspraakAan]);
   return <SpraakWeergave h={h} w={{ stand, uitReden, tts, uitspraakAan, gedempt, melding, waarschuwing, toestemmingNodig, voorstel, transcriptKlaar: transcript !== null, wisBevestiging }} />;
 }

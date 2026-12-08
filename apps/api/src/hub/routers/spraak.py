@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from hub import audit, servicecalls
@@ -50,6 +50,16 @@ class Toestemming(BaseModel):
     consent_text_version: str = Field(min_length=1, max_length=40)
     bevestiging: Literal[True]
     expires_at: AwareDatetime | None = None
+
+
+TEKSTVELDEN = frozenset({"text", "answer", "citations", "message_nl"})
+
+
+def _zonder_tekst(x: Any) -> Any:
+    """Transcript- en antwoordtekst komt nooit in ``idempotency_record`` (B15-005/006): dat zou een wissen overleven."""
+    if isinstance(x, dict):
+        return {k: _zonder_tekst(v) for k, v in x.items() if k not in TEKSTVELDEN}
+    return [_zonder_tekst(v) for v in x] if isinstance(x, list) else x
 
 
 def _melding(res: servicecalls.CallResult, standaard: str) -> str:
@@ -111,7 +121,8 @@ def _schrijf(
     audit.record(
         db, actor_type="user", actor_id=gebruiker.name, action=actie, target_type="spraak", target_id=doel, details={}
     )
-    return idem.save(200, uitkomst)
+    idem.save(200, _zonder_tekst(uitkomst))  # een herhaling geeft dus alleen de niet-gevoelige velden terug
+    return JSONResponse(uitkomst)
 
 
 @router.get("/status", summary="Welke spraakfuncties zijn beschikbaar (typen, spraak, uitspraak)")
