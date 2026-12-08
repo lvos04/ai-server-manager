@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from hub import audit
-from hub.catalog import plannen
+from hub.catalog import modelapps, plannen
 from hub.deps import DB, Idem, Operator, SettingsDep, Viewer, get_keyring, get_vault
 from hub.errors import trace_id_of
 from hub.keys import KeyRing
@@ -82,6 +82,16 @@ def maak(
         return 201, plan
 
     return _afhandelen(request, idem, werk)
+
+
+modellen_router = APIRouter(prefix="/api/v1/catalog", tags=["catalogusinstallatie"])
+
+
+@modellen_router.get(
+    "/model-apps", summary="Optionele model-apps per modelsoort: producent, status, afnemers en terugval"
+)
+def model_apps(db: DB, _: Viewer) -> dict[str, Any]:
+    return {**modelapps.overzicht(db), "observed_at": iso(utcnow())}
 
 
 @router.get("/{plan_id}", summary="Eén eigen plan met status, registratie en open controles")

@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session
 
 from hub.actions import service
 from hub.actions.beleid import get_policy
-from hub.catalog import kluis
+from hub.catalog import kluis, modelapps
 from hub.catalog.appstore import APPSTORE_APP_ID
 from hub.catalog.asf.manifest.model import Parameter, PostInstallCheck
 from hub.catalog.asf.manifest.translate import Target, _check_value, is_secret, translate
@@ -314,6 +314,7 @@ def maak_plan(
     doel: dict[str, Any],
 ) -> dict[str, Any]:
     m1 = bewijs(db, settings, keyring, app_id=app_id, version_id=version_id)
+    modelapps.controleer_voorstel(db, app_id, m1["manifest"], parameters)
     codes = parameters_fouten(m1["manifest"], parameters) or vertaling_fouten(
         m1["manifest"], parameters, doel, app_name
     )

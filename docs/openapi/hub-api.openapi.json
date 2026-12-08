@@ -12109,6 +12109,29 @@
         ]
       }
     },
+    "/api/v1/catalog/model-apps": {
+      "get": {
+        "operationId": "model_apps_api_v1_catalog_model_apps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Model Apps Api V1 Catalog Model Apps Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Optionele model-apps per modelsoort: producent, status, afnemers en terugval",
+        "tags": [
+          "catalogusinstallatie"
+        ]
+      }
+    },
     "/api/v1/catalog/plans/install": {
       "post": {
         "operationId": "maak_api_v1_catalog_plans_install_post",

@@ -288,3 +288,27 @@ de andere host vanuit dit scherm. Zonder herstelpunt is het plan "geblokkeerd": 
 
 **Toegankelijkheid.** Koppen per kaart, label bij het invoerveld, reden van de uitgeschakelde knop met `aria-describedby`, status in
 woorden; geen horizontaal scrollen op 360–1440 px.
+
+## S-P5-63 · Lokale modellen
+
+**Plaats.** `/apps/modellen`, onder Apps; link "Modellen" in de subnavigatie van Server (naast Updates en Forks). Bron:
+`GET /api/v1/catalog/model-apps` (viewer+). Peil-componenten: PageHeader, Subnav, Melding, Button (met `uit`), ErrorPanel, Loading.
+
+**Eén kaart per modelsoort**, in vaste volgorde: spraakherkenning (`stt`), uitspraak (`tts`), taalmodel (`llm`, app `ollama`),
+vertaling (`mt`), embeddings. Per kaart: producent, status in woorden, welke diensten de app gebruiken (Jelly Leon voor
+spraakherkenning; Zoeken en persoonlijke AI voor uitspraak en taalmodel), wat er zonder de app gebeurt (de klassieke terugval) en
+de GPU-regel. Er is nooit een tweede producent: bij een soort met een producent staat die vast.
+
+**Toestanden.**
+- *Uit* (standaard): de app is bewust niet geïnstalleerd. Tekst "uit", nooit "storing"; telt niet mee in de gezondheid van het platform.
+  Operator en admin zien "… installeren" (link naar de installatiewizard uit P2); viewer en kind zien geen knop.
+- *Actief*: de app staat; geen installatieknop meer (geen tweede producent). De gezondheid van de app volgt de gewone catalogus.
+- *Niet beschikbaar door besluit*: vertaling (wacht op S-P5-103, besluit BG-18) en embeddings (besluit BG-06). Melding "Niet beschikbaar"
+  met de reden, producent "geen", geen knop.
+- *GPU-keuze uit zonder D08*: tekst "uit (geen GPU; meting D08 ontbreekt)" en een knop "GPU gebruiken" met `aria-disabled="true"` en
+  `aria-describedby` naar de reden (V-065). De Hub weigert een GPU-verzoek zonder D08-meting ook zelf (422 `gpu_zonder_meting`).
+- *Tweede producent geweigerd*: de Hub antwoordt 409 `tweede_producent` met de reden; het scherm biedt die weg niet aan.
+- *Storing van de Hub*: ErrorPanel met Opnieuw proberen. *Laden*: Loading "Modellen laden…".
+
+**Toegankelijkheid.** Een kop per kaart, status en reden in woorden, reden van de uitgeschakelde knop via `aria-describedby`; geen
+horizontaal scrollen op 360–1440 px.

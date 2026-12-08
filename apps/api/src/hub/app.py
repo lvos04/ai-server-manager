@@ -332,6 +332,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         catalog.router,
         catalog_availability.router,
         catalog_plans.router,
+        catalog_plans.modellen_router,
         updatecentrum.router,
         kluis.router,
         monitoring.router,
