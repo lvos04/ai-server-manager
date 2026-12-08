@@ -33,6 +33,7 @@ class CallResult:
     status: int
     body: dict[str, Any] | None
     headers: dict[str, str] = field(default_factory=dict)
+    raw: bytes = b""  # ruwe antwoordbytes (alleen voor binaire antwoorden zoals audio; nooit bewaard)
 
     @property
     def code(self) -> str | None:
@@ -52,6 +53,8 @@ def call(
     bearer: str,
     idempotency_key: str | None = None,
     body: dict[str, Any] | None = None,
+    raw_body: bytes | None = None,
+    content_type: str | None = None,
     connect_timeout: float = 5.0,
     read_timeout: float = 15.0,
     adapter_link: AdapterLink | None = None,
@@ -93,6 +96,9 @@ def call(
     if body is not None:
         data = json.dumps(body, separators=(",", ":")).encode()
         headers["Content-Type"] = "application/json"
+    elif raw_body is not None:
+        data = raw_body
+        headers["Content-Type"] = content_type or "application/octet-stream"
     if idempotency_key:
         headers["Idempotency-Key"] = idempotency_key
     conn = http.client.HTTPConnection(parts.hostname, parts.port or 80, timeout=connect_timeout)
@@ -120,4 +126,4 @@ def call(
         parsed = value if isinstance(value, dict) else None
     except ValueError:
         parsed = None
-    return CallResult(resp.status, parsed, {k.lower(): v for k, v in resp.getheaders()})
+    return CallResult(resp.status, parsed, {k.lower(): v for k, v in resp.getheaders()}, raw)

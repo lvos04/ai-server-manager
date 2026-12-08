@@ -1468,5 +1468,85 @@
     "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): een nieuw of onbekend apparaat heet 'Onbekend', nooit 'verdacht' of 'malware'; een onbekende classificatie valt altijd terug op 'Onbekend'. Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B15-001",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands. Schermdeel (S-P5-59): geweigerde microfoon geeft een Nederlandse melding, het tekstveld blijft werken, geen console.error.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B15-002",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B15-003",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B15-004",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands. Schermdeel (S-P5-59): uitspraak standaard uit; bij gedempt geluid geen uitspraakverzoek, niets afgespeeld en het tekstantwoord blijft staan.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B15-005",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B15-006",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B15-007",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "EX49",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b15_spraak_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/spraak.test.tsx; apps/web/e2e/49-spraak.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte microfoon op telefoon en PWA, echte spraakherkenning (BG-06) en uitspraak in het Nederlands.",
+    "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands. Schermdeel (S-P5-59): herkende tekst komt eerst in het tekstveld; bij lage zekerheid een zichtbare waarschuwing; een actie uit spraak wordt alleen een voorstel met de gewone goedkeuring.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
   }
 ]

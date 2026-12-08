@@ -59,6 +59,8 @@ def _aanroep(
     *,
     body: dict[str, Any] | None = None,
     sleutel: str | None = None,
+    raw_body: bytes | None = None,
+    content_type: str | None = None,
 ) -> dict[str, Any] | servicecalls.CallResult:
     """Het antwoord van de dienst, of een ``onbekend``-dict als de dienst niet te bereiken is."""
     dienst = db.scalar(select(Service).where(Service.app_id == APP_ID, Service.status == "active"))
@@ -78,6 +80,8 @@ def _aanroep(
             pad,
             bearer=token,
             body=body,
+            raw_body=raw_body,
+            content_type=content_type,
             idempotency_key=sleutel,
             connect_timeout=settings.service_call_connect_timeout,
             read_timeout=settings.service_call_read_timeout,

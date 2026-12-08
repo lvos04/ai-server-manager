@@ -92,6 +92,7 @@ class FakeHTTP:
             do_GET = _do
             do_POST = _do
             do_PUT = _do
+            do_DELETE = _do
             do_HEAD = _do
 
         self._server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)

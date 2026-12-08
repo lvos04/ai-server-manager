@@ -411,3 +411,34 @@ met jouw rol bovenaan en de regel dat niemand vanuit dit scherm direct iets uitv
 **Toegankelijkheid.** Eén h1, per tabblad een h2; tabs met toetsenbord (Radix); status en reden in woorden; uitgeschakelde knoppen
 `aria-disabled` met reden via `aria-describedby`; geen horizontaal scrollen op 360–1440 px (ResponsieveLijst wordt onder 1024 px kaarten).
 Schermafdrukken en e2e gebruiken alleen fictieve namen en documentatie-adressen (V-063).
+
+## S-P5-59 · Spraak
+
+Onder het tekstveld van de AI-chat (`/ai/chat`), bij B15-001..B15-007 en EX49. Spraak is een aanvulling: typen werkt altijd, ook als
+de microfoon, de browser of de spraakdienst ontbreekt. De browser praat alleen met de Hub (`/api/v1/spraak/…`), nooit rechtstreeks met
+de dienst; de 1 MiB-grens van contract §5 blijft gelden (audio daarboven krijgt `413`).
+
+**Microfoonknop.** "Houd ingedrukt om te praten" (push-to-talk, ook met spatie of Enter vast). De microfoon is alleen open tussen
+indrukken en loslaten; er is geen achtergrondluisteren. Toestemming per browser via de browser zelf; daarnaast opt-in per apparaat bij
+de dienst (microfoon en spraakverwerking) met knop "Toestemming geven voor dit apparaat". Ruwe audio blijft in het geheugen van de
+opname en gaat alleen via de Hub; nooit naar `localStorage`, `sessionStorage` of IndexedDB.
+
+**Transcript ter bevestiging (EX49).** De herkende tekst komt in het tekstveld; er wordt nooit stil verstuurd. Bij lage zekerheid
+(zekerheid onbekend of onder 0,7, of de dienst vraagt zelf om bevestiging) staat er een zichtbare waarschuwing ("Let op: ik ben niet
+zeker of ik je goed verstond …", `role="alert"`). Knop "Bevestig tekst en bepaal wat ik bedoel": een leesvraag krijgt een antwoord met
+bron; een actie of gevaarlijke opdracht wordt hoogstens een **voorstel** met link naar Goedkeuringen ("Er is niets uitgevoerd").
+
+**Privacy-indicator.** Zichtbaar en `aria-live="polite"`: "● De microfoon is open. Er wordt nu opgenomen." zolang er wordt opgenomen,
+anders "De microfoon is dicht." Opnamegeschiedenis staat standaard uit (transcripten worden niet bewaard); knop "Eigen spraaksessies
+wissen" vraagt eerst een bevestiging en verwijdert dan alle eigen sessies (`DELETE`).
+
+**Uitspraak (B15-004).** Schakelaar "Antwoord uitspreken", standaard uit, per gebruiker. Naast de schakelaar "Geluid dempen": bij
+gedempt geluid wordt niets afgespeeld, gaat er geen uitspraakverzoek naar de Hub of dienst en blijft het tekstantwoord volledig staan.
+Een browser geeft geen systeemdemping door; "gedempt" is dus deze schakelaar.
+
+**Toestanden.** rust · opnemen (privacy-indicator open) · bezig met verwerken · transcript klaar · lage zekerheid ·
+**"microfoon geweigerd"** (Nederlandse melding, knop uit met reden, tekstveld werkt, geen `console.error`) · geen `mediaDevices`
+(zelfde) · **"spraak niet beschikbaar"** (dienst niet gekoppeld of `501 capability_unavailable`, BG-06: knop uit met reden uit het
+antwoord) · toestemming nodig · **"uitspraak niet beschikbaar"** (geen TTS-app of 501: schakelaar weg, reden zichtbaar) · gedempt.
+Hub-API: `status`, `sessies` (lijst, start, beëindigen, verwijderen, transcripten wissen), `beurten`, `spraakbeurten`
+(audio), `transcripten/{id}/bevestigen|intentie|uitspraak`, `toestemmingen`; vanaf viewer, kind nooit.

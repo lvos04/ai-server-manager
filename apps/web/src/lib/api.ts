@@ -22,6 +22,9 @@ export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export interface ApiOptions {
   method?: Method;
   body?: unknown;
+  /** Ruwe bytes (audio voor een spraakbeurt, S-P5-59); gaat zonder JSON-omzetting mee, met `contentType`. */
+  rawBody?: Blob;
+  contentType?: string;
   /** Hergebruik dezelfde key bij een herhaalde poging van dezelfde handeling (geen dubbele uitvoering). */
   idempotencyKey?: string;
   ifMatch?: string | null;
@@ -72,6 +75,7 @@ export async function apiRequest<T>(path: string, opts: ApiOptions = {}): Promis
   }
   if (opts.headers) Object.assign(headers, opts.headers);
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  if (opts.rawBody !== undefined) headers["Content-Type"] = opts.contentType ?? "application/octet-stream";
   if (method !== "GET") {
     const csrf = readCookie(CSRF_COOKIE, opts.cookieString);
     if (csrf) headers["X-CSRF-Token"] = csrf;
@@ -84,7 +88,7 @@ export async function apiRequest<T>(path: string, opts: ApiOptions = {}): Promis
     res = await doFetch(path, {
       method,
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.rawBody !== undefined ? opts.rawBody : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       credentials: "same-origin",
       ...(opts.adapterCredential !== undefined ? { mode: "same-origin", redirect: "error" } : {}),
       cache: "no-store",
@@ -129,4 +133,25 @@ export function errorMessage(err: unknown): string {
   if (err instanceof HubApiError) return err.message;
   if (err instanceof Error) return `Onverwachte fout: ${err.message}`;
   return "Onverwachte fout.";
+}
+
+/** POST die audio teruggeeft (uitspraak, S-P5-59): een `audio/…`-antwoord wordt een Blob, een JSON-antwoord (bijv. "onbekend") blijft JSON. */
+export async function apiAudio(path: string, opts: Pick<ApiOptions, "idempotencyKey" | "fetchImpl" | "cookieString" | "signal"> = {}): Promise<Blob | unknown> {
+  const csrf = readCookie(CSRF_COOKIE, opts.cookieString);
+  const res = await (opts.fetchImpl ?? fetch)(path, {
+    method: "POST",
+    headers: { ...(csrf ? { "X-CSRF-Token": csrf } : {}), "Idempotency-Key": opts.idempotencyKey ?? uuidv4() },
+    credentials: "same-origin",
+    cache: "no-store",
+    signal: opts.signal,
+  });
+  if ((res.headers.get("Content-Type") ?? "").startsWith("audio/") && res.ok) return res.blob();
+  const text = await res.text();
+  let parsed: unknown;
+  try { parsed = text ? JSON.parse(text) : undefined; } catch { parsed = undefined; }
+  if (!res.ok) {
+    if (isErrorBody(parsed)) throw new HubApiError(res.status, parsed.code, parsed.message, parsed.details ?? {}, parsed.trace_id);
+    throw new HubApiError(res.status, "unexpected_response", `Onverwacht antwoord van de Hub (HTTP ${res.status}).`);
+  }
+  return parsed;
 }

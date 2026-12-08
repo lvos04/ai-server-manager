@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorPanel } from "@/components/ErrorPanel";
 import { Freshness } from "@/components/Freshness";
 import { bronKaart } from "@/components/Leesstand";
@@ -15,6 +15,7 @@ import { zekerheidVan } from "@/lib/status";
 import { useAction } from "@/lib/use-action";
 import { useCatalogClock } from "@/lib/use-catalog-clock";
 import { isUuid } from "@/lib/uuid";
+import { SpraakBediening } from "./Spraak";
 import { Herstelknop, Logcitaten, REGELS, type useHerstelvoorstel, type useIncidentKennis } from "./IncidentAntwoord";
 
 type Onderwerp = "incident" | "inventaris" | "tegoed";
@@ -35,8 +36,8 @@ interface IncidentContext {
   voorstel?: ReturnType<typeof useHerstelvoorstel>;
 }
 
-export function ChatBericht({ antwoord: a, incident, offline, kennis, magLogs, voorstel }: IncidentContext & {
-  antwoord: Antwoord; offline: boolean;
+export function ChatBericht({ antwoord: a, incident, offline, kennis, magLogs, voorstel, onTekst }: IncidentContext & {
+  antwoord: Antwoord; offline: boolean; onTekst?: (tekst: string) => void;
 }) {
   const tijd = brontijd(a.observed_at);
   const nu = useCatalogClock([tijd - 1, tijd + LIJST_MAX_LEEFTIJD_MS]);
@@ -67,6 +68,7 @@ export function ChatBericht({ antwoord: a, incident, offline, kennis, magLogs, v
       zekerheid = typeof a.zekerheid === "number" && a.zekerheid >= 0 && a.zekerheid <= 1 ? a.zekerheid : null;
     }
   }
+  useEffect(() => { onTekst?.(tekst); }, [tekst, onTekst]);
   const inc = gebonden && a.onderwerp === "incident" && kennis?.incident?.ref === `/api/v1/incidents/${incident}`;
   const citaten = inc && magLogs && kennis?.logs_toegestaan && Array.isArray(kennis.logs) && Array.isArray(a.logverwijzingen)
     ? kennis.logs.filter(l => a.logverwijzingen!.some(r => r?.ref === l.ref && r.observed_at === l.observed_at)) : [];
@@ -91,6 +93,7 @@ export function VrijeChat(context: IncidentContext) {
   const { incident } = context;
   const [vraag, wijzig] = useState("");
   const [berichten, toon] = useState<{ nr: number; antwoord: Antwoord }[]>([]);
+  const [laatste, zetLaatste] = useState<string | null>(null);
   const teller = useRef(0);
   const bezig = useRef(false);
   const a = useAction<Antwoord>();
@@ -117,7 +120,7 @@ export function VrijeChat(context: IncidentContext) {
   }
   return <section className="card stack" aria-labelledby="vrije-chat"><h2 id="vrije-chat">Vraag aan de Hub</h2>
     {!geweigerd && (berichten.length ? <ol className="stack" aria-label="Antwoorden in dit gesprek" aria-live="polite" aria-relevant="additions">
-      {berichten.map(b => <li key={b.nr}><ChatBericht antwoord={b.antwoord} {...context} offline={!online} /></li>)}
+      {berichten.map(b => <li key={b.nr}><ChatBericht antwoord={b.antwoord} {...context} offline={!online} onTekst={zetLaatste} /></li>)}
     </ol> : <p>Nog geen berichten.</p>)}
     {a.error && <ErrorPanel error={toonbareFout(a.error)} vast={vasteFout} title="Antwoord ophalen mislukt" />}
     <form className="stack" onSubmit={e => { e.preventDefault(); void verstuur(); }}>
@@ -127,5 +130,6 @@ export function VrijeChat(context: IncidentContext) {
       <p id="vraag-uitleg">{online ? "Stel een vraag over je tegoed, de appinventaris of een gekozen incident." : "Maak opnieuw verbinding om een vraag te stellen."}</p>
       <Button type="submit" variant="primair" uit={!magVragen} bezig={a.busy} aria-describedby="vraag-uitleg">Verstuur vraag</Button>
     </form>
+    <SpraakBediening onTekst={wijzig} antwoord={laatste} />
   </section>;
 }

@@ -623,6 +623,22 @@
         "title": "Beoordeling",
         "type": "object"
       },
+      "Beurt": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Beurt",
+        "type": "object"
+      },
       "BundelIn": {
         "additionalProperties": false,
         "properties": {
@@ -5752,6 +5768,38 @@
         "title": "ServiceJwtIn",
         "type": "object"
       },
+      "Sessie": {
+        "additionalProperties": false,
+        "properties": {
+          "device_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "input_mode": {
+            "default": "text",
+            "enum": [
+              "text",
+              "push_to_talk"
+            ],
+            "title": "Input Mode",
+            "type": "string"
+          },
+          "ttl_s": {
+            "default": 3600,
+            "maximum": 28800.0,
+            "minimum": 60.0,
+            "title": "Ttl S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device_id"
+        ],
+        "title": "Sessie",
+        "type": "object"
+      },
       "SetupAdminIn": {
         "additionalProperties": false,
         "properties": {
@@ -6471,38 +6519,6 @@
         "title": "Tijdvak",
         "type": "object"
       },
-      "Toestemming": {
-        "additionalProperties": false,
-        "properties": {
-          "bevestiging": {
-            "const": true,
-            "description": "De eigenaar heeft de toestemmingstekst gelezen.",
-            "title": "Bevestiging",
-            "type": "boolean"
-          },
-          "consent_text_version": {
-            "maxLength": 40,
-            "title": "Consent Text Version",
-            "type": "string"
-          },
-          "scopes": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 10,
-            "minItems": 1,
-            "title": "Scopes",
-            "type": "array"
-          }
-        },
-        "required": [
-          "scopes",
-          "consent_text_version",
-          "bevestiging"
-        ],
-        "title": "Toestemming",
-        "type": "object"
-      },
       "Toets": {
         "additionalProperties": false,
         "properties": {
@@ -7141,6 +7157,90 @@
           "minuten"
         ],
         "title": "SnoozeIn",
+        "type": "object"
+      },
+      "hub__routers__spraak__Toestemming": {
+        "additionalProperties": false,
+        "properties": {
+          "bevestiging": {
+            "const": true,
+            "title": "Bevestiging",
+            "type": "boolean"
+          },
+          "consent_text_version": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Consent Text Version",
+            "type": "string"
+          },
+          "device_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "kind": {
+            "enum": [
+              "microphone",
+              "stt_processing",
+              "transcript_retention",
+              "download"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "kind",
+          "consent_text_version",
+          "bevestiging"
+        ],
+        "title": "Toestemming",
+        "type": "object"
+      },
+      "hub__routers__zoekbronnen__Toestemming": {
+        "additionalProperties": false,
+        "properties": {
+          "bevestiging": {
+            "const": true,
+            "description": "De eigenaar heeft de toestemmingstekst gelezen.",
+            "title": "Bevestiging",
+            "type": "boolean"
+          },
+          "consent_text_version": {
+            "maxLength": 40,
+            "title": "Consent Text Version",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scopes",
+          "consent_text_version",
+          "bevestiging"
+        ],
+        "title": "Toestemming",
         "type": "object"
       }
     },
@@ -17683,6 +17783,726 @@
         ]
       }
     },
+    "/api/v1/spraak/sessies": {
+      "get": {
+        "operationId": "sessies_api_v1_spraak_sessies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sessies Api V1 Spraak Sessies Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Eigen spraaksessies",
+        "tags": [
+          "spraak"
+        ]
+      },
+      "post": {
+        "operationId": "start_sessie_api_v1_spraak_sessies_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sessie"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Start Sessie Api V1 Spraak Sessies Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sessie starten (getypt of push-to-talk, met verlooptijd)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}": {
+      "delete": {
+        "operationId": "verwijder_sessie_api_v1_spraak_sessies__sessie__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Verwijder Sessie Api V1 Spraak Sessies  Sessie  Delete"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Eigen sessie verwijderen (transcripten gaan mee)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}/beeindigen": {
+      "post": {
+        "operationId": "beeindig_api_v1_spraak_sessies__sessie__beeindigen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Beeindig Api V1 Spraak Sessies  Sessie  Beeindigen Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sessie beëindigen",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}/beurten": {
+      "post": {
+        "operationId": "beurt_api_v1_spraak_sessies__sessie__beurten_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Beurt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Beurt Api V1 Spraak Sessies  Sessie  Beurten Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Getypte beurt (altijd beschikbaar)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}/spraakbeurten": {
+      "post": {
+        "operationId": "spraakbeurt_api_v1_spraak_sessies__sessie__spraakbeurten_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Spraakbeurt Api V1 Spraak Sessies  Sessie  Spraakbeurten Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Spraakbeurt: audio wordt doorgegeven, nooit bewaard (BG-06: 501)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}/transcripten": {
+      "delete": {
+        "operationId": "wis_transcripten_api_v1_spraak_sessies__sessie__transcripten_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Wis Transcripten Api V1 Spraak Sessies  Sessie  Transcripten Delete"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcripten van een eigen sessie wissen",
+        "tags": [
+          "spraak"
+        ]
+      },
+      "get": {
+        "operationId": "transcripten_api_v1_spraak_sessies__sessie__transcripten_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Transcripten Api V1 Spraak Sessies  Sessie  Transcripten Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcripten van een eigen sessie",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}/transcripten/{transcript}/bevestigen": {
+      "post": {
+        "operationId": "bevestig_api_v1_spraak_sessies__sessie__transcripten__transcript__bevestigen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transcript",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transcript",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Bevestig Api V1 Spraak Sessies  Sessie  Transcripten  Transcript  Bevestigen Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Herkende tekst bevestigen (EX49)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}/transcripten/{transcript}/intentie": {
+      "post": {
+        "operationId": "intentie_api_v1_spraak_sessies__sessie__transcripten__transcript__intentie_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transcript",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transcript",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Intentie Api V1 Spraak Sessies  Sessie  Transcripten  Transcript  Intentie Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Intentie bepalen: leesvraag of hoogstens een voorstel met de gewone goedkeuring (nooit uitvoeren)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/sessies/{sessie}/transcripten/{transcript}/uitspraak": {
+      "post": {
+        "description": "Bewust niet via ``idem.save``: dat zou de audio bewaren. De sleutel gaat wel mee naar de dienst.",
+        "operationId": "uitspraak_api_v1_spraak_sessies__sessie__transcripten__transcript__uitspraak_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessie",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sessie",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transcript",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transcript",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Uitspraak Api V1 Spraak Sessies  Sessie  Transcripten  Transcript  Uitspraak Post"
+                }
+              },
+              "audio/wav": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Uitspraak van een antwoord (audio/wav, alleen op verzoek, nooit bewaard)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/status": {
+      "get": {
+        "operationId": "status_api_v1_spraak_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Status Api V1 Spraak Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Welke spraakfuncties zijn beschikbaar (typen, spraak, uitspraak)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/toestemmingen": {
+      "get": {
+        "operationId": "toestemmingen_api_v1_spraak_toestemmingen_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Toestemmingen Api V1 Spraak Toestemmingen Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Eigen toestemmingen (microfoon, spraakverwerking, opnamegeschiedenis)",
+        "tags": [
+          "spraak"
+        ]
+      },
+      "post": {
+        "operationId": "geef_toestemming_api_v1_spraak_toestemmingen_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/hub__routers__spraak__Toestemming"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Geef Toestemming Api V1 Spraak Toestemmingen Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toestemming geven voor dit apparaat (opt-in)",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
+    "/api/v1/spraak/toestemmingen/{toestemming}/intrekken": {
+      "post": {
+        "operationId": "trek_in_api_v1_spraak_toestemmingen__toestemming__intrekken_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "toestemming",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Toestemming",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Trek In Api V1 Spraak Toestemmingen  Toestemming  Intrekken Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toestemming intrekken",
+        "tags": [
+          "spraak"
+        ]
+      }
+    },
     "/api/v1/sso/status": {
       "get": {
         "operationId": "sso_status_api_v1_sso_status_get",
@@ -18860,7 +19680,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Toestemming"
+                "$ref": "#/components/schemas/hub__routers__zoekbronnen__Toestemming"
               }
             }
           },
