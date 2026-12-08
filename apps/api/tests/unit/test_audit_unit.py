@@ -58,6 +58,9 @@ EXEMPT = {
     "kluis.py:secret_claim": "auditrecord kluis.afgifte in hub.catalog.kluis.claim, alleen bij een afgifte (§8.3)",
     "logs.py:logs_ingest": "logregels van een dienst (service-token), geen beheerhandeling",
     "oidc.py:oidc_test_start": "start alleen een testlogin; het resultaat wordt in de callback geaudit",
+    "updatecentrum.py:updateplan": "zuivere planberekening (S-P5-52), schrijft niets",
+    "updatecentrum.py:terugzetplan": "zuivere planberekening (S-P5-52), schrijft niets",
+    "updatecentrum.py:uitval": "zuiver terugzetvoorstel (S-P5-52), geen uitvoering en geen schrijfactie",
 }
 AUDITING_HELPERS = {"_set_value", "_save", "_grant", "_record", "audit_action", "_audit"}
 # Routers die hun werk (en het auditrecord) in een servicemodule doen: ``alias.functie(...)`` telt als audit wanneer
@@ -65,6 +68,7 @@ AUDITING_HELPERS = {"_set_value", "_save", "_grant", "_record", "audit_action", 
 SERVICE_MODULES = {
     "actions.py": ("service", API / "src" / "hub" / "actions" / "service.py"),
     "draagbaar.py": ("draagbaar", API / "src" / "hub" / "backup" / "draagbaar.py"),
+    "monitoring.py": ("forecast", API / "src" / "hub" / "monitoring" / "forecast.py"),
 }
 
 

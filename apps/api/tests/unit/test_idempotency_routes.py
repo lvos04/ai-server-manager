@@ -38,6 +38,10 @@ EXEMPT: dict[str, str] = {
     "events.py:propose": "zolang 501 capability_unavailable (contract 1.3 §5, §6)",
     "events.py:apply": "zolang 501 capability_unavailable (contract 1.3 §5, §6)",
     "events.py:rollback": "zolang 501 capability_unavailable (contract 1.3 §5, §6)",
+    # Zuivere plan-/voorstelberekeningen (S-P5-52): alleen lezen, niets wordt opgeslagen.
+    "updatecentrum.py:updateplan": "planberekening zonder schrijfactie (S-P5-52; contract 1.3 §5)",
+    "updatecentrum.py:terugzetplan": "planberekening zonder schrijfactie (S-P5-52; contract 1.3 §5)",
+    "updatecentrum.py:uitval": "terugzetvoorstel zonder uitvoering of schrijfactie (S-P5-52; contract 1.3 §5)",
     # SSO: het starten van een OIDC-(test)login is inloggen.
     "oidc.py:oidc_test_start": "start van een OIDC-testlogin (contract 1.3 §5)",
 }
