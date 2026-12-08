@@ -57,6 +57,8 @@ test("Netwerk: echt scherm met tabbladen, geen Nog niet beschikbaar-pagina", asy
   await page.getByRole("button", { name: "Historie Voorbeeldapparaat" }).click();
   await expect(page.getByTestId("historie")).toContainText("Voor het eerst gezien");
   await expectNoHorizontalScroll(page, "Netwerk apparaten");
+  // Na het openen van Historie op 360px kan de vaste kopbalk anders een filterveld half bedekken tijdens de axe-meting.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectAccessible(page, "Netwerk apparaten");
 });
 
