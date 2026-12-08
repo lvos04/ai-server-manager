@@ -244,3 +244,47 @@ Hub-actie die het voorstel uitvoert (open punt).
 
 **Toegankelijkheid.** Status in woorden, nooit alleen kleur; redenen gekoppeld met `aria-describedby`; SHA's breken af (`break-all`)
 en blijven kopieerbaar; geen horizontaal scrollen op 360–1440 px.
+
+## S-P5-61 · Verwijderen en verhuizen
+
+**Doel.** Een app verwijderen zonder data te verliezen en een app verhuizen met een plan dat de gebruiker zelf uitvoert (B08-006
+schermdeel). Bronnen: `B08_APPSTORE_LIFECYCLE.md#B08-006`, `COMPONENTEN.md` ‘16. GoedkeuringsPagina (C-21), Aftellen (C-22),
+UitvoeringsTijdlijn (C-23)’. Geen nieuwe componenten: Melding, KopieerVeld-stijl `code`, Loading, ErrorPanel, Button (`uit`, `variant="gevaar"`).
+
+**Plaats.** Op het app-detail onder Apps, tab "Acties", als sectie "Verwijderen en verhuizen" onder de actietabel. De bestaande
+rij "Verwijderen" in de actietabel blijft het pad naar het voorstel; deze sectie is het plan en de tweestapsbevestiging.
+
+**Gegevens (Hub-leesroutes, alleen GET).** `/api/v1/verwijderen/{naam}/verwijderplan` en `/verhuisplan` vragen een preview bij
+jelly-leon-platform (`/lifecycle/v1/plans/uninstall/preview` en `/move/preview`, dienst-JWT van de Hub). Een preview voert niets
+uit. Antwoord `{status: "ok", plan, observed_at}` of `{status: "onbekend", reden, detail?}` (planner niet gekoppeld, niet bereikbaar).
+Beschermde apps uit `policy/apps.yaml` krijgen 403 met de eigen code en reden vóór de planner wordt gevraagd; kind 403, anoniem 401.
+De Hub toont een schone projectie: een dataset staat alleen onder "Blijft bewaard", alleen bij de laatste padnaam (geen pool of
+hostpad), geen waarden of manifest, geen IP-adres. De Hub levert nog geen herstelpunt aan de planner: zonder herstelpunt is het
+plan "geblokkeerd" (open punt).
+
+**Verwijderen, stap 1 van 2.** Plan met twee lijsten: "Wordt verwijderd" (alleen de app, de container) en "Blijft bewaard" (de
+configuratie en alle datasets bij naam). Vaste zin: data verwijderen is een aparte actie met het hoogste risico en zit niet in deze
+stroom. Knop "Verwijderen…" alleen voor operator en admin en alleen bij een plan zonder blokkades. De knop doet niets behalve stap 2 openen.
+
+**Verwijderen, stap 2 van 2.** Invoerveld voor de exacte appnaam (geen trim, hoofdlettergevoelig). De knop "Verwijder de app
+(voorstel maken)" is uit (`aria-disabled="true"`, `aria-describedby`) tot de naam klopt (V-065). Daarna `POST /api/v1/actions` met
+`action_id: app.uninstall`, lege `parameters` (het beleid kent geen parameters en geen vlag voor data) en doorverwijzing naar de
+goedkeuring; verwijderd wordt er pas na die goedkeuring. Na stap 1 gebeurt er niets: 0 POSTs.
+
+**Herstelkaart.** Waar de data staat (datasets bij naam), welk herstelpunt (moment en RPO) en hoe de app terugkomt: opnieuw
+installeren met dezelfde datasets via de Hub of de TrueNAS-web-UI. Nooit terminalstappen.
+
+**Verhuisplan.** Leesbare genummerde stappen die de gebruiker zelf doet, datasets per rol met grootte, geheimen alleen bij naam,
+wat opnieuw gekozen wordt op de doelhost en de terugweg (de bron-app blijft in gebruik: de omkeerbare tussenstap). Geen uitvoering op
+de andere host vanuit dit scherm. Zonder herstelpunt is het plan "geblokkeerd": reden zichtbaar, geen stappen.
+
+**Toestanden.**
+- *Laden*: Loading "Plan laden…". *Planner niet gekoppeld of onbereikbaar*: Melding "Plan onbekend" met Nederlandse reden; geen
+  knop "Verwijderen". *Storing van de Hub*: ErrorPanel met Opnieuw proberen.
+- *Beschermde app (Emby, MediaGuard, enz.)*: Melding "Beschermde app" met de reden uit het beleid (Emby: "Emby blijft beschikbaar.
+  Alleen jij kunt Emby verwijderen."); geen knop in de HTML.
+- *Verwijderplan geblokkeerd* (bijvoorbeeld geen herstelpunt): de blokkades in woorden, geen knop. *Verhuisplan geblokkeerd of laten staan*: melding zonder stappen.
+- *Viewer*: ziet plan en herstelkaart, geen knop, korte rolmelding. *Kind*: sectie ontbreekt (de Hub weigert 403).
+
+**Toegankelijkheid.** Koppen per kaart, label bij het invoerveld, reden van de uitgeschakelde knop met `aria-describedby`, status in
+woorden; geen horizontaal scrollen op 360–1440 px.

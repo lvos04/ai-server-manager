@@ -40,6 +40,16 @@
     "opmerking": "Schermdeel (S-P5-60): overzicht per fork met volledige kopieerbare SHA's, commits voor en achter, controlestatus, licentiepunten en laatste meting; detail met samenvoegvoorstel en risico. Scherm Forks (/apps/forks) en Hub-leesroutes /api/v1/forks getest tegen een nagebootste dienst. De e2e-specificatie (apps/web/e2e/44-forks.spec.ts) bootst antwoorden na en is nog niet lokaal gedraaid. NIET GEVALIDEERD: echte forks met een echte toegangssleutel."
   },
   {
+    "id": "B08-006",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",
+    "blokkade": "NIET GEVALIDEERD: echt verwijderen en verhuizen op de NAS. De Hub levert nog geen door hem bevestigd herstelpunt aan de planner, dus een echt plan blijft geblokkeerd zolang dat ontbreekt.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08",
+    "bewijs": "apps/api/tests/integration/test_b08_006_verwijderen_verhuizen.py; apps/api/tests/integration/test_route_authz.py; apps/web/tests/unit/verwijderen-verhuizen.test.tsx; apps/web/e2e/45-verwijderen-verhuizen.spec.ts (nagebootste antwoorden, nog niet gedraaid; Playwright en CI zijn nog niet gedraaid).",
+    "opmerking": "Schermdeel (S-P5-61): scherm getest tegen de teststack en een nagebootste planner. Verwijderplan splitst Wordt verwijderd (alleen de app) en Blijft bewaard (datasets bij naam), tweestapsbevestiging met de exacte appnaam, herstelkaart en verhuisplan als leesbare stappen. Beschermde apps en rollen viewer en kind hebben geen knop. NIET GEVALIDEERD: echt verwijderen en verhuizen op de NAS."
+  },
+  {
     "id": "EX47",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-geslaagd; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (account)",

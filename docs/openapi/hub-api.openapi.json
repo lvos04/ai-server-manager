@@ -17455,6 +17455,100 @@
         ]
       }
     },
+    "/api/v1/verwijderen/{naam}/verhuisplan": {
+      "get": {
+        "operationId": "verhuisplan_api_v1_verwijderen__naam__verhuisplan_get",
+        "parameters": [
+          {
+            "description": "Runtime-appnaam.",
+            "in": "path",
+            "name": "naam",
+            "required": true,
+            "schema": {
+              "description": "Runtime-appnaam.",
+              "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
+              "title": "Naam",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Verhuisplan Api V1 Verwijderen  Naam  Verhuisplan Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verhuisplan via export: stappen voor de gebruiker (voert niets uit)",
+        "tags": [
+          "verwijderen"
+        ]
+      }
+    },
+    "/api/v1/verwijderen/{naam}/verwijderplan": {
+      "get": {
+        "operationId": "verwijderplan_api_v1_verwijderen__naam__verwijderplan_get",
+        "parameters": [
+          {
+            "description": "Runtime-appnaam.",
+            "in": "path",
+            "name": "naam",
+            "required": true,
+            "schema": {
+              "description": "Runtime-appnaam.",
+              "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
+              "title": "Naam",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Verwijderplan Api V1 Verwijderen  Naam  Verwijderplan Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verwijderplan: alleen de app weg, alle opslag blijft (voert niets uit)",
+        "tags": [
+          "verwijderen"
+        ]
+      }
+    },
     "/api/v1/zoeken": {
       "get": {
         "operationId": "zoek_api_v1_zoeken_get",

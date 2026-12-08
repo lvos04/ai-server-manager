@@ -161,6 +161,9 @@ MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/forks"): "viewer",
     ("GET", "/api/v1/forks/{sleutel}"): "viewer",
     ("GET", "/api/v1/forks/{sleutel}/voorstel"): "viewer",
+    # S-P5-61: verwijder- en verhuisplan alleen lezen; kind nooit.
+    ("GET", "/api/v1/verwijderen/{naam}/verwijderplan"): "viewer",
+    ("GET", "/api/v1/verwijderen/{naam}/verhuisplan"): "viewer",
     ("GET", "/api/v1/metrics/series"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/metrics/query"): VIEWER_OR_SERVICE,
     ("GET", "/api/v1/alerts"): "viewer",

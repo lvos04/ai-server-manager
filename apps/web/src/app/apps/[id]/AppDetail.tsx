@@ -28,6 +28,7 @@ import { useBronlijst, useBronstand, useMeting } from "@/lib/use-meting";
 import { useApi } from "@/lib/use-api";
 import type { Beleid } from "@/lib/acties";
 import { Acties, Versies } from "./AppBeheer";
+import { VerwijderenVerhuizen } from "./VerwijderenVerhuizen";
 import { useCatalogClock } from "@/lib/use-catalog-clock";
 
 const TABS = ["status", "metrieken", "logs", "versies", "acties"] as const;
@@ -331,6 +332,7 @@ export function AppDetail({ id }: { id: string }) {
         <TabsContent value="acties">
           <Leesstand bron={inventaris} naam="App-inventaris" />
           <Acties app={a} beleid={beleid} appOud={inventaris.stale} />
+          <VerwijderenVerhuizen app={a} />
         </TabsContent>
       </Tabs>
     </>
