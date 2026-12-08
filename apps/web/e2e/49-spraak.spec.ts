@@ -51,7 +51,7 @@ test("Spraak: spraakdienst uit (501) → knop uit met reden en het tekstveld wer
   expect(spraakCalls.filter((c) => c.startsWith("POST"))).toEqual([]);
   await page.getByLabel("Je vraag").fill("Hoeveel apps zijn er?");
   await page.getByRole("button", { name: "Verstuur vraag" }).click();
-  await expect(page.getByText(/Ik weet het niet/)).toBeVisible();
+  await expect(page.locator("p", { hasText: /^Ik weet het niet\./ })).toBeVisible();
 });
 
 test("Spraak: gedempt geluid → geen uitspraakverzoek en het tekstantwoord blijft zichtbaar (B15-004)", async ({ page }) => {
@@ -61,7 +61,7 @@ test("Spraak: gedempt geluid → geen uitspraakverzoek en het tekstantwoord blij
   await page.getByLabel("Geluid dempen").check();
   await page.getByLabel("Je vraag").fill("Hoeveel apps zijn er?");
   await page.getByRole("button", { name: "Verstuur vraag" }).click();
-  await expect(page.getByText(/Ik weet het niet/)).toBeVisible();
+  await expect(page.locator("p", { hasText: /^Ik weet het niet\./ })).toBeVisible();
   await expect(page.getByText(/Geluid is gedempt/)).toBeVisible();
   expect(spraakCalls.filter((c) => /uitspraak|beurten/.test(c))).toEqual([]);
 });
@@ -71,8 +71,9 @@ test("Spraak: zonder dempen volgt wel een uitspraakverzoek (positieve controle B
   await page.getByLabel(/Antwoord uitspreken/).check();
   await page.getByLabel("Je vraag").fill("Hoeveel apps zijn er?");
   await page.getByRole("button", { name: "Verstuur vraag" }).click();
-  await expect(page.getByText(/Ik weet het niet/)).toBeVisible();
+  await expect(page.locator("p", { hasText: /^Ik weet het niet\./ })).toBeVisible();
   await expect.poll(() => spraakCalls.filter((c) => /beurten/.test(c)).length).toBeGreaterThan(0);
+  await expect.poll(() => spraakCalls.filter((c) => /uitspraak/.test(c)).length).toBeGreaterThan(0);
 });
 
 test("Spraak: eigen sessies wissen vraagt eerst een bevestiging", async ({ page }) => {

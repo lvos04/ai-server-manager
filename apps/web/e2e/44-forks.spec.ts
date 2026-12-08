@@ -33,8 +33,8 @@ async function stel(page: Page, items: object[], rol?: string): Promise<void> {
 test("Forks: groene fork met volledige SHA's; rode controle geeft niet naar productie en een uitgeschakelde knop Samenvoegen", async ({ page }) => {
   await stel(page, [fork("groen"), fork("rood", { poort: POORT(false) })]);
   const groen = page.locator('[data-fork="groen"]');
-  await expect(groen.getByTestId("eigen-sha")).toHaveAttribute("data-waarde", EIGEN);
-  await expect(groen.getByTestId("upstream-sha")).toHaveAttribute("data-waarde", UP);
+  await expect(groen.getByTestId("eigen-sha").locator("code")).toHaveAttribute("data-waarde", EIGEN);
+  await expect(groen.getByTestId("upstream-sha").locator("code")).toHaveAttribute("data-waarde", UP);
   await expect(groen.getByTestId("commits-voor")).toHaveText("3");
   await expect(groen.getByTestId("commits-achter")).toHaveText("7");
   await groen.getByRole("button", { name: /Details en voorstel/ }).click();

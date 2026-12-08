@@ -171,14 +171,14 @@ export function ApparatenTab({ rol }: { rol: Role | undefined }) {
     <section aria-labelledby="kop-apparaten" className="flex flex-col gap-3">
       <h2 id="kop-apparaten" className="text-lg font-semibold">Apparaten</h2>
       <p>Een nieuw apparaat heet «Onbekend» tot iemand het herkent. Dat is geen oordeel over het apparaat.</p>
-      <div className="flex flex-wrap items-end gap-3" role="search" aria-label="Apparaten filteren">
-        <label className="flex flex-col gap-1">Zoeken op naam of adres<input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} className="min-h-touch rounded-md border border-border-strong px-2" /></label>
+      <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-end" role="search" aria-label="Apparaten filteren">
+        <label className="flex flex-col gap-1">Zoeken op naam of adres<input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} className="min-h-touch min-w-touch rounded-md border border-border-strong px-2" /></label>
         <label className="flex flex-col gap-1">Status
-          <select value={status} onChange={(e) => { setStatus(e.target.value); setCursors([]); }} className="min-h-touch rounded-md border border-border-strong px-2">
+          <select value={status} onChange={(e) => { setStatus(e.target.value); setCursors([]); }} className="min-h-touch min-w-touch rounded-md border border-border-strong px-2">
             <option value="">Alle</option><option value="online">Online</option><option value="offline">Offline</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1">Nieuw sinds<input type="date" value={sinds} onChange={(e) => { setSinds(e.target.value); setCursors([]); }} className="min-h-touch rounded-md border border-border-strong px-2" /></label>
+        <label className="flex flex-col gap-1">Nieuw sinds<input type="date" value={sinds} onChange={(e) => { setSinds(e.target.value); setCursors([]); }} className="min-h-touch min-w-touch rounded-md border border-border-strong px-2" /></label>
         {cursors.length ? <Button variant="secundair" onClick={() => setCursors([])}>Terug naar de eerste pagina</Button> : null}
       </div>
       <Lezen<Pagina<Apparaat>> pad={`${BASIS}/apparaten?${params}`} laadtekst="Apparaten laden…">
