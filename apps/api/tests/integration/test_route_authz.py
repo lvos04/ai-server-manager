@@ -166,6 +166,17 @@ MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/zoeken/bronnen/{bron}/toestemming"): "operator",
     ("POST", "/api/v1/zoeken/bronnen/{bron}/intrekken"): "operator",
     ("POST", "/api/v1/zoeken/bronnen/{bron}/herindexeren"): "operator",
+    # S-P5-56: netwerk lezen vanaf viewer (kind nooit); markeren en voorstellen minstens operator.
+    ("GET", "/api/v1/netwerk/apparaten"): "viewer",
+    ("GET", "/api/v1/netwerk/apparaten/{apparaat}/historie"): "viewer",
+    ("GET", "/api/v1/netwerk/dns"): "viewer",
+    ("GET", "/api/v1/netwerk/verkeer"): "viewer",
+    ("GET", "/api/v1/netwerk/vpn"): "viewer",
+    ("GET", "/api/v1/netwerk/tunnels"): "viewer",
+    ("GET", "/api/v1/netwerk/bevindingen"): "viewer",
+    ("POST", "/api/v1/netwerk/dns/voorstellen"): "operator",
+    ("POST", "/api/v1/netwerk/bevindingen/{bevinding}/markering"): "operator",
+    ("POST", "/api/v1/netwerk/bevindingen/{bevinding}/voorstellen"): "operator",
     # S-P5-60: forkregister alleen lezen; kind nooit.
     ("GET", "/api/v1/forks"): "viewer",
     ("GET", "/api/v1/forks/{sleutel}"): "viewer",

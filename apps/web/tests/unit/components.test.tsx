@@ -6,7 +6,6 @@ import { shortDigest } from "@/components/KopieerVeld";
 import { NotYetAvailable } from "@/components/NotYetAvailable";
 import { StatCard } from "@/components/StatCard";
 import { ErnstLabel, StatusBadge, ZekerheidLabel } from "@/components/StatusBadge";
-import { PLANNED } from "@/lib/nav";
 
 describe("Peil-componenten", () => {
   it("StatusBadge: lucide-icoon (aria-hidden) én woord én data-status (niet alleen kleur)", () => {
@@ -76,7 +75,7 @@ describe("Peil-componenten", () => {
   });
 
   it("nog niet beschikbaar: fase genoemd, geen gegevens", () => {
-    const html = renderToStaticMarkup(<NotYetAvailable screen={PLANNED.netwerk!} />);
+    const html = renderToStaticMarkup(<NotYetAvailable screen={{ titel: "Voorbeeld", fase: "P5", wat: "Iets dat later komt.", bron: "Een latere bron." }} />);
     expect(html).toContain("Nog niet beschikbaar — volgt in fase P5");
     expect(html).toContain("lucide-hourglass");
     expect(html).not.toContain("<table");

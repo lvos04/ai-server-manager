@@ -97,14 +97,7 @@ export interface PlannedScreen {
 }
 
 /** Schermen die pas in latere fasen komen: eerlijk tonen, nooit nepdata (06_FASERING_EN_GATES). */
-export const PLANNED: Record<string, PlannedScreen> = {
-  netwerk: {
-    titel: "Netwerk",
-    fase: "P5",
-    wat: "Apparaten in het netwerk, DNS-filtering met een geteste terugvalroute en privacy-instellingen.",
-    bron: "AdGuard Home en NetAlertX (B10).",
-  },
-};
+export const PLANNED: Record<string, PlannedScreen> = {};
 
 /**
  * Alleen interne paden als terugsprong na inloggen (geen open redirect). Alleen zichtbare ASCII zonder spatie: een

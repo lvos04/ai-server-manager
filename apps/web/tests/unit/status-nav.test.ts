@@ -60,7 +60,7 @@ describe("navigatie exact volgens 08_UI", () => {
     expect(PLANNED.ai).toBeUndefined();
     expect(PLANNED.automatisering).toBeUndefined();
     expect(PLANNED.huis).toBeUndefined();
-    expect(PLANNED.netwerk?.fase).toBe("P5");
+    expect(PLANNED.netwerk).toBeUndefined();
     expect(PLANNED.kosten).toBeUndefined();
   });
 

@@ -46,6 +46,7 @@ from hub.routers import (
     logs,
     metrics,
     monitoring,
+    netwerk,
     notifications,
     observability,
     oidc,
@@ -354,6 +355,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         events.router,
         zoeken.router,
         zoekbronnen.router,
+        netwerk.router,
         forks.router,
         verwijderen.router,
     ):

@@ -13,6 +13,7 @@ De browser praat nooit rechtstreeks met een dienst: elk scherm leest via een Hub
 | --- | --- |
 | S-P5-51 | Verwachtingen op het scherm Server |
 | S-P5-55 | Exporteren en herstellen |
+| S-P5-56 | Netwerk |
 | S-P5-57 | Zoeken en antwoordkaart |
 
 ## S-P5-51 · Verwachtingen
@@ -341,3 +342,72 @@ Elke bron staat standaard uit; er is nergens een knop die een bron aanzet zonder
 
 **Toegankelijkheid.** Een kop per kaart, status en reden in woorden, bevestigingen als losse paneel met kop, reden van de uitgeschakelde knop via
 `aria-describedby`, `role="alert"` bij Niet gelukt; geen horizontaal scrollen op 360–1440 px.
+
+## S-P5-56 · Netwerk
+
+**Plaats.** `/netwerk` in de hoofdnavigatie (niet meer in `PLANNED`); op Home een rij "Netwerk · Bekijk in Netwerk". Eén pagina met
+één tabrij (Peil-tabs, COMPONENTEN §21): **Apparaten**, **DNS en trackers** (DNS + Trackerblokkade), **Netwerkprestatie**, **VPN en
+tunnels**, **Verdachte signalen** (Verdachte signalen + Firewall-voorstel) en **Rechten**. Bovenaan PageHeader met de zin dat dit scherm
+niets wijzigt; voor viewer een RolMelding. Alle gegevens komen uit `home-control-hub` via Hub-routes onder `/api/v1/netwerk`
+(gebruikers-JWT per aanroep, geen redirects, korte timeouts, ids als UUID gevalideerd):
+
+| Hub-route | home-control-hub | Rol |
+| --- | --- | --- |
+| `GET /apparaten?status&nieuw_sinds&cursor&limit` | `/integrations/v1/network/devices` | viewer+ |
+| `GET /apparaten/{apparaat}/historie` | `…/devices/{id}/history` | viewer+ |
+| `GET /dns` | `…/dns/summary` | viewer+ |
+| `GET /verkeer?app&device_id&cursor&limit` | `…/traffic` | viewer+ |
+| `GET /vpn`, `GET /tunnels` | `…/vpn/peers`, `…/tunnels` | viewer+ |
+| `GET /bevindingen?status&ernst&categorie&cursor&limit` | `…/findings` | viewer+ |
+| `POST /dns/voorstellen` | `…/dns/proposals` | operator+, `Idempotency-Key`, audit |
+| `POST /bevindingen/{bevinding}/markering` | `…/findings/{id}/review` | operator+, `Idempotency-Key`, audit |
+| `POST /bevindingen/{bevinding}/voorstellen` | `…/findings/{id}/proposals` | operator+, `Idempotency-Key`, audit |
+
+Antwoordvorm: `{status: "ok", resultaat}`; 501 `capability_unavailable` → `{status: "niet_beschikbaar", reden}` met de `message` uit het
+antwoord; niet gekoppeld, onbereikbaar, redirect of 5xx → `{status: "onbekend", reden}` (nooit een kale 500). Kind krijgt 403 op elke
+netwerkroute, anoniem 401. home-control-hub maskeert MAC- en tailnet-adressen voor een viewer en laat tunnelhostnamen weg; de Hub doet
+dat voor elke rol onder operator nog een keer (ook MAC-patronen in bewijs), zodat een viewer nooit een volledig adres ziet.
+
+**Toestanden die op elk tabblad gelijk zijn.**
+- *Laden*: Loading. *Storing van de Hub zelf*: ErrorPanel met Opnieuw proberen.
+- *Dienst onbereikbaar of niet gekoppeld*: Melding "Onbekend" met de reden in woorden. Nooit een lege lijst of "Geen apparaten".
+- *Bron niet ingesteld (501)*: Melding "Nog niet beschikbaar" (C-12 inline) met de reden letterlijk uit het antwoord.
+- *Versheid (V-120)*: StatusBadge + Freshness ("Laatste meting", bron). Ouder dan 15 min is verouderd: *Beperkt* en *Storing* blijven
+  staan met "· stand van <tijd>"; alleen een gezonde meting wordt *Verouderd*. Wat home-control-hub zelf al als `unknown` doorgeeft, blijft Onbekend.
+- *Leeg* (alleen bij een echt antwoord van de dienst): Melding info ("Geen apparaten die aan dit filter voldoen", "Geen signalen").
+- *Rollen*: admin en operator zien alles en de knoppen; viewer ziet alles behalve volledige MAC- en tailnet-adressen en heeft geen
+  enkele knop die iets aanvraagt; kind komt niet op dit scherm (403 van de Hub; geen kindnavigatie).
+
+**Apparaten.** FilterBalk (C-35): zoekveld (naam, fabrikant, adres op de geladen pagina), status (alle/online/offline) en "Nieuw sinds"
+(datum → `nieuw_sinds`), resultaatteller `aria-live=polite`. ResponsieveLijst (C-34): naam, soort, online/offline, adres, eerst en
+laatst gezien, knop "Historie <naam>"; kolom MAC-adres alleen voor admin/operator. Cursor-paginering: "Volgende pagina" en "Terug naar de
+eerste pagina". Historie: adressen met periode en signalen in woorden (Voor het eerst gezien, Ander adres, Weer online, Offline).
+**EX33:** de soort is een vaste woordenlijst; een nieuw of onbekend apparaat heet "Onbekend". Elke andere waarde valt terug op
+"Onbekend"; de woorden "verdacht" en "malware" komen op dit tabblad niet voor.
+
+**DNS en trackerblokkade.** Bronstatus van AdGuard Home, resolverstatus, **dekking** in woorden, aantal DNS-vragen en geblokkeerde
+vragen (bij geen meting "Onbekend (geen meting)", nooit 0), meest geblokkeerde domeinen en `note_nl` als Melding beperkt. Vaste zin:
+"DNS-gegevens zijn niet al het netwerkverkeer: …". Knop **"Uitzondering aanvragen"** (alleen admin/operator) opent een paneel (ActiePreview-
+stijl): domeinnaam, reden en terugdraaiplan; de knop "Voorstel indienen" is `aria-disabled` met reden tot alles is ingevuld. Uitkomst:
+"Voorstel ingediend, wacht op goedkeuring" met `message_nl`, goedkeuring nodig ja, uitgevoerd nee. Er is geen route die AdGuard wijzigt.
+
+**Netwerkprestatie.** Legenda met de drie labels en hun betekenis; bij elk gegeven het label **geobserveerd**, **geschat** of
+**niet beschikbaar** (gestippeld, mono, C-09-stijl). DNS-bestemmingen van de hele resolver; per apparaat of app bestemmingen en
+bandbreedte, nu altijd "niet beschikbaar" met de reden voor schermlezers. Onderaan de vaste toelichting van home-control-hub (S-P5-33).
+
+**VPN en tunnels.** Twee secties, elk met eigen toestand: Tailscale-peers (ResponsieveLijst: naam, status met versheid, adres, sleutel
+verloopt, gemeten) en Cloudflared-tunnels (status, certificaatverloop, gemeten). Een publiek bereikbaar beheerdoel is een Melding fout
+"Beheerdoel publiek bereikbaar: <doel>" met uitleg. Ingetrokken toegang: Melding fout. Bron niet ingesteld: "Nog niet beschikbaar" met reden.
+
+**Verdachte signalen en firewall-voorstel.** Filter op markering (standaard Open). Per signaal een kaart: categorie in woorden
+("Nieuw apparaat (onbekend)", …), ErnstLabel, ZekerheidLabel (woord, nooit percentage), markering, uitleg, inklapbaar bewijs
+(BewijsPaneel-stijl) en tijden. Admin/operator: "Markeer als bevestigd/onterecht/opgelost" (huidige markering uit met reden) en
+"Maatregel voorstellen": paneel met soort (firewallregel, DNS-regel, apparaat blokkeren), reden en terugdraaiplan. Uitkomst altijd
+een voorstel met goedkeuring; zonder uitvoerbare bron "Tekstadvies (niet uitvoerbaar)". Nooit directe uitvoering.
+
+**Rechten.** DekkingsMatrix-achtige lijst (Ja/Nee in woorden) van handelingen × rollen (beheerder, operator, kijker, kinderprofiel),
+met jouw rol bovenaan en de regel dat niemand vanuit dit scherm direct iets uitvoert op router, DNS of firewall.
+
+**Toegankelijkheid.** Eén h1, per tabblad een h2; tabs met toetsenbord (Radix); status en reden in woorden; uitgeschakelde knoppen
+`aria-disabled` met reden via `aria-describedby`; geen horizontaal scrollen op 360–1440 px (ResponsieveLijst wordt onder 1024 px kaarten).
+Schermafdrukken en e2e gebruiken alleen fictieve namen en documentatie-adressen (V-063).

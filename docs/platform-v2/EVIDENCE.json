@@ -1398,5 +1398,75 @@
     "opmerking": "Schermen getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte Immich- en mediabronnen op de NAS. Schermdeel (S-P5-58): Verwijderd staat er pas als de dienst 0 resterende documenten teruglas; bij een fout of resterend > 0 staat er Niet gelukt met reden. Hub-routes /api/v1/zoeken/bronnen en /api/v1/zoeken/privacy, scherm /instellingen/bronnen. ",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B10-001",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b10_netwerk_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/netwerk.test.tsx; apps/web/e2e/48-netwerk.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte apparaten, echte DNS-gegevens, echte tunnel.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): apparatenlijst met zoeken, filter op status, 'nieuw sinds' en paginering; MAC-adres alleen voor operator en beheerder (de Hub maskeert ook zelf voor viewer). Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B10-002",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b10_netwerk_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/netwerk.test.tsx; apps/web/e2e/48-netwerk.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte apparaten, echte DNS-gegevens, echte tunnel.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): historie per apparaat (adressen en signalen) en bronstatus met versheid; bij een verouderde meting blijven Beperkt en Storing staan met de tijd van de meting (V-120). Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B10-003",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b10_netwerk_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/netwerk.test.tsx; apps/web/e2e/48-netwerk.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte apparaten, echte DNS-gegevens, echte tunnel.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): DNS- en trackerblokkade-samenvatting met dekking en de vaste zin dat DNS-gegevens niet al het verkeer zijn; 'Uitzondering aanvragen' (operator of beheerder) maakt alleen een voorstel, nooit een rechtstreekse wijziging. Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B10-004",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b10_netwerk_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/netwerk.test.tsx; apps/web/e2e/48-netwerk.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte apparaten, echte DNS-gegevens, echte tunnel.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): netwerkprestatie met de labels geobserveerd, geschat en niet beschikbaar bij elk gegeven, plus de vaste toelichting van home-control-hub. Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B10-005",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b10_netwerk_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/netwerk.test.tsx; apps/web/e2e/48-netwerk.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte apparaten, echte DNS-gegevens, echte tunnel.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): VPN-peers en tunnels met status en versheid, waarschuwing bij een publiek bereikbaar beheerdoel; een 501 van de bron toont 'Nog niet beschikbaar' met de reden uit het antwoord. Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B10-006",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b10_netwerk_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/netwerk.test.tsx; apps/web/e2e/48-netwerk.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte apparaten, echte DNS-gegevens, echte tunnel.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): verdachte signalen met bewijs, ernst, zekerheid en uitleg; markeren (bevestigd, onterecht, opgelost) en maatregel of firewallregel alleen als voorstel met goedkeuring (tekstadvies zonder uitvoerbare bron). Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "EX33",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "apps/api/tests/integration/test_b10_netwerk_proxy.py, test_route_authz.py, apps/api/tests/unit/test_audit_unit.py en test_idempotency_routes.py; apps/web/tests/unit/netwerk.test.tsx; apps/web/e2e/48-netwerk.spec.ts (nog niet gedraaid).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): echte apparaten, echte DNS-gegevens, echte tunnel.",
+    "opmerking": "Scherm getest tegen een nagebootste dienst (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte apparaten, echte DNS-gegevens, echte tunnel. Schermdeel (S-P5-56): een nieuw of onbekend apparaat heet 'Onbekend', nooit 'verdacht' of 'malware'; een onbekende classificatie valt altijd terug op 'Onbekend'. Hub-routes /api/v1/netwerk/* naar home-control-hub (gebruikers-JWT; kind 403, viewer alleen lezen), scherm /netwerk.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-08"
   }
 ]

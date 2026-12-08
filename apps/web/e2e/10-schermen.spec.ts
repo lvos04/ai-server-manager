@@ -174,19 +174,6 @@ test("Backups: dekking per app, sync ≠ herstelgarantie, back-upgate dicht (gee
   await expect(page.locator("main")).toContainText("Synchronisatie is geen herstelgarantie");
 });
 
-test("nog niet beschikbare schermen tonen eerlijk de fase en geen gegevens", async ({ page }) => {
-  const expected: Record<string, string> = {
-    "/netwerk": "P5",
-  };
-  for (const [path, fase] of Object.entries(expected)) {
-    await page.goto(path);
-    await ready(page);
-    const box = page.getByTestId("not-yet-available");
-    await expect(box).toContainText(`Nog niet beschikbaar — volgt in fase ${fase}`);
-    await expect(page.locator("main table")).toHaveCount(0);
-  }
-});
-
 test("thema Systeem volgt het apparaat: het themascript zet altijd het opgeloste thema", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/instellingen/account");

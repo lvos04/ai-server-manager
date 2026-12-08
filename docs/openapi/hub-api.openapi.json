@@ -1491,6 +1491,63 @@
         "title": "DiagnoseUit",
         "type": "object"
       },
+      "DnsVoorstel": {
+        "additionalProperties": false,
+        "description": "Vorm van ``DnsRuleProposal`` in home-control-hub; alleen een voorstel, nooit een wijziging in AdGuard Home.",
+        "properties": {
+          "pattern": {
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Pattern",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "rollback_plan": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Rollback Plan",
+            "type": "string"
+          },
+          "rollback_ttl_s": {
+            "maximum": 604800.0,
+            "minimum": 60.0,
+            "title": "Rollback Ttl S",
+            "type": "integer"
+          },
+          "rule_kind": {
+            "enum": [
+              "blokkeren",
+              "toestaan"
+            ],
+            "title": "Rule Kind",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "pilot",
+              "kinderprofiel",
+              "netwerkbreed"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_kind",
+          "pattern",
+          "scope",
+          "reason",
+          "rollback_plan",
+          "rollback_ttl_s"
+        ],
+        "title": "DnsVoorstel",
+        "type": "object"
+      },
       "DoelIn": {
         "additionalProperties": false,
         "properties": {
@@ -3124,6 +3181,101 @@
           "observed_at"
         ],
         "title": "Logverwijzing",
+        "type": "object"
+      },
+      "Maatregel": {
+        "additionalProperties": false,
+        "description": "Vorm van ``Measure`` in home-control-hub; firewall zonder uitvoerbare bron wordt tekstadvies.",
+        "properties": {
+          "doel": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doel"
+          },
+          "maatregel": {
+            "enum": [
+              "apparaat_blokkeren",
+              "dns_regel",
+              "firewall"
+            ],
+            "title": "Maatregel",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "rollback_plan": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Rollback Plan",
+            "type": "string"
+          },
+          "rollback_ttl_s": {
+            "maximum": 604800.0,
+            "minimum": 60.0,
+            "title": "Rollback Ttl S",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "pilot",
+            "enum": [
+              "pilot",
+              "kinderprofiel",
+              "netwerkbreed"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "maatregel",
+          "reason",
+          "rollback_plan",
+          "rollback_ttl_s"
+        ],
+        "title": "Maatregel",
+        "type": "object"
+      },
+      "Markering": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "bevestigd",
+              "onterecht",
+              "opgelost"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "toelichting": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toelichting"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Markering",
         "type": "object"
       },
       "Measurement": {
@@ -15837,6 +15989,644 @@
         "summary": "Verwachting als onterecht markeren (beheerder): verhoogt de drempel van die reeks, nooit het beleid",
         "tags": [
           "monitoring"
+        ]
+      }
+    },
+    "/api/v1/netwerk/apparaten": {
+      "get": {
+        "operationId": "apparaten_api_v1_netwerk_apparaten_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "online",
+                    "offline"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Alleen first_seen vanaf dit tijdstip.",
+            "in": "query",
+            "name": "nieuw_sinds",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Alleen first_seen vanaf dit tijdstip.",
+              "title": "Nieuw Sinds"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Apparaten Api V1 Netwerk Apparaten Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apparatenlijst met status, 'nieuw sinds' en paginering (B10-001/B10-002)",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/apparaten/{apparaat}/historie": {
+      "get": {
+        "operationId": "historie_api_v1_netwerk_apparaten__apparaat__historie_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apparaat",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Apparaat",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Historie Api V1 Netwerk Apparaten  Apparaat  Historie Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Adres- en signaalhistorie van één apparaat",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/bevindingen": {
+      "get": {
+        "operationId": "bevindingen_api_v1_netwerk_bevindingen_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "bevestigd",
+                    "onterecht",
+                    "opgelost"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ernst",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "info",
+                    "laag",
+                    "middel",
+                    "hoog"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ernst"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categorie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "nieuw_apparaat",
+                    "onbekend_apparaat",
+                    "dns_afwijking",
+                    "loginpogingen",
+                    "malware",
+                    "overig"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Categorie"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Bevindingen Api V1 Netwerk Bevindingen Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verdachte signalen met bewijs, ernst, zekerheid en uitleg (B10-006)",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/bevindingen/{bevinding}/markering": {
+      "post": {
+        "operationId": "markeer_api_v1_netwerk_bevindingen__bevinding__markering_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bevinding",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bevinding",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Markering"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Markeer Api V1 Netwerk Bevindingen  Bevinding  Markering Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bevinding markeren: bevestigd, onterecht of opgelost",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/bevindingen/{bevinding}/voorstellen": {
+      "post": {
+        "operationId": "maatregel_api_v1_netwerk_bevindingen__bevinding__voorstellen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bevinding",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bevinding",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maatregel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Maatregel Api V1 Netwerk Bevindingen  Bevinding  Voorstellen Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Maatregel voorstellen (altijd met goedkeuring; firewall zonder bron is tekstadvies, nooit uitvoering)",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/dns": {
+      "get": {
+        "operationId": "dns_api_v1_netwerk_dns_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Dns Api V1 Netwerk Dns Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "DNS- en trackerblokkade-samenvatting met dekking (B10-003)",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/dns/voorstellen": {
+      "post": {
+        "operationId": "dns_voorstel_api_v1_netwerk_dns_voorstellen_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DnsVoorstel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Dns Voorstel Api V1 Netwerk Dns Voorstellen Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Uitzondering of blokkeerregel aanvragen: alleen een voorstel (R2)",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/tunnels": {
+      "get": {
+        "operationId": "tunnels_api_v1_netwerk_tunnels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Tunnels Api V1 Netwerk Tunnels Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tunnels met status, certificaatverloop en publieke beheerdoelen (B10-005)",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/verkeer": {
+      "get": {
+        "operationId": "verkeer_api_v1_netwerk_verkeer_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "App"
+            }
+          },
+          {
+            "in": "query",
+            "name": "device_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Device Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Verkeer Api V1 Netwerk Verkeer Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Netwerkprestatie met de labels geobserveerd, geschat en niet beschikbaar (B10-004)",
+        "tags": [
+          "netwerk"
+        ]
+      }
+    },
+    "/api/v1/netwerk/vpn": {
+      "get": {
+        "operationId": "vpn_api_v1_netwerk_vpn_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Vpn Api V1 Netwerk Vpn Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "VPN-peers met status, sleutelverloop en versheid (B10-005)",
+        "tags": [
+          "netwerk"
         ]
       }
     },
