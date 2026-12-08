@@ -6,6 +6,7 @@ import { Field } from "@/components/Field";
 import { GeheimVeld } from "@/components/GeheimVeld";
 import { Loading } from "@/components/Loading";
 import { Melding } from "@/components/Melding";
+import { Stappen as PeilStappen } from "@/app/apps/installeren/Installatiewizard";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   foutTekst, herstel, herstelReden, naarBase64, ONDERDEELNAAM, onderdeelStand, OPNIEUW_KOPPELEN, proefherstel,
@@ -27,13 +28,12 @@ export function HerstelBlokkade() {
   );
 }
 
-export function Stappen({ huidig }: { huidig: number }) {
+function Stappen({ huidig }: { huidig: number }) {
   return (
-    <nav aria-label="Stappen van het herstel">
-      <ol className="flex flex-wrap gap-3">
-        {STAPPEN.map((t, i) => <li key={t} aria-current={i === huidig ? "step" : undefined} className={i === huidig ? "font-bold" : ""}>{i + 1}. {t}{i < huidig ? " (klaar)" : ""}</li>)}
-      </ol>
-    </nav>
+    <>
+      <p className="font-bold" data-testid="stap-kop">Stap {huidig + 1} van {STAPPEN.length}: {STAPPEN[huidig]}</p>
+      <PeilStappen huidig={huidig} titels={STAPPEN} label="Stappen van het herstel" />
+    </>
   );
 }
 
@@ -99,6 +99,7 @@ export function HerstelWizard() {
 
   if (state.status === "loading") return <Loading text="Status van de Hub controleren…" />;
   // Alleen een lege Hub in de eerste-starttoestand mag herstellen; ook de rechtstreekse URL komt hier langs.
+  if (state.status === "error" && !res) return <Melding soort="fout" titel="Status van de Hub onbekend" role="alert"><p>De status van de Hub is nu niet te lezen. Herlaad de pagina en probeer het opnieuw.</p></Melding>;
   if (state.status !== "setup" && !res) return <HerstelBlokkade />;
 
   const proef = async () => {
@@ -117,6 +118,7 @@ export function HerstelWizard() {
   };
 
   const reden = herstelReden(plan, adresTekst, true);
+  const verderReden = plan ? herstelReden(plan, "x", true) : null;
   const doe = async () => {
     if (reden || !invoer.current || bezig) return;
     setBezig(true); setFout(undefined);
@@ -136,17 +138,17 @@ export function HerstelWizard() {
         {res ? <Resultaat r={res} plan={plan} /> : stap === 0 ? (
           <form className="form" onSubmit={(e) => { e.preventDefault(); void proef(); }} noValidate>
             <Field id="bundel" label="Bundel (.hub-bestand)">{(a) => <input {...a} ref={bestand} type="file" accept=".hub" />}</Field>
-            <GeheimVeld id="herstel-wachtzin" label="Wachtzin van de bundel" help="De wachtzin wordt niet bewaard en niet getoond." inputRef={zin} />
-            <GeheimVeld id="herstel-setupcode" label="Setupcode" help="Staat in de log van de app, zoals bij de eerste start." inputRef={code} />
+            <GeheimVeld id="herstel-wachtzin" label="Wachtzin van de bundel" help="De wachtzin wordt niet bewaard en niet getoond." inputRef={zin} autoComplete="new-password" />
+            <GeheimVeld id="herstel-setupcode" label="Setupcode" help="Staat in de log van de app, zoals bij de eerste start." inputRef={code} autoComplete="one-time-code" />
             <div className="row"><Button type="submit" variant="primair" bezig={bezig}>{bezig ? "Bezig…" : "Proefherstel"}</Button></div>
           </form>
         ) : stap === 1 && plan ? (
           <div className="stack">
             <h2>Proefherstel</h2>
             <ProefOverzicht plan={plan} />
-            <div className="row"><Button variant="primair" uit={!plan.herstelbaar || plan.uitkomst !== "toepasbaar"} onClick={() => setStap(2)}>Verder</Button>
-              <Button variant="stil" onClick={() => { setPlan(null); setStap(0); }}>Andere bundel</Button></div>
-            {plan.uitkomst !== "toepasbaar" ? <p className="meta">{herstelReden(plan, "x", true)}</p> : null}
+            <div className="row"><Button variant="primair" uit={verderReden !== null} aria-describedby={verderReden ? "verder-reden" : undefined} onClick={() => setStap(2)}>Verder</Button>
+              <Button variant="stil" onClick={() => { invoer.current = null; setPlan(null); setStap(0); }}>Andere bundel</Button></div>
+            {verderReden ? <p id="verder-reden" className="meta" data-testid="verder-reden">{verderReden}</p> : null}
           </div>
         ) : plan ? (
           <AdresStap aantal={Object.keys(plan.onderdelen).length} reden={reden} bezig={bezig} inputRef={adres} onAdres={setAdresTekst} onSubmit={() => void doe()} />

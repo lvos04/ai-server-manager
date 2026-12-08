@@ -88,6 +88,11 @@ export function FirstStart() {
         <div>
           <h1 id="titel">Eerste start</h1>
           <p>Welkom. Maak het eerste beheerdersaccount aan met de eenmalige setupcode.</p>
+          <p>
+            <Link className={buttonVariants({ variant: "secundair" })} href="/eerste-start/herstel" data-testid="herstellen-uit-bundel">
+              Herstellen uit een bundel
+            </Link>
+          </p>
         </div>
         <div className="flex flex-col gap-2 rounded-lg border-2 border-info bg-info-bg p-4 text-info-ink" data-testid="setupcode-uitleg">
           <p>

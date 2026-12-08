@@ -33,9 +33,9 @@ export function herstelReden(plan: Proefplan | null, adres: string, klaar: boole
   if (!plan) return "Doe eerst het proefherstel.";
   if (plan.uitkomst === "doel_niet_leeg") return "Deze Hub is niet leeg. Herstellen kan alleen op een lege Hub.";
   if (plan.uitkomst === "al_hersteld") return "Deze bundel is al verwerkt.";
-  if (plan.uitkomst === "ongeldig" || !plan.herstelbaar) return "De wachtzin is onjuist of de bundel is onleesbaar.";
   const mist = Object.entries(plan.onderdelen).filter(([, o]) => onderdeelStand(o, plan.schema_version) !== "aanwezig").map(([n]) => ONDERDEELNAAM[n] ?? n);
   if (mist.length) return `Een verplicht onderdeel ontbreekt of is te nieuw: ${mist.join(", ")}.`;
+  if (plan.uitkomst === "ongeldig" || !plan.herstelbaar) return "De wachtzin is onjuist of de bundel is onleesbaar.";
   if (!adres.trim()) return "Vul het nieuwe NAS-adres in.";
   return null;
 }
@@ -74,12 +74,12 @@ export interface Invoer { bundel: string; wachtzin: string; setupcode: string }
 const kop = (i: Invoer) => (i.setupcode ? { "X-Hub-Setupcode": i.setupcode } : undefined);
 
 export async function proefherstel(i: Invoer, fetchImpl?: F): Promise<Proefplan> {
-  return (await apiRequest<Proefplan>(`${BASIS}/proefherstel`, { method: "POST", body: { bundel: i.bundel, wachtzin: i.wachtzin }, headers: kop(i), fetchImpl })).data;
+  return (await apiRequest<Proefplan>(`${BASIS}/proefherstel`, { method: "POST", body: { bundel: i.bundel, wachtzin: i.wachtzin }, headers: kop(i), skipUnauthorizedEvent: true, fetchImpl })).data;
 }
 
 export async function herstel(i: Invoer, doeladres: string, sleutel: string = uuidv4(), fetchImpl?: F): Promise<Herstelresultaat> {
   return (await apiRequest<Herstelresultaat>(`${BASIS}/herstel`, {
-    method: "POST", idempotencyKey: sleutel, body: { bundel: i.bundel, wachtzin: i.wachtzin, doeladres: { nas_adres: doeladres.trim() } }, headers: kop(i), fetchImpl,
+    method: "POST", idempotencyKey: sleutel, body: { bundel: i.bundel, wachtzin: i.wachtzin, doeladres: { nas_adres: doeladres.trim() } }, headers: kop(i), skipUnauthorizedEvent: true, fetchImpl,
   })).data;
 }
 

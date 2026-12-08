@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ 
 const { HerstelWizard, AdresStap, HerstelActie, ProefOverzicht, Resultaat } = await import("@/app/eerste-start/herstel/HerstelWizard");
 const { ExportScherm, ExportWeergave } = await import("@/app/backups/exporteren/ExportScherm");
 const dr = await import("@/lib/draagbaar");
+const api = await import("@/lib/api");
 
 const WACHTZIN = "geheime-wachtzin-12345";
 const GEHEIM = "testgeheim-abcdef-987";
@@ -39,6 +40,39 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("Herstelwizard", () => {
+  it("B2: de eerste start heeft een link naar /eerste-start/herstel", async () => {
+    const { FirstStart } = await import("@/app/eerste-start/FirstStart");
+    const h = renderToStaticMarkup(<FirstStart />);
+    expect(h).toMatch(/href="\/eerste-start\/herstel"[^>]*>Herstellen uit een bundel</);
+  });
+  it("B1: 401 unauthorized op proefherstel en herstel (foute setupcode) meldt de gebruiker niet af", async () => {
+    const seen: string[] = [];
+    const target = new EventTarget();
+    const g = globalThis as unknown as { window?: EventTarget };
+    const prev = g.window;
+    g.window = target;
+    target.addEventListener(api.UNAUTHORIZED_EVENT, () => seen.push("uit"));
+    try {
+      const f = vi.fn(async () => json(401, { code: "unauthorized", message: "De setupcode klopt niet.", details: {} }));
+      const i = { bundel: "AAAA", wachtzin: WACHTZIN, setupcode: "FOUT" };
+      await expect(dr.proefherstel(i, f as never)).rejects.toMatchObject({ status: 401, code: "unauthorized" });
+      await expect(dr.herstel(i, "nas.test", "s", f as never)).rejects.toMatchObject({ status: 401 });
+      expect(seen).toEqual([]);
+      await expect(api.apiRequest("/api/v1/inventory", { fetchImpl: f as never })).rejects.toBeDefined();
+      expect(seen).toEqual(["uit"]);
+    } finally { g.window = prev; }
+  });
+  it("A3: een ontbrekend onderdeel wordt als reden genoemd, ook bij uitkomst ongeldig", () => {
+    const p = plan({ uitkomst: "ongeldig", herstelbaar: false }, { koppelingen: { aanwezig: false } });
+    expect(dr.herstelReden(p, "x", true)).toContain("Koppelingen met bestaande apps");
+    expect(dr.herstelReden(plan({ uitkomst: "ongeldig", herstelbaar: false }), "x", true)).toContain("wachtzin is onjuist");
+  });
+  it("A1: autoComplete van de geheimvelden", () => {
+    const h = renderToStaticMarkup(<ExportWeergave stand="invullen" onSubmit={() => undefined} />);
+    expect(h.match(/autoComplete="new-password"|autocomplete="new-password"/gi)).toHaveLength(2);
+    const w = renderToStaticMarkup(<HerstelWizard />);
+    expect(w).toMatch(/autoComplete="one-time-code"|autocomplete="one-time-code"/i);
+  });
   it("negatief: op een niet-lege Hub (ook rechtstreekse route) geen formulier en geen herstelknop", () => {
     for (const s of [ME("admin"), { status: "anon" } as SessionState]) {
       proef.state = s;

@@ -29,8 +29,8 @@ export function ExportWeergave({ stand, fout, veldfout, onSubmit, wachtzinRef, h
           {onOpnieuw ? <Button onClick={onOpnieuw}>Nog een export maken</Button> : null}</Melding>
       ) : (
         <form className="form" onSubmit={(e) => { e.preventDefault(); onSubmit(); }} noValidate aria-busy={bezig}>
-          <GeheimVeld id="export-wachtzin" label="Wachtzin" help={`Minstens ${MIN_WACHTZIN} tekens.`} error={veldfout} inputRef={wachtzinRef ?? null} />
-          <GeheimVeld id="export-wachtzin2" label="Wachtzin herhalen" inputRef={herhaalRef ?? null} />
+          <GeheimVeld id="export-wachtzin" label="Wachtzin" help={`Minstens ${MIN_WACHTZIN} tekens.`} error={veldfout} inputRef={wachtzinRef ?? null} autoComplete="new-password" />
+          <GeheimVeld id="export-wachtzin2" label="Wachtzin herhalen" inputRef={herhaalRef ?? null} autoComplete="new-password" />
           {bezig ? <p role="status">De bundel wordt gemaakt…</p> : null}
           {stand === "fout" && fout ? <Melding soort="fout" titel="Exporteren mislukt" role="alert" data-testid="export-fout"><p>{fout}</p></Melding> : null}
           <div className="row"><Button type="submit" variant="primair" bezig={bezig}>{bezig ? "Bezig…" : "Exporteren en downloaden"}</Button></div>
@@ -65,7 +65,7 @@ export function ExportScherm() {
       a.href = url;
       a.download = "hub-export.hub";
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setStand("klaar");
     } catch (e) {
       setFout(foutTekst(e));

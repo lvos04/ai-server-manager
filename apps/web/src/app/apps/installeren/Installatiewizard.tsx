@@ -34,11 +34,11 @@ export function huidigeStap(plan: InstallPlan | null, blok: string | null): numb
   return plan.request_id ? 4 : 3;
 }
 
-function Stappen({ huidig, geblokkeerd }: { huidig: number; geblokkeerd: boolean }) {
+export function Stappen({ huidig, geblokkeerd = false, titels = STAPPEN, label = "Stappen van de installatie" }: { huidig: number; geblokkeerd?: boolean; titels?: readonly string[]; label?: string }) {
   return (
-    <nav aria-label="Stappen van de installatie" data-testid="wizard-stappen">
+    <nav aria-label={label} data-testid="wizard-stappen">
       <ol className="m-0 flex list-none flex-wrap gap-2 p-0 xl:flex-nowrap">
-        {STAPPEN.map((titel, i) => {
+        {titels.map((titel, i) => {
           const t: Toestand = i < huidig ? "klaar" : i === huidig ? (geblokkeerd ? "geblokkeerd" : "huidig") : "open";
           return (
             <li key={titel} className="flex items-center gap-2 xl:flex-1" aria-current={i === huidig ? "step" : undefined} data-toestand={t}>

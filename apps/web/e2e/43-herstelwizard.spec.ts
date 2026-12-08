@@ -5,7 +5,7 @@ import { expectAccessible, expectNoHorizontalScroll, ready } from "./helpers";
 const WACHTZIN = "synthetische-wachtzin-001";
 const NAMEN = ["configuratie", "gebruikers_en_rollen", "besluiten", "diensten", "appcatalogus", "koppelingen", "auditspoor", "hub_sleutels"];
 const plan = (mist = false) => ({
-  schema_version: 1, herstelbaar: !mist, keyset_fingerprint: "ab12", uitkomst: "toepasbaar", doel_leeg: true, doeladres_nodig: true,
+  schema_version: 1, herstelbaar: !mist, keyset_fingerprint: "ab12", uitkomst: mist ? "ongeldig" : "toepasbaar", doel_leeg: true, doeladres_nodig: true,
   onderdelen: Object.fromEntries(NAMEN.map((n) => [n, { aanwezig: !(mist && n === "koppelingen"), leesbaar: true, schema_version: 1, aantal: 1, wijziging: "Overnemen." }])),
 });
 
@@ -45,6 +45,28 @@ test("Herstelwizard: ontbrekend onderdeel zet Verder uit met reden", async ({ pa
   await naarProef(page);
   await expect(page.locator('[data-onderdeel="koppelingen"]')).toContainText("ontbreekt");
   await expect(page.getByRole("button", { name: "Verder" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("verder-reden")).toContainText("Koppelingen met bestaande apps");
+});
+
+test("Herstelwizard: een foute setupcode (401) houdt formulier en foutmelding, geen blokkade", async ({ page }) => {
+  await page.route("**/api/v1/setup/status", (r) => r.fulfill({ json: { setup_vereist: true, uitleg: "x" } }));
+  await page.route("**/api/v1/backups/draagbaar/proefherstel", (r) => r.fulfill({ status: 401, json: { code: "unauthorized", message: "De setupcode klopt niet." } }));
+  await naarProef(page);
+  await expect(page.getByTestId("herstel-fout")).toContainText("setupcode");
+  await expect(page.getByTestId("herstel-blokkade")).toHaveCount(0);
+  await expect(page.locator("#herstel-wachtzin")).toBeVisible();
+});
+
+test("Herstelwizard: de wachtzin komt nooit in het consolelog", async ({ page }) => {
+  const logs: string[] = [];
+  page.on("console", (m) => logs.push(m.text()));
+  await leegeHub(page, plan());
+  await naarProef(page);
+  await page.getByRole("button", { name: "Verder" }).click();
+  await page.fill("#nas-adres", "nas.test");
+  await page.getByTestId("herstellen").click();
+  await expect(page.getByTestId("opnieuw-koppelen")).toBeVisible();
+  expect(logs.join("\n")).not.toContain(WACHTZIN);
 });
 
 test("Herstelwizard: op een niet-lege Hub geeft de rechtstreekse route een blokkade zonder formulier", async ({ page }) => {

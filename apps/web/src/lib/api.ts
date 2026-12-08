@@ -32,6 +32,8 @@ export interface ApiOptions {
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   cookieString?: string;
+  /** Een 401 is hier een veldfout (bv. foute setupcode), geen verlopen sessie: geen afmeldgebeurtenis. */
+  skipUnauthorizedEvent?: boolean;
 }
 
 export interface ApiResult<T> {
@@ -105,7 +107,7 @@ export async function apiRequest<T>(path: string, opts: ApiOptions = {}): Promis
     // Alleen een verlopen/ontbrekende sessie (code "unauthorized") meldt de gebruiker af; een 401 met een inhoudelijke
     // code (bv. invalid_totp bij het bevestigen van het noodaccount) is een veldfout, geen afmelding.
     const sessionGone = isErrorBody(parsed) ? parsed.code === "unauthorized" : true;
-    if (res.status === 401 && sessionGone && typeof window !== "undefined" && !AUTH_PATHS.some((p) => path.startsWith(p))) {
+    if (res.status === 401 && sessionGone && !opts.skipUnauthorizedEvent && typeof window !== "undefined" && !AUTH_PATHS.some((p) => path.startsWith(p))) {
       window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
     }
     if (isErrorBody(parsed)) {
