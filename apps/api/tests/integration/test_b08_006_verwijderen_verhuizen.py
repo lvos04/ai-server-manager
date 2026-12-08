@@ -19,7 +19,7 @@ from hub.routers.verwijderen import APP_ID
 
 pytestmark = pytest.mark.integration
 BASIS = "/api/v1/verwijderen"
-UNINSTALL = {
+DOCUMENT = {
     "plan_id": "x",
     "blokkades": [],
     "diff": {
@@ -43,6 +43,8 @@ UNINSTALL = {
     },
     "herstelpunt_geldig_tot": "2026-12-09T10:00:00Z",
 }
+# Echte vorm van ``plan_view`` (jelly-leon-platform lifecycle/api_plans.py): het document staat onder "plan".
+UNINSTALL = {"id": "p1", "soort": "uninstall", "status": "klaar_voor_voorstel", "vervallen": False, "plan": DOCUMENT}
 MOVE = {
     "status": "beschikbaar",
     "reden": None,
@@ -171,12 +173,37 @@ def test_planner_storing_is_onbekend_en_blokkade_blijft_blokkade(admin: Any, pla
     b = admin.get(f"{BASIS}/immich/verwijderplan").json()
     assert b["status"] == "onbekend" and b["detail"] == "http_500"
     planner.antwoord = Reply(
-        201, {**UNINSTALL, "blokkades": [{"code": "herstelpunt_ontbreekt", "melding_nl": "Geen herstelpunt."}]}
+        201,
+        {
+            **UNINSTALL,
+            "plan": {**DOCUMENT, "blokkades": [{"code": "herstelpunt_ontbreekt", "melding_nl": "Geen herstelpunt."}]},
+        },
     )
     plan = admin.get(f"{BASIS}/immich/verwijderplan").json()["plan"]
     assert plan["status"] == "geblokkeerd" and plan["blokkades"][0]["code"] == "herstelpunt_ontbreekt"
     planner.stop()
     assert admin.get(f"{BASIS}/immich/verhuisplan").json()["reden"] == "planner_niet_bereikbaar"
+
+
+@pytest.mark.parametrize(
+    "antwoord",
+    [
+        {"id": "p1", "status": "klaar_voor_voorstel", "vervallen": False},  # plan ontbreekt
+        {"id": "p1", "plan": "vlak"},  # plan geen dict
+        DOCUMENT,  # plat document zonder plan_view-omhulsel
+    ],
+)
+def test_plat_of_ontbrekend_plan_is_nooit_klaar(admin: Any, planner: Planner, antwoord: dict[str, Any]) -> None:
+    planner.antwoord = Reply(201, antwoord)
+    b = admin.get(f"{BASIS}/immich/verwijderplan").json()
+    assert b["status"] == "onbekend" and b["reden"] == "planner_antwoord_ongeldig" and "plan" not in b
+
+
+@pytest.mark.parametrize("buiten", [{"vervallen": True}, {"status": "geblokkeerd"}])
+def test_vervallen_of_geblokkeerd_plan_is_nooit_klaar(admin: Any, planner: Planner, buiten: dict[str, Any]) -> None:
+    planner.antwoord = Reply(201, {**UNINSTALL, **buiten})
+    plan = admin.get(f"{BASIS}/immich/verwijderplan").json()["plan"]
+    assert plan["status"] == "geblokkeerd" and plan["blokkades"]
 
 
 def test_ongeldige_naam_422(admin: Any, planner: Planner) -> None:

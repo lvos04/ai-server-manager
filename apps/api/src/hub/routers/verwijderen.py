@@ -70,15 +70,27 @@ def _vraag(db: DB, settings: SettingsDep, keyring: KeyRing, pad: str, naam: str)
     return _onbekend("planner_niet_beschikbaar", detail=res.code or f"http_{res.status}")
 
 
-def _verwijderplan(p: dict[str, Any]) -> dict[str, Any]:
+def _verwijderplan(res: dict[str, Any]) -> dict[str, Any] | None:
+    """Projecteer `plan_view` van de planner (document onder `plan`); geen document geeft None (onbekend)."""
+    p = res.get("plan")
+    if not isinstance(p, dict):
+        return None
     diff: dict[str, Any] = p["diff"] if isinstance(p.get("diff"), dict) else {}
     blijft: dict[str, Any] | None = diff["blijft_staan"] if isinstance(diff.get("blijft_staan"), dict) else None
     terug: dict[str, Any] | None = p["terugweg"] if isinstance(p.get("terugweg"), dict) else None
+    blokkades = [
+        {"code": str(b.get("code")), "melding_nl": str(b.get("melding_nl") or "")} for b in p.get("blokkades") or []
+    ]
+    # Een vervallen of door de planner geblokkeerd plan is nooit "klaar", ook zonder blokkades in het document.
+    if res.get("vervallen") is True and not blokkades:
+        blokkades = [{"code": "plan_vervallen", "melding_nl": "Het plan is verouderd; vraag het opnieuw."}]
+    elif res.get("status") == "geblokkeerd" and not blokkades:
+        blokkades = [{"code": "plan_geblokkeerd", "melding_nl": "De planner blokkeert dit plan."}]
     return {
-        "status": "geblokkeerd" if p.get("blokkades") else "klaar",
-        "blokkades": [
-            {"code": str(b.get("code")), "melding_nl": str(b.get("melding_nl") or "")} for b in p.get("blokkades") or []
-        ],
+        "status": "geblokkeerd"
+        if blokkades or res.get("vervallen") is True or res.get("status") == "geblokkeerd"
+        else "klaar",
+        "blokkades": blokkades,
         # Alleen de app zelf: een dataset staat hier nooit, wat de planner ook meldt.
         "wordt_verwijderd": [
             {"soort": "app", "naam": str(x.get("naam"))}
@@ -124,9 +136,12 @@ def _verhuisplan(p: dict[str, Any]) -> dict[str, Any]:
 def verwijderplan(naam: Naam, db: DB, settings: SettingsDep, _: Viewer, keyring: KeyRingDep) -> dict[str, Any]:
     _weiger_beschermd(naam)
     r = _vraag(db, settings, keyring, "/lifecycle/v1/plans/uninstall/preview", naam)
-    return (
-        r if r["status"] != "ok" else {"status": "ok", "plan": _verwijderplan(r["plan"]), "observed_at": iso(utcnow())}
-    )
+    if r["status"] != "ok":
+        return r
+    plan = _verwijderplan(r["plan"])
+    if plan is None:
+        return _onbekend("planner_antwoord_ongeldig")
+    return {"status": "ok", "plan": plan, "observed_at": iso(utcnow())}
 
 
 @router.get("/{naam}/verhuisplan", summary="Verhuisplan via export: stappen voor de gebruiker (voert niets uit)")

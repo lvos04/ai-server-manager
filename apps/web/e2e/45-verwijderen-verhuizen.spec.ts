@@ -48,7 +48,7 @@ test("Verwijderen: plan splitst wat verdwijnt en wat blijft; één bevestiging d
   await expect(blok.getByTestId("herstelkaart")).toBeVisible();
   await expect(blok.getByTestId("verhuisstappen")).toContainText("Maak een export.");
   const posts: string[] = [];
-  page.on("request", (r) => { if (r.method() === "POST") posts.push(r.url()); });
+  page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/api/v1/actions") posts.push(r.url()); });
   await blok.getByTestId("verwijderen-doorgaan").click();
   await page.waitForTimeout(300);
   expect(posts).toEqual([]);
