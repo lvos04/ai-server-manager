@@ -1033,7 +1033,7 @@
     "id": "B02-009",
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
-    "bewijs": "S-P5-50, S-P5-51 (scherm: apps/web/tests/unit/verwachtingen.test.tsx en apps/web/e2e/41-verwachtingen.spec.ts). apps/api/tests/unit/test_b02_009_voorspelling.py en apps/api/tests/integration/test_b02_009_voorspelling.py. Een reeks van 3 uur geeft geen datum en geen getal, wel de reden. Een gat van een dag verlaagt de zekerheid. Een bron in storing geeft geen nieuwe verwachting en de oude blijft als verouderd staan. De kijker krijgt 403 bij het markeren.",
+    "bewijs": "S-P5-50, S-P5-51 (scherm: apps/web/tests/unit/verwachtingen.test.tsx en apps/web/e2e/41-verwachtingen.spec.ts). apps/api/tests/unit/test_b02_009_voorspelling.py en apps/api/tests/integration/test_b02_009_voorspelling.py. Een reeks van 3 uur geeft geen datum en geen getal, wel de reden. Een gat van een dag verlaagt de zekerheid. Een bron in storing geeft geen nieuwe verwachting en de oude blijft als verouderd staan. De kijker en de operator krijgen 403 bij het markeren; alleen de beheerder mag.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): echte meetreeksen van de NAS over weken ontbreken.",
     "opmerking": "Scherm getest met nagemaakte reeksen. NIET GEVALIDEERD: echte reeksen op de NAS. Verwachtingen berekend en getest op nagemaakte tijdreeksen. NIET GEVALIDEERD: echte meetreeksen van de NAS over weken. Terugkoppeling onterecht staat als auditgebeurtenis (geen migratie) en raakt het risicobeleid niet.",
     "repo": "ai-server-manager",

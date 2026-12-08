@@ -147,7 +147,7 @@ MATRIX: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/monitoring/out-of-band/bevestiging"): "admin",
     ("GET", "/api/v1/monitoring/monitorplan"): "operator",
     ("GET", "/api/v1/monitoring/voorspellingen"): "viewer",
-    ("POST", "/api/v1/monitoring/voorspellingen/onterecht"): "operator",
+    ("POST", "/api/v1/monitoring/voorspellingen/onterecht"): "admin",
     ("POST", "/api/v1/monitoring/monitorplan/{app_id}/bevestiging"): "admin",
     ("POST", "/api/v1/monitoring/monitorplan/{app_id}/bevestiging/intrekken"): "admin",
     ("GET", "/api/v1/observability/nas"): VIEWER_OR_SERVICE,

@@ -15649,7 +15649,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Verwachting als onterecht markeren (operator): verhoogt de drempel van die reeks, nooit het beleid",
+        "summary": "Verwachting als onterecht markeren (beheerder): verhoogt de drempel van die reeks, nooit het beleid",
         "tags": [
           "monitoring"
         ]

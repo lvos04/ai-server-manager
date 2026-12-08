@@ -56,14 +56,17 @@ const METHODE: Record<string, string> = {
 };
 const STATUS: Record<string, string> = { verwacht: "Verwacht", let_op: "Let op", binnen_norm: "Binnen de norm" };
 const ANKER: Record<string, string> = { "cpu.gebruik": "cpu-titel", "pool.gebruik": "opslag-titel", "dataset.gebruikt": "opslag-titel" };
-const TE_WEINIG = new Set(["te_weinig_gegevens", "geen_gegevens", "te_weinig_gegevens_voor_trend"]);
 
-/** Geen voorspelling mogelijk: de kaart toont dan nooit een getal of datum van een voorspelling. */
-export const teWeinig = (v: Verwachting) => v.status === "geen_voorspelling" || (v.reden !== null && TE_WEINIG.has(v.reden));
+/** Geen voorspelling mogelijk: de kaart toont dan nooit een getal of datum van een voorspelling. Let op en Binnen de norm blijven altijd zichtbaar. */
+export const teWeinig = (v: Verwachting) => v.status === "geen_voorspelling";
 
-function Uitleg({ v }: { v: Verwachting }) {
+function Uitleg({ v, berekend }: { v: Verwachting; berekend: string | null }) {
+  if (v.reden === "bron_in_storing") return <p data-testid="te-weinig-gegevens">Er is nog geen voorspelling. De bron levert momenteel geen metingen.</p>;
   const nodig = v.reden === "te_weinig_gegevens_voor_trend" || v.methode === "groei_alleen_huidig" ? { uren: 168, tekst: "7 dagen" } : { uren: 24, tekst: "24 uur" };
-  const vroegst = v.periode ? formatDateTime(new Date(Date.parse(v.periode.van) + nodig.uren * UUR_MS).toISOString()) : null;
+  const moment = v.periode ? Date.parse(v.periode.van) + nodig.uren * UUR_MS : NaN;
+  const ijkpunt = Date.parse(v.berekend_op ?? berekend ?? "");
+  // een moment dat al voorbij is, tonen we nooit als toekomst
+  const vroegst = moment > ijkpunt ? formatDateTime(new Date(moment).toISOString()) : null;
   return (
     <p data-testid="te-weinig-gegevens">
       Er is nog geen voorspelling: er zijn te weinig meetgegevens ({v.aantal_meetpunten} meetpunten). We hebben minstens {nodig.tekst} aan
@@ -93,7 +96,7 @@ function Kaartje({ v, beheerder, berekend }: { v: Verwachting; beheerder: boolea
     <article className={v.verouderd ? "stack border-2 border-dashed border-stale rounded-lg p-4" : "stack border rounded-lg p-4"} aria-labelledby={`vw-${v.sleutel}`} data-testid="verwachting">
       <h3 id={`vw-${v.sleutel}`}>{naam}{v.onderwerp_id ? <span className="meta"> · {v.onderwerp_id}</span> : null}</h3>
       {zwak ? (
-        <Uitleg v={v} />
+        <Uitleg v={v} berekend={berekend} />
       ) : (
         <>
           <p data-testid="uitkomst">
@@ -112,6 +115,9 @@ function Kaartje({ v, beheerder, berekend }: { v: Verwachting; beheerder: boolea
               {v.verwachte_datum ? "; kijkt maximaal 30 dagen vooruit" : ""}
             </dd>
           </dl>
+          {v.reden === "te_weinig_gegevens_voor_trend" ? (
+            <p className="meta" data-testid="te-weinig-trend">Er zijn nog te weinig uurpunten voor een trendvoorspelling; dit is de stand op dit moment.</p>
+          ) : null}
         </>
       )}
       {v.verouderd ? <p className="meta">Verouderd: de bron meldt niets meer; dit is de laatst bewaarde verwachting.</p> : null}

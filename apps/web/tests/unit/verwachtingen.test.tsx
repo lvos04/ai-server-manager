@@ -53,6 +53,27 @@ describe("Verwachtingen", () => {
     expect(h).not.toMatch(/87[,.]5|2027|ongeveer|Verwacht<\/strong>|uitkomst/);
     expect(h).not.toContain("Dit klopt niet");
   });
+  it("let_op met te weinig uurpunten blijft zichtbaar, met knop en zonder verleden datum als toekomst (B-2)", () => {
+    met([{ ...GOED, status: "let_op", reden: "te_weinig_gegevens_voor_trend", verwachte_datum: BEREKEND, verwachte_waarde: 100,
+      periode: { van: "2026-11-30T11:00:00Z", tot: "2026-12-08T11:00:00Z" }, aantal_meetpunten: 8 }]);
+    const h = kaart();
+    expect(h).toContain("Let op</strong>");
+    expect(h).toContain("te weinig uurpunten voor een trendvoorspelling");
+    expect(h).toContain("Dit klopt niet");
+    expect(h).not.toMatch(/Er is nog geen voorspelling|vanaf/);
+  });
+  it("geen voorspelling: een moment in het verleden wordt niet getoond (B-2)", () => {
+    met([{ ...WEINIG, periode: { van: "2026-11-01T00:00:00Z", tot: "2026-12-08T11:00:00Z" } }]);
+    const h = kaart();
+    expect(h).toContain("Er is nog geen voorspelling");
+    expect(h).not.toContain("vanaf");
+  });
+  it("bron in storing zonder eerdere uitkomst: eerlijke tekst (A-3)", () => {
+    met([{ ...WEINIG, reden: "bron_in_storing", periode: null, aantal_meetpunten: 0 }]);
+    const h = kaart();
+    expect(h).toContain("De bron levert momenteel geen metingen.");
+    expect(h).not.toContain("0 meetpunten");
+  });
   it.each(["viewer", "operator", "kind"])("negatief: %s ziet de knop 'Dit klopt niet' niet", (rol) => {
     proef.rol = rol;
     met([GOED]);

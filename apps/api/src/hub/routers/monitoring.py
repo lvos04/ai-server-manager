@@ -541,9 +541,9 @@ def list_forecasts(db: DB, _: Viewer) -> dict[str, Any]:
 @router.post(
     "/voorspellingen/onterecht",
     status_code=201,
-    summary="Verwachting als onterecht markeren (operator): verhoogt de drempel van die reeks, nooit het beleid",
+    summary="Verwachting als onterecht markeren (beheerder): verhoogt de drempel van die reeks, nooit het beleid",
 )
-def mark_forecast_wrong(body: OnterechtIn, db: DB, principal: Operator, idem: Idem) -> JSONResponse:
+def mark_forecast_wrong(body: OnterechtIn, db: DB, principal: Admin, idem: Idem) -> JSONResponse:
     from hub.monitoring import forecast
 
     if (replay := idem.replay()) is not None:

@@ -106,22 +106,25 @@ def test_storing_zonder_eerdere_verwachting_geeft_er_geen(admin: Any, app: Any) 
     assert item["status"] == "geen_voorspelling"
 
 
-def test_onterecht_viewer_403_operator_ok_drempel_hoger_beleid_ongemoeid(admin: Any, app: Any) -> None:
+def test_onterecht_viewer_en_operator_403_admin_ok_drempel_hoger_beleid_ongemoeid(admin: Any, app: Any) -> None:
     _vul(app, 14 * 24, begin=60, per_dag=1.0)  # grens over ~ 26 dagen: binnen de horizon van 30
     _ververs(app)
     sleutel = admin.get(URL).json()["items"][0]["sleutel"]
     assert admin.get(URL).json()["items"][0]["status"] == "verwacht"
     make_user(admin, "kijker", "viewer")
     make_user(admin, "operatortje", "operator")
+    make_user(admin, "beheertje", "admin")
     with login_as(app, "kijker") as viewer:
         assert viewer.post(f"{URL}/onterecht", json={"sleutel": sleutel}, headers=idem()).status_code == 403
         assert viewer.get(URL).status_code == 200
+    with login_as(app, "operatortje") as op:
+        assert op.post(f"{URL}/onterecht", json={"sleutel": sleutel}, headers=idem()).status_code == 403
     with app.state.sessionmaker() as db:
         audit_voor = db.scalar(select(func.count()).select_from(AuditEvent))
         setting_voor = _instellingen(db)
         beleid_voor = load_policy().hash
     sleutel_idem = idem()
-    with login_as(app, "operatortje") as op:
+    with login_as(app, "beheertje") as op:
         assert op.post(f"{URL}/onterecht", json={"sleutel": "bestaat-niet"}, headers=idem()).status_code == 404
         assert op.post(f"{URL}/onterecht", json={"sleutel": sleutel, "reden": "gepland"}).status_code in (400, 422)
         r = op.post(f"{URL}/onterecht", json={"sleutel": sleutel, "reden": "gepland"}, headers=sleutel_idem)
