@@ -1306,8 +1306,8 @@
     "blokkade": "Echte update en echt terugzetten op de NAS; de echte appstore levert nog geen upgrade-, wijzigings- en herkomstgegevens per versie, dus het schema blijft daar onbekend en alleen-tag-terugzetten wordt geweigerd.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-08",
-    "bewijs": "apps/api/tests/integration/test_b01_010_updatecentrum.py: overzicht met versieverschil, schema, onderbreking en herkomst; catalogus onbereikbaar geeft onbekend; afgekeurde versie niet aangeboden; update zonder (recent, geverifieerd) herstelpunt geblokkeerd; terugzetten alleen-tag geweigerd bij nieuwer of onbekend schema met herstelplan (snapshot en database-export); beschermde apps (Emby, Prowlarr, MediaGuard, Jellyfin, ook herkend aan image) geweigerd bij directe aanroep; uitvalvoorstel zonder uitvoering. Code: apps/api/src/hub/updatecentrum.py en routers/updatecentrum.py.",
-    "opmerking": "API-deel (ADR-0037): bouwt op het P2-beleid en de pre-update-gate; geen dubbele uitvoering. Het scherm volgt in S-P5-53. Overzicht, schemacontrole en herstelplan getest tegen de TrueNAS-simulator en de nagebootste catalogus. NIET GEVALIDEERD: echte update en echt terugzetten van een app op de NAS."
+    "bewijs": "apps/api/tests/integration/test_b01_010_updatecentrum.py: overzicht met versieverschil, schema, onderbreking en herkomst; catalogus onbereikbaar geeft onbekend; afgekeurde versie niet aangeboden; update zonder (recent, geverifieerd) herstelpunt geblokkeerd; terugzetten alleen-tag geweigerd bij nieuwer of onbekend schema met herstelplan (snapshot en database-export); beschermde apps (Emby, Prowlarr, MediaGuard, Jellyfin, ook herkend aan image in de echte discovery-vorm, en een gestopte Custom App zonder image geweigerd; versievergelijking semantisch, geen downgrade; eigen P2-migratieregistratie bij terugzetten) geweigerd bij directe aanroep; uitvalvoorstel zonder uitvoering. Code: apps/api/src/hub/updatecentrum.py en routers/updatecentrum.py.",
+    "opmerking": "API-deel (ADR-0037): bouwt op het P2-beleid en de pre-update-gate; geen dubbele uitvoering. Het scherm volgt in S-P5-53. Overzicht, schemacontrole en herstelplan getest met nagebootste catalogus- en inventarisrijen in PostgreSQL (geen TrueNAS-simulator). NIET GEVALIDEERD: echte update en echt terugzetten van een app op de NAS."
   },
   {
     "id": "EX48",
@@ -1317,6 +1317,6 @@
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-08",
     "bewijs": "apps/api/tests/integration/test_b01_010_updatecentrum.py::test_afgekeurde_versie_wordt_niet_aangeboden en ::test_catalogus_onbereikbaar_is_onbekend_niet_geen_updates.",
-    "opmerking": "Hub-deel: een door de catalogus afgekeurde versie (ongeldig manifest of gemarkeerd) wordt niet als update aangeboden. Overzicht, schemacontrole en herstelplan getest tegen de TrueNAS-simulator en de nagebootste catalogus. NIET GEVALIDEERD: echte update en echt terugzetten van een app op de NAS."
+    "opmerking": "Hub-deel: een door de catalogus afgekeurde versie (ongeldig manifest of gemarkeerd) wordt niet als update aangeboden. Overzicht, schemacontrole en herstelplan getest met nagebootste catalogus- en inventarisrijen in PostgreSQL (geen TrueNAS-simulator). NIET GEVALIDEERD: echte update en echt terugzetten van een app op de NAS."
   }
 ]

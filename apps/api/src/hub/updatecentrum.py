@@ -8,6 +8,8 @@ Alle weigeringen zitten in deze functies, dus ook een directe route-aanroep komt
 
 from __future__ import annotations
 
+import re
+import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -17,8 +19,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from hub.actions.beleid import get_policy
+from hub.actions.blokkades import ex15
 from hub.errors import HubError
-from hub.models import CatalogApp, Herstelpunt
+from hub.models import ActionRequest, CatalogApp, Herstelpunt
 from hub.timeutil import iso, utcnow
 
 GEZONDHEIDSVENSTER_S = 900
@@ -33,8 +36,39 @@ def _doel(db: Session, runtime_id: str) -> CatalogApp:
 
 
 def _images(app: CatalogApp) -> list[str]:
-    uit = [i["image"] for i in app.images if isinstance(i, dict) and isinstance(i.get("image"), str)]
+    """Alle bekende images als ``repository[:tag][@digest]``, in de vorm die ``catalog/discovery.py`` schrijft;
+    ``image`` is alleen een achterwaartse fallback."""
+    uit: list[str] = []
+    for i in app.images:
+        if not isinstance(i, dict):
+            continue
+        if isinstance(i.get("repository"), str) and i["repository"]:
+            uit.append(
+                i["repository"]
+                + (f":{i['tag']}" if i.get("tag") else "")
+                + (f"@{i['digest']}" if i.get("digest") else "")
+            )
+        elif isinstance(i.get("image"), str):
+            uit.append(i["image"])
     return uit or ([app.image_repository] if app.image_repository else [])
+
+
+def _classify(app: CatalogApp, actie: str) -> Any:
+    policy = get_policy()
+    herkend = herken_app(
+        policy,
+        app.naam,
+        {"metadata": {"name": app.app_id}, "active_workloads": {"images": _images(app)}},
+        catalogus=app.app_id,
+    )
+    return classify(
+        policy,
+        action_id=actie,
+        target={"app_id": app.runtime_id},
+        parameters={},
+        actor_type="user",
+        herkend_als=herkend,
+    )
 
 
 def bescherming(app: CatalogApp, actie: str) -> dict[str, str] | None:
@@ -45,6 +79,8 @@ def bescherming(app: CatalogApp, actie: str) -> dict[str, str] | None:
     for b in policy.beschermd:
         if b.app in herkend and (b.acties is None or actie in b.acties):
             return {"code": b.code, "reden": b.reden_nl}
+    if blok := _classify(app, actie).blokkades:  # o.a. doel_niet_herkenbaar: een gestopte Custom App zonder image
+        return {"code": blok[0].code, "reden": blok[0].reden_nl}
     return None
 
 
@@ -78,6 +114,18 @@ def _afgekeurd(bron: dict[str, Any], info: Any) -> bool:
     )
 
 
+def _vt(v: Any) -> tuple[int, ...] | None:
+    """Versie als getallentuple (``v2.0``, ``2.0@sha256:…`` en hoofdletters genormaliseerd); ``None`` als er geen
+    zuivere numerieke ordening is. shortcut: alleen punt-gescheiden getallen, geen pre-release; later semver."""
+    t = str(v or "").split("@", 1)[0].strip().lower().removeprefix("v")
+    if not re.fullmatch(r"\d+(\.\d+)*", t):
+        return None
+    n = [int(x) for x in t.split(".")]
+    while len(n) > 1 and n[-1] == 0:
+        n.pop()
+    return tuple(n)
+
+
 def versiestand(app: CatalogApp) -> dict[str, Any]:
     """Versiebewaking per app. Onbereikbare of ontbrekende catalogus is ``onbekend``, nooit ``geen_updates``."""
     bron = app.appstore or {}
@@ -90,8 +138,13 @@ def versiestand(app: CatalogApp) -> dict[str, Any]:
     info = _versies(app).get(nieuw)
     if _afgekeurd(bron, info):
         return {**basis, "status": "geen_aanbod", "reden": "versie_afgekeurd", "beschikbaar": None}
-    if nieuw == app.image_tag:
+    nu, oud = _vt(nieuw), _vt(app.image_tag)
+    if nu is None or oud is None:
+        return {**basis, "status": "onbekend", "reden": "versies_niet_vergelijkbaar", "beschikbaar": None}
+    if nu == oud:
         return {**basis, "status": "geen_updates", "reden": None, "beschikbaar": None}
+    if nu < oud:  # nooit een downgrade als update aanbieden (EX15)
+        return {**basis, "status": "geen_updates", "reden": "nieuwer_dan_catalogus", "beschikbaar": None}
     info = info if isinstance(info, dict) else {}
     return {
         **basis,
@@ -136,22 +189,13 @@ def herstelpunten(db: Session, app: CatalogApp, *, now: datetime | None = None) 
 
 
 def _beleid(app: CatalogApp, actie: str) -> dict[str, Any]:
-    policy = get_policy()
-    herkend = herken_app(
-        policy,
-        app.naam,
-        {"metadata": {"name": app.app_id}, "active_workloads": {"images": _images(app)}},
-        catalogus=app.app_id,
-    )
-    c = classify(
-        policy,
-        action_id=actie,
-        target={"app_id": app.runtime_id},
-        parameters={},
-        actor_type="user",
-        herkend_als=herkend,
-    )
-    return {"risk_class": c.risk_class, "goedkeuring_nodig": c.requires_approval, "requires_backup": c.requires_backup}
+    c = _classify(app, actie)
+    return {
+        "risk_class": c.risk_class,
+        "goedkeuring_nodig": c.requires_approval,
+        "requires_backup": c.requires_backup,
+        "blokkades": [b.as_dict() for b in c.blokkades],
+    }
 
 
 def _rij(db: Session, app: CatalogApp, now: datetime | None = None) -> dict[str, Any]:
@@ -213,7 +257,12 @@ def terugzetplan(db: Session, runtime_id: str, *, now: datetime | None = None) -
     _weiger_beschermd(app, "app.rollback")
     info = _versies(app).get(app.image_tag or "")
     punten = herstelpunten(db, app, now=now)
-    if not _tag_terug_veilig(info):
+    # Ook de eigen P2-registratie (EX15): een door de executor gemelde migratie of onbekende herkomst weigert.
+    p2 = ex15(
+        db,
+        ActionRequest(id=uuid.uuid4(), action_id="app.rollback", doel_sleutel=f"app:{app.runtime_id}", parameters={}),
+    )
+    if not _tag_terug_veilig(info) or p2:
         schema = _schema(info)
         raise HubError(
             409,
@@ -229,7 +278,15 @@ def terugzetplan(db: Session, runtime_id: str, *, now: datetime | None = None) -
                         "database terugzetten uit de database-export van hetzelfde herstelpunt",
                         "oude versie starten en de gezondheid controleren",
                     ],
-                    "dataset_snapshot": [p["snapshot"] for p in punten if p["status"] == "geverifieerd"],
+                    "dataset_snapshot": [
+                        {
+                            "snapshot": p["snapshot"],
+                            "telt": p["telt"],
+                            "verlopen": p["status"] == "geverifieerd" and not p["telt"],
+                        }
+                        for p in punten
+                        if p["status"] == "geverifieerd"
+                    ],
                     "database_export": [p["db_export"] for p in punten if p["db_export"]],
                     "herstelpunten": punten,
                     "herstelpunt_beschikbaar": any(p["telt"] for p in punten),

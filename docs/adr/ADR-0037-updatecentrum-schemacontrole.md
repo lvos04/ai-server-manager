@@ -12,6 +12,9 @@ Het overzicht en de controles zitten in de dienstlaag `hub.updatecentrum`; de ro
 - **Terugzetten (EX15, harde eis).** Alleen de vorige tag is toegestaan als het manifest van de nu geïnstalleerde versie `migrations=false` én `tag_only_rollback_safe=true` meldt. Bij een nieuwer of onbekend schema weigert de dienst met 409 `terugzetten_alleen_tag_geweigerd` en staat het volledige herstelplan in het antwoord: dataset-snapshot, database-export en de beschikbare herstelpunten.
 - **Herstelpunt en proefuitrol.** Een update zonder geverifieerd herstelpunt (status `geverifieerd`, geen reden, jonger dan het checkpointvenster) wordt geblokkeerd. Het plan noemt de proefuitrol en een gezondheidsvenster van 900 seconden; uitval daarbinnen levert een terugzetvoorstel met `automatisch_uitvoeren: false`.
 - **Beschermde apps.** Elke plan-route toetst `policy/apps.yaml` (herkenning op naam, catalogusapp en image) in de dienst; Emby en de andere beschermde apps krijgen 403 met de beleidsreden, ook bij een directe aanroep.
+- **Versies.** Vergelijking is numeriek op genormaliseerde versies (voorvoegsel `v`, `@digest` en hoofdletters weg). Alleen een aantoonbaar nieuwere catalogusversie is `update_beschikbaar`; gelijk of ouder is `geen_updates`, niet-vergelijkbaar is `onbekend`.
+- **Beschermd of niet herkenbaar.** Ook een blokkade van de engine (`doel_niet_herkenbaar`) geeft 403 en `toegestaan: false`. Terugzetten toetst naast het manifest ook de eigen P2-migratieregistratie (EX15).
+- **Vervolg (A3).** `_afgekeurd` toetst nu alleen `laatste_versie`. Komt er een versiekeuze, dan moet de toets per gekozen versie draaien.
 
 ## Gevolg en open punten
 

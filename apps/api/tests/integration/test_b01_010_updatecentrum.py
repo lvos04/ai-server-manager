@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from conftest import login_as, make_user
 
-from hub.models import CatalogApp, Herstelpunt
+from hub.models import ActionRequest, CatalogApp, Herstelpunt
 from hub.timeutil import utcnow
 
 pytestmark = pytest.mark.integration
@@ -185,12 +185,85 @@ def test_beschermde_app_krijgt_geen_actie_en_directe_aanroep_wordt_geweigerd(
     assert r.status_code == 403
 
 
-def test_emby_herkend_aan_image_ook_onder_andere_naam(op: Any, app: Any) -> None:
-    voeg_app(app, "filmserver", versies={"2.0": {"upgrade": GOED}})
+def _zet(app: Any, naam: str, **velden: Any) -> None:
     with app.state.sessionmaker.begin() as db:
-        rij = db.query(CatalogApp).filter_by(runtime_id="filmserver").one()
-        rij.images = [{"image": "emby/embyserver:4.8"}]
-    assert op.post(f"{PAD}/filmserver/updateplan").status_code == 403
+        rij = db.query(CatalogApp).filter_by(runtime_id=naam).one()
+        for k, v in velden.items():
+            setattr(rij, k, v)
+
+
+@pytest.mark.parametrize("route", ["updateplan", "terugzetplan"])
+def test_emby_als_tweede_image_in_de_echte_discovery_vorm_wordt_geweigerd(op: Any, app: Any, route: str) -> None:
+    voeg_app(app, "filmserver", tag="2.0", versies={"2.0": {"upgrade": GOED}})
+    herstelpunt(app, "filmserver")
+    _zet(
+        app,
+        "filmserver",
+        images=[
+            {"repository": "registry.invalid/sidecar", "tag": "1"},
+            {"repository": "emby/embyserver", "tag": "4.8"},
+        ],
+    )
+    assert op.post(f"{PAD}/filmserver/{route}").status_code == 403
+
+
+def test_gestopte_custom_app_zonder_image_is_niet_herkenbaar_op_alle_routes(admin: Any, op: Any, app: Any) -> None:
+    voeg_app(app, "filmserver", tag="1.0", versies={"2.0": {"upgrade": GOED}})
+    herstelpunt(app, "filmserver")
+    _zet(app, "filmserver", images=[], image_repository=None, runtime_staat="STOPPED")
+    for route in ("updateplan", "terugzetplan"):
+        r = op.post(f"{PAD}/filmserver/{route}")
+        assert r.status_code == 403 and r.json()["code"] == "doel_niet_herkenbaar", (route, r.text)
+    r = op.post(f"{PAD}/filmserver/uitval", json={"bijgewerkt_op": (utcnow() - timedelta(minutes=2)).isoformat()})
+    assert r.status_code == 403 and r.json()["code"] == "doel_niet_herkenbaar"
+    rij = next(i for i in admin.get(PAD).json()["items"] if i["app"] == "filmserver")
+    assert not rij["acties"]["app.update"]["toegestaan"] and rij["acties"]["app.update"]["reden"]
+
+
+@pytest.mark.parametrize(
+    ("geinstalleerd", "catalogus", "status", "reden"),
+    [
+        ("2.0", "v2.0", "geen_updates", None),
+        ("v2.0", "2.0", "geen_updates", None),
+        ("2.0", "2.0@sha256:" + "a" * 64, "geen_updates", None),
+        ("3.0", "2.0", "geen_updates", "nieuwer_dan_catalogus"),
+        ("latest", "2.0", "onbekend", "versies_niet_vergelijkbaar"),
+        ("2.0", "stable", "onbekend", "versies_niet_vergelijkbaar"),
+        ("2.0", "2.1", "update_beschikbaar", None),
+        ("1.9", "1.10", "update_beschikbaar", None),
+    ],
+)
+def test_versievergelijking_is_semantisch_en_biedt_nooit_een_downgrade_aan(
+    admin: Any, app: Any, geinstalleerd: str, catalogus: str, status: str, reden: str | None
+) -> None:
+    voeg_app(app, "demo", tag=geinstalleerd, nieuw=catalogus, versies={catalogus: {"upgrade": GOED}})
+    v = admin.get(f"{PAD}/demo").json()["versie"]
+    assert (v["status"], v["reden"]) == (status, reden)
+
+
+def test_terugzetten_weigert_ook_bij_gemelde_migratie_in_eigen_p2_registratie(op: Any, app: Any) -> None:
+    voeg_app(app, "demo", tag="2.0", nieuw="2.0", versies={"2.0": {"upgrade": GOED}})
+    herstelpunt(app, "demo")
+    assert op.post(f"{PAD}/demo/terugzetplan").status_code == 200
+    with app.state.sessionmaker.begin() as db:
+        db.add(
+            ActionRequest(
+                id=uuid.uuid4(),
+                geldig_tot=utcnow() + timedelta(hours=1),
+                actor_type="user",
+                actor_id="x",
+                action_id="app.update",
+                parameters={"upgrade": MIGRATIE},
+                risk_class="R2",
+                policy_hash="x",
+                doel_sleutel="app:demo",
+                status="uitgevoerd",
+                gestart_op=utcnow(),
+            )
+        )
+    r = op.post(f"{PAD}/demo/terugzetplan")
+    assert r.status_code == 409 and r.json()["code"] == "terugzetten_alleen_tag_geweigerd"
+    assert r.json()["details"]["herstelplan"]["dataset_snapshot"]
 
 
 def test_uitval_in_venster_geeft_voorstel_zonder_uitvoering(op: Any, app: Any) -> None:
