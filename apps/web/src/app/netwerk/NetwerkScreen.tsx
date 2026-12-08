@@ -46,7 +46,7 @@ import { useAction } from "@/lib/use-action";
 import { useApi } from "@/lib/use-api";
 
 /** Elke lezing in één vaste volgorde: Hub-fout → laden → onbekend → nog niet beschikbaar → inhoud (nooit een lege lijst bij een storing). */
-function Lezen<T>({ pad, verversen = 60_000, laadtekst, children }: { pad: string; verversen?: number; laadtekst: string; children: (data: T) => ReactNode }) {
+function Lezen<T>({ pad, verversen = 60_000, laadtekst, children }: { pad: string; verversen?: number; laadtekst: string; children: (data: T, herlaad: () => void) => ReactNode }) {
   const r = useApi<Lezing<T>>(pad, verversen);
   const err = r.error instanceof HubApiError ? r.error : null;
   if (err && !r.data) return <ErrorPanel error={err} title="Ophalen bij de Hub mislukt" onRetry={() => void r.reload()} />;
@@ -63,7 +63,7 @@ function Lezen<T>({ pad, verversen = 60_000, laadtekst, children }: { pad: strin
         <p>{r.data.reden}</p>
       </Melding>
     );
-  return <>{children(r.data.resultaat)}</>;
+  return <>{children(r.data.resultaat, () => void r.reload())}</>;
 }
 
 /** Status van één peer of tunnel met versheid (V-120). */
@@ -458,8 +458,8 @@ export function SignalenTab({ rol }: { rol: Role | undefined }) {
         </select>
       </label>
       <Lezen<Pagina<Bevinding>> pad={pad} laadtekst="Signalen laden…">
-        {(p) => p.items.length ? (
-          <div className="flex flex-col gap-3">{p.items.map((b) => <BevindingKaart key={b.id} b={b} rol={rol} />)}</div>
+        {(p, herlaad) => p.items.length ? (
+          <div className="flex flex-col gap-3">{p.items.map((b) => <BevindingKaart key={b.id} b={b} rol={rol} onGewijzigd={herlaad} />)}</div>
         ) : <Melding soort="info" titel="Geen signalen" data-testid="geen-signalen"><p>Er zijn geen signalen met deze markering.</p></Melding>}
       </Lezen>
     </section>

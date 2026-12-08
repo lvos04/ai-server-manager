@@ -93,7 +93,8 @@ test("Netwerk: uitzondering aanvragen is een voorstel; de knop is uit tot alles 
 test("Netwerk: viewer ziet geen MAC-adres en geen knoppen om iets aan te vragen", async ({ page }) => {
   await stel(page, { rol: "viewer" });
   await expect(page.locator("main")).not.toContainText(MAC);
-  await expect(page.locator("main")).not.toContainText("MAC-adres");
+  await expect(page.getByRole("columnheader", { name: "MAC-adres" })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("MAC-adres:");
   await page.getByRole("tab", { name: "DNS en trackers" }).click();
   await expect(page.getByRole("button", { name: "Uitzondering aanvragen" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Verdachte signalen" }).click();

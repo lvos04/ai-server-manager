@@ -232,6 +232,14 @@ def test_padtraversie_en_ongeldig_id_bereiken_de_dienst_niet(admin: Any, dienst:
     assert dienst.requests == []
 
 
+def test_beleidsweigering_geeft_echte_reden_door(admin: Any, dienst: Netwerkdienst) -> None:
+    reden = "Een heel topdomein blokkeren is niet toegestaan."
+    dienst.antwoord = Reply(403, {"code": "forbidden", "message": reden, "details": {"reason": "heel_topdomein"}})
+    r = admin.post(f"{NET}/dns/voorstellen", json=DNS_VOORSTEL, headers=idem())
+    assert r.status_code == 403
+    assert reden in r.text and "voor jouw rol" not in r.text
+
+
 @pytest.mark.parametrize(
     ("reply", "status"),
     [(Reply(403, {"code": "forbidden"}), 403), (Reply(404, {"code": "not_found"}), 404), (Reply(500, "storing"), 200)],

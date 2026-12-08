@@ -151,6 +151,10 @@ def _vertaal(res: dict[str, Any] | servicecalls.CallResult, gebruiker: Principal
         }
     if res.status in (401, 403):
         if schrijven:
+            details = res.body.get("details") if res.body else None
+            message = res.body.get("message") if res.body else None
+            if isinstance(details, dict) and details.get("reason") and isinstance(message, str) and message.strip():
+                raise HubError(403, "forbidden", message.strip()[:300])
             raise HubError(403, "forbidden", "home-control-hub weigert deze handeling voor jouw rol.")
         return _onbekend("leesrecht_geweigerd")
     if res.status == 404:
