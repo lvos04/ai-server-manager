@@ -268,6 +268,13 @@
   &:focus {
     transform: none;
   }
+  /* Eigen ring: de standaardring (--ring) heeft dezelfde tint als de primaire knop en haalde 1,13:1 (Peil-review).
+     Voorgrondkleur + paginakleur-tussenrand houdt de ring tegen knop én pagina ruim boven 7:1, licht en donker. */
+  &:focus-visible {
+    outline: var(--focus-width) solid var(--foreground);
+    outline-offset: var(--focus-offset);
+    box-shadow: 0 0 0 var(--focus-offset) var(--background);
+  }
 }
 
 /* Afdrukmodus voor volledige-pagina-schermafdrukken (e2e/helpers.ts zet data-afdruk): de vaste ondernavigatie staat dan
