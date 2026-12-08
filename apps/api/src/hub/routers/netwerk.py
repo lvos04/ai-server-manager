@@ -168,10 +168,26 @@ def _vertaal(res: dict[str, Any] | servicecalls.CallResult, gebruiker: Principal
     return _onbekend("bron_niet_beschikbaar", detail=f"http_{res.status}")
 
 
-def _lees(db: DB, settings: SettingsDep, keyring: KeyRing, gebruiker: Principal, pad: str, **query: Any) -> Any:
+def _lees(
+    db: DB,
+    settings: SettingsDep,
+    keyring: KeyRing,
+    gebruiker: Principal,
+    pad: str,
+    vereist: dict[str, type] | None = None,
+    **query: Any,
+) -> Any:
     params = {k: (v.isoformat() if isinstance(v, datetime) else str(v)) for k, v in query.items() if v is not None}
     pad = pad + ("?" + urlencode(params) if params else "")
-    return _vertaal(_aanroep(db, settings, keyring, gebruiker, "GET", pad), gebruiker, schrijven=False)
+    uit = _vertaal(_aanroep(db, settings, keyring, gebruiker, "GET", pad), gebruiker, schrijven=False)
+    res = uit.get("resultaat")
+    if (
+        uit["status"] == "ok"
+        and vereist
+        and not (isinstance(res, dict) and all(isinstance(res.get(k), t) for k, t in vereist.items()))
+    ):
+        return _onbekend("ongeldig_antwoord")  # een 200 met een andere vorm is geen bruikbaar antwoord
+    return uit
 
 
 @router.get("/apparaten", summary="Apparatenlijst met status, 'nieuw sinds' en paginering (B10-001/B10-002)")
@@ -188,7 +204,16 @@ def apparaten(
     if nieuw_sinds is not None and nieuw_sinds.tzinfo is None:
         raise HubError(422, "validation_error", "nieuw_sinds heeft een tijdzone nodig (bv. 2026-01-01T00:00:00Z).")
     return _lees(
-        db, settings, keyring, gebruiker, "/devices", status=status, nieuw_sinds=nieuw_sinds, cursor=cursor, limit=limit
+        db,
+        settings,
+        keyring,
+        gebruiker,
+        "/devices",
+        {"items": list},
+        status=status,
+        nieuw_sinds=nieuw_sinds,
+        cursor=cursor,
+        limit=limit,
     )
 
 
@@ -202,12 +227,21 @@ def historie(
     cursor: Annotated[str | None, Query(max_length=500)] = None,
     limit: Limiet = 50,
 ) -> Any:
-    return _lees(db, settings, keyring, gebruiker, f"/devices/{apparaat}/history", cursor=cursor, limit=limit)
+    return _lees(
+        db,
+        settings,
+        keyring,
+        gebruiker,
+        f"/devices/{apparaat}/history",
+        {"items": list, "events": list, "device": dict},
+        cursor=cursor,
+        limit=limit,
+    )
 
 
 @router.get("/dns", summary="DNS- en trackerblokkade-samenvatting met dekking (B10-003)")
 def dns(db: DB, settings: SettingsDep, gebruiker: Viewer, keyring: KeyRingDep) -> Any:
-    return _lees(db, settings, keyring, gebruiker, "/dns/summary")
+    return _lees(db, settings, keyring, gebruiker, "/dns/summary", {"coverage": str})
 
 
 @router.get("/verkeer", summary="Netwerkprestatie met de labels geobserveerd, geschat en niet beschikbaar (B10-004)")
@@ -221,17 +255,28 @@ def verkeer(
     cursor: Annotated[str | None, Query(max_length=500)] = None,
     limit: Limiet = 50,
 ) -> Any:
-    return _lees(db, settings, keyring, gebruiker, "/traffic", app=app, device_id=device_id, cursor=cursor, limit=limit)
+    return _lees(
+        db,
+        settings,
+        keyring,
+        gebruiker,
+        "/traffic",
+        {"items": list, "dns": dict},
+        app=app,
+        device_id=device_id,
+        cursor=cursor,
+        limit=limit,
+    )
 
 
 @router.get("/vpn", summary="VPN-peers met status, sleutelverloop en versheid (B10-005)")
 def vpn(db: DB, settings: SettingsDep, gebruiker: Viewer, keyring: KeyRingDep) -> Any:
-    return _lees(db, settings, keyring, gebruiker, "/vpn/peers")
+    return _lees(db, settings, keyring, gebruiker, "/vpn/peers", {"items": list})
 
 
 @router.get("/tunnels", summary="Tunnels met status, certificaatverloop en publieke beheerdoelen (B10-005)")
 def tunnels(db: DB, settings: SettingsDep, gebruiker: Viewer, keyring: KeyRingDep) -> Any:
-    return _lees(db, settings, keyring, gebruiker, "/tunnels")
+    return _lees(db, settings, keyring, gebruiker, "/tunnels", {"items": list})
 
 
 @router.get("/bevindingen", summary="Verdachte signalen met bewijs, ernst, zekerheid en uitleg (B10-006)")
@@ -248,7 +293,7 @@ def bevindingen(
     limit: Limiet = 50,
 ) -> Any:
     return _lees(
-        db, settings, keyring, gebruiker, "/findings",
+        db, settings, keyring, gebruiker, "/findings", {"items": list},
         status=status, ernst=ernst, categorie=categorie, cursor=cursor, limit=limit,
     )  # fmt: skip
 

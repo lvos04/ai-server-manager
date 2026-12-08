@@ -98,13 +98,13 @@ function HistorieVan({ id, toonMac }: { id: string; toonMac: boolean }) {
     <Lezen<Historie> pad={`${BASIS}/apparaten/${id}/historie`} laadtekst="Historie laden…">
       {(h) => (
         <div className="flex flex-col gap-2" data-testid="historie">
-          {toonMac && !h.device.mac_masked ? <p>MAC-adres: <span className="font-mono">{h.device.mac}</span></p> : null}
+          {toonMac && h.device && !h.device.mac_masked ? <p>MAC-adres: <span className="font-mono">{h.device.mac}</span></p> : null}
           <h4 className="font-semibold">Adressen</h4>
-          {h.items.length ? (
+          {h.items?.length ? (
             <ul>{h.items.map((o) => <li key={o.id}>{o.ip_address} · {formatDateTime(o.first_seen)} tot {formatDateTime(o.last_seen)}</li>)}</ul>
           ) : <p>Geen adressen bekend.</p>}
           <h4 className="font-semibold">Signalen</h4>
-          {h.events.length ? (
+          {h.events?.length ? (
             <ul>{h.events.map((e, i) => <li key={i}>{SIGNAAL[e.kind] ?? "Signaal"} · {formatDateTime(e.observed_at)}</li>)}</ul>
           ) : <p>Geen signalen bekend.</p>}
         </div>
@@ -118,7 +118,8 @@ export function ApparatenLijst({ pagina, rol, zoek, onVolgende }: { pagina: Pagi
   const [open, setOpen] = useState<string | null>(null);
   const toonMac = magMacZien(rol);
   const q = zoek.trim().toLowerCase();
-  const items = q ? pagina.items.filter((a) => [a.display_name, a.vendor, a.ip_address].some((v) => v?.toLowerCase().includes(q))) : pagina.items;
+  const alle = Array.isArray(pagina.items) ? pagina.items : [];
+  const items = q ? alle.filter((a) => [a.display_name, a.vendor, a.ip_address].some((v) => v?.toLowerCase().includes(q))) : alle;
   return (
     <div className="flex flex-col gap-3">
       <BronRegel bron={pagina.source} naam="NetAlertX via home-control-hub" />
@@ -284,11 +285,11 @@ export function VerkeerWeergave({ v }: { v: Verkeer }) {
       </dl>
       <h3 className="font-semibold">DNS-bestemmingen (hele resolver)</h3>
       <p><MeetLabel gegeven={v.dns} /> {v.dns.toelichting ?? ""}</p>
-      {v.dns.bestemmingen.length ? (
+      {v.dns.bestemmingen?.length ? (
         <ul>{v.dns.bestemmingen.map((b) => <li key={b.domein}><MeetLabel gegeven={b} /> {b.domein}: {formatNumber(b.geblokkeerd)} keer geblokkeerd</li>)}</ul>
       ) : null}
       <h3 className="font-semibold">Per apparaat of app</h3>
-      {v.items.length ? (
+      {v.items?.length ? (
         <ul className="flex flex-col gap-2">
           {v.items.map((it, i) => (
             <li key={it.onderwerp.id ?? i}>
@@ -319,7 +320,7 @@ export function PeersWeergave({ p }: { p: Peers }) {
     <div className="flex flex-col gap-3" data-testid="vpn">
       <BronRegel bron={p.source} naam="Tailscale via home-control-hub" />
       {p.access_revoked ? <Melding soort="fout" titel="Toegang ingetrokken"><p>De sleutel van home-control-hub voor Tailscale is ingetrokken; alle peers tonen daarom Storing.</p></Melding> : null}
-      {p.items.length ? (
+      {p.items?.length ? (
         <ResponsiveList
           items={p.items} label="VPN-peers" testId="peers" sleutel={(x) => x.id}
           kolommen={[
@@ -339,11 +340,11 @@ export function TunnelsWeergave({ t }: { t: Tunnels }) {
   return (
     <div className="flex flex-col gap-3" data-testid="tunnels">
       <BronRegel bron={t.source} naam="Cloudflared via home-control-hub" />
-      {t.items.length ? t.items.map((x) => (
+      {t.items?.length ? t.items.map((x) => (
         <section key={x.id} className="rounded-lg border border-border p-4" aria-label={`Tunnel ${x.id}`}>
           <MetingStatus status={x.status} observedAt={x.observed_at} />
           <p>Certificaat verloopt: {x.cert_expires_at ? formatDateTime(x.cert_expires_at) : "onbekend"} · gemeten {formatDateTime(x.observed_at)}</p>
-          {x.findings.map((f) => (
+          {(x.findings ?? []).map((f) => (
             <Melding key={f.doel} soort="fout" titel={`Beheerdoel publiek bereikbaar: ${f.doel_nl}`} data-testid="beheerdoel-waarschuwing">
               <p>{f.uitleg_nl}</p>
             </Melding>
@@ -421,8 +422,8 @@ export function BevindingKaart({ b, rol, onGewijzigd }: { b: Bevinding; rol: Rol
       </div>
       <p>{b.uitleg_nl}</p>
       <details>
-        <summary className="min-h-touch cursor-pointer">Bewijs ({b.bewijs.length})</summary>
-        <ul data-testid="bewijs">{b.bewijs.map((x, i) => <li key={i}>{bewijsRegel(x)}</li>)}</ul>
+        <summary className="min-h-touch cursor-pointer">Bewijs ({b.bewijs?.length ?? 0})</summary>
+        <ul data-testid="bewijs">{(b.bewijs ?? []).map((x, i) => <li key={i}>{bewijsRegel(x)}</li>)}</ul>
       </details>
       <p className="text-sm">Gezien op {formatDateTime(b.created_at)} · bijgewerkt {formatDateTime(b.updated_at)}</p>
       {markeer.error ? <Melding soort="fout" titel="Niet gelukt" role="alert"><p>{markeer.error.message}</p></Melding> : null}
@@ -458,7 +459,7 @@ export function SignalenTab({ rol }: { rol: Role | undefined }) {
         </select>
       </label>
       <Lezen<Pagina<Bevinding>> pad={pad} laadtekst="Signalen laden…">
-        {(p, herlaad) => p.items.length ? (
+        {(p, herlaad) => p.items?.length ? (
           <div className="flex flex-col gap-3">{p.items.map((b) => <BevindingKaart key={b.id} b={b} rol={rol} onGewijzigd={herlaad} />)}</div>
         ) : <Melding soort="info" titel="Geen signalen" data-testid="geen-signalen"><p>Er zijn geen signalen met deze markering.</p></Melding>}
       </Lezen>

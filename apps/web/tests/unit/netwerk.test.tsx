@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Apparaat, Bevinding, DnsSamenvatting, Pagina, Peers, Tunnels, Verkeer } from "@/lib/netwerk";
-import { DNS_NIET_AL_HET_VERKEER, bronStatus, classificatie } from "@/lib/netwerk";
+import { DNS_NIET_AL_HET_VERKEER, bronStatus, classificatie, redenTekst } from "@/lib/netwerk";
 import type { Role } from "@/lib/types";
 import type { ApiState } from "@/lib/use-api";
 
@@ -81,6 +81,10 @@ describe("negatief", () => {
       expect(html).not.toContain("Geen apparaten");
       expect(html).not.toContain("Geen signalen");
     }
+  });
+
+  it("ongeldig_antwoord heeft een eigen Nederlandse zin", () => {
+    expect(redenTekst("ongeldig_antwoord")).toBe("home-control-hub gaf een onverwacht antwoord.");
   });
 
   it("EX33: een nieuw of onbekend apparaat heet Onbekend en nergens malware of verdacht", () => {

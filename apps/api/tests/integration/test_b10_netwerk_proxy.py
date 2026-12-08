@@ -159,6 +159,13 @@ def test_lezen_geeft_echte_paden_en_gebruikerscontext_door(admin: Any, dienst: N
     assert all(c["aud"] == APP_ID and c["roles"] == ["admin"] for c in dienst.claims)
 
 
+def test_200_met_onverwachte_vorm_is_onbekend_ongeldig_antwoord(admin: Any, dienst: Netwerkdienst) -> None:
+    dienst.antwoord = Reply(200, {"mutaties_op_nas": []})
+    for pad in LEESPADEN:
+        body = admin.get(NET + pad).json()
+        assert body["status"] == "onbekend" and body["reden"] == "ongeldig_antwoord", pad
+
+
 def test_501_wordt_niet_beschikbaar_met_de_reden_uit_het_antwoord(admin: Any, dienst: Netwerkdienst) -> None:
     body = admin.get(f"{NET}/vpn").json()
     assert body["status"] == "niet_beschikbaar" and body["reden"] == NIET_INGESTELD

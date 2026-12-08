@@ -137,6 +137,7 @@ const REDEN: Record<string, string> = {
   bron_niet_bereikbaar: "home-control-hub is niet bereikbaar.",
   bron_niet_beschikbaar: "home-control-hub geeft nu geen bruikbaar antwoord.",
   leesrecht_geweigerd: "home-control-hub geeft jou hier geen inzage in.",
+  ongeldig_antwoord: "home-control-hub gaf een onverwacht antwoord.",
   niet_gedeployed: "home-control-hub draait niet op de NAS.",
 };
 export function redenTekst(code: string | null | undefined): string {
