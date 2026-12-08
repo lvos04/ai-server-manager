@@ -1799,6 +1799,21 @@ Aanvulling C-12 (blijft 1.3; validator en schema: appstore-en-fork, ADR-0016):
   als verwijzing in `docs` noemt, maakt dat document geen installatie. Zo dwingt
   `jelly-leon-platform:docs/adr/ADR-0027-controlelijsten-bestaande-apps.md` besluit 5 het al af.
 
+Aanvulling E-003 (2026-12-08; blijft 1.4; ADR-0019): **optioneel manifestblok `model_app`** voor de optionele model-apps
+van §1 en §2 (`stt`, `tts`, `ollama`, `mt`). Het blok staat op het topniveau van het manifest naast `install`; het is
+**optioneel** en ontbreekt bij gewone apps, zodat geen bestaand manifest ongeldig wordt. Onbekende sleutels in het blok
+zijn een fout. Velden:
+- `kind` (verplicht binnen `model_app`): precies een van `stt`, `tts`, `llm`, `mt`, `embeddings`. De app `ollama` heeft
+  `kind: llm`; de andere apps hebben hun eigen `app_id` als `kind`. Hooguit **één actieve producent per `kind`** in de
+  catalogus (§1); een tweede manifest met dezelfde `kind` is een fout.
+- `default_enabled` (boolean, verplicht): altijd `false`; model-apps zijn optioneel en standaard uit.
+- `allow_egress` (boolean, verplicht): altijd `false`; de app mag geen uitgaand internetverkeer nodig hebben.
+- `gpu_required` (boolean, standaard `false`): `true` alleen met een geregistreerd besluit (D08, §1 en §9 GPU-regels) in
+  `decisions_required`; zonder dat besluit is het manifest ongeldig.
+Voor elke app met `model_app` geldt bovendien: een vaste versietag (nooit `latest`), een verplichte image-digest
+(`@sha256:...`), en een luisteradres volgens de adresregels van §1 (alleen loopback, RFC 1918 of ULA `fc00::/7`; nooit
+`100.64.0.0/10`). Voorbeeld: `model_app: {kind: stt, default_enabled: false, allow_egress: false, gpu_required: false}`.
+
 Weigeren vóór uitvoering (EX47): compose/YAML-installatie, `privileged`, Docker-socket, hostpad `/`, `/mnt` zonder
 dataset, `/etc`, `/var/run`, `/root`, host network zonder reden, `latest`, ontbrekende digest, GPU zonder D08-meting,
 `HUB_*` als parameter of env, een geheime waarde of accountgegevens (`account_gegevens_verboden`) in een manifest.

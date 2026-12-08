@@ -32,6 +32,8 @@ UUR = 3600
 MIN_UUR, WEEK_UUR = 24, 7 * 24
 VENSTER = timedelta(days=30)
 HORIZON_DAGEN = 30.0  # een datum verder dan dit (of dan een jaar) is geen waarschuwing
+MIN_PUNTEN_TREND = 24  # lineaire trend met datum pas bij minstens 24 uurpunten (geen datum uit twee punten)
+MIN_SD_REL = 0.05  # ruisvloer: sd >= 5 % van de basislijn, nooit < 0,5
 MAX_FACTOR, STAP_FACTOR = 2.0, 0.25  # elke "onterecht" +25 %, nooit meer dan het dubbele
 FEEDBACK_VENSTER = timedelta(days=90)
 ZEKERHEID = ("laag", "middel", "hoog")
@@ -127,6 +129,11 @@ def bereken_reeks(
         a, _, r2 = _kans(punten)
         basis = "hoog" if r2 >= 0.9 and uren >= 14 * 24 else "middel" if r2 >= 0.5 else "laag"
         uit.update(methode="lineaire_trend_naar_grens", zekerheid=_zekerheid(basis, gat))
+        if len(punten) < MIN_PUNTEN_TREND and metriek != "backup.leeftijd":  # te weinig punten: geen datum
+            uit.update(status="binnen_norm", reden="te_weinig_gegevens_voor_trend")
+            if huidig >= g:
+                uit.update(status="let_op", verwachte_datum=iso(now), verwachte_waarde=g)
+            return uit
         if metriek == "backup.leeftijd":  # leeftijd groeit één dag per dag: de trend is de klok zelf
             a = 1.0
             uit["methode"] = "backup_leeftijd_klok"
@@ -169,13 +176,15 @@ def bereken_reeks(
     basis_w = [p[1] for p in punten if p[0] <= tot - timedelta(hours=3)]
     gem = sum(basis_w) / len(basis_w)
     sd = math.sqrt(sum((w - gem) ** 2 for w in basis_w) / len(basis_w))
-    z = (nu - gem) * richting / max(sd, 1e-6)
+    sd = max(sd, MIN_SD_REL * abs(gem), 0.5)
+    z = (nu - gem) * richting / sd
+    boven_vast = nu * richting >= vast * richting * (factor if richting > 0 else 1 / factor)
     uit.update(
         methode="afwijking_van_weekbasislijn",
         zekerheid=_zekerheid("hoog" if uren >= 14 * 24 else "middel", gat),
         basislijn=gem,
         afwijking_z=z,
-        status="let_op" if z >= cfg["z"] * factor else "binnen_norm",
+        status="let_op" if z >= cfg["z"] * factor and boven_vast else "binnen_norm",
     )
     return uit
 

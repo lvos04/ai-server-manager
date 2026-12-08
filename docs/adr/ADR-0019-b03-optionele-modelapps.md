@@ -32,6 +32,11 @@ Herkomst: Contractpunt (Δ-CONTRACT-MT, Δ-CONTRACT-MODEL) voor ai-server-manage
 5. Adressen van model-apps alleen loopback, RFC 1918 of ULA (niet `100.64.0.0/10`), met een IP-controle per verbinding en
    zonder redirects; het geheim van de app staat in de geheimenmap.
 
+6. **Manifestblok (E-003, 2026-12-08):** een model-app meldt zich aan met het optionele topniveaublok `model_app`
+   (`kind`: `stt|tts|llm|mt|embeddings`; `default_enabled: false`; `allow_egress: false`; `gpu_required`, standaard
+   `false`, `true` alleen met een geregistreerd besluit). Vaste tag, digest en adresregels als in besluit 5 en
+   `PLATFORM_CONTRACTEN.md` §9.
+
 ## Gevolgen
 
 - Zonder de apps werken sync, kwaliteitscontrole, segmentdetectie en aanbevelingen gewoon klassiek; vertalen en

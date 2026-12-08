@@ -92,7 +92,23 @@ def test_foutengolf_en_afwijkend_verbruik() -> None:
     golf = [*rustig[:-3], *[(t, 40.0, 12) for t, _, _ in rustig[-3:]]]
     assert bereken_reeks("foutengolf", "fouten.aantal", golf, now=NU)["status"] == "let_op"
     assert bereken_reeks("foutengolf", "fouten.aantal", rustig, now=NU)["status"] == "binnen_norm"
-    cpu = bereken_reeks("verbruik_afwijkend", "cpu.gebruik", golf, now=NU)
+    hoog = [*rustig[:-3], *[(t, 95.0, 12) for t, _, _ in rustig[-3:]]]  # ook boven de absolute drempel (90 %)
+    cpu = bereken_reeks("verbruik_afwijkend", "cpu.gebruik", hoog, now=NU)
     assert cpu["methode"] == "afwijking_van_weekbasislijn" and cpu["status"] == "let_op"
     geheugen_laag = [(t, 50.0 if i < len(rustig) - 3 else 2.0, 12) for i, (t, _, _) in enumerate(rustig)]
     assert bereken_reeks("verbruik_afwijkend", "geheugen.beschikbaar_pct", geheugen_laag, now=NU)["status"] == "let_op"
+
+
+def test_vlakke_reeks_met_minuscule_variatie_geeft_geen_let_op() -> None:
+    vlak = [(t, 20.0, 12) for t, _, _ in reeks(10 * 24, 0, 0)]
+    cpu = [*vlak[:-3], *[(t, 20.5, 12) for t, _, _ in vlak[-3:]]]
+    assert bereken_reeks("verbruik_afwijkend", "cpu.gebruik", cpu, now=NU)["status"] == "binnen_norm"
+    nul = [(t, 0.0, 12) for t, _, _ in vlak]
+    een_fout = [*nul[:-3], *[(t, 0.34, 12) for t, _, _ in nul[-3:]]]
+    assert bereken_reeks("foutengolf", "fouten.aantal", een_fout, now=NU)["status"] == "binnen_norm"
+
+
+def test_twee_punten_op_acht_dagen_geven_geen_datum() -> None:
+    twee = [(NU - timedelta(days=8), 50.0, 12), (NU, 60.0, 12)]
+    uit = bereken_reeks("pool_vulling", "pool.gebruik", twee, now=NU, grens=100.0)
+    assert uit["verwachte_datum"] is None and uit["status"] == "binnen_norm"
