@@ -118,3 +118,45 @@ alleen wat de dienst voor zijn context teruggeeft (EX36).
 
 **Toegankelijkheid.** h1 → h2 Antwoord → h2 Resultaten; velden met zichtbaar label; citaatlinks en knoppen ≥ 44 px;
 focusring zichtbaar boven kop en ondernavigatie; status nooit alleen met kleur (woord + icoon).
+
+## S-P5-53 · Updates
+
+**Doel.** Een operator of beheerder ziet per app welke update er ligt, wat het risico is en of er een herstelpunt is, en kan
+bijwerken of terugzetten via een voorstel. Bronnen: `B01_HOME_CONTROL_HUB.md` B01-010, `COMPONENTEN.md` ‘15. ActiePreview
+(C-19) en DiffWeergave (C-20)’ en ‘11. GateBlokkade (C-11) en BeleidsSlot (C-13)’, `08_UI_EN_INTERACTIES.md` Appbeheer.
+
+**Plaats en rol.** Scherm `/apps/updates`, in de subnavigatie onder Apps ("Updates", naast Apps). Lezen mag elke
+aangemelde rol; de knoppen **Bijwerken** en **Vorige versie** bestaan alleen voor operator en beheerder. Viewer en kind
+zien een RolMelding en geen knop.
+
+**Gegevens.** `GET /api/v1/updatecentrum/apps` (per app `versie`, `acties`, `beschermd`), `GET /api/v1/updatecentrum/apps/{app}`
+(plus `herstelpunten` en `beleid` per actie met `risk_class` en `blokkades`) en `POST /api/v1/updatecentrum/apps/{app}/terugzetplan`
+(200 = alleen de vorige tag mag; 409 `terugzetten_alleen_tag_geweigerd` met `schema_change` en `herstelplan`). Het voorstel zelf
+is `POST /api/v1/actions` (`app.update` met `catalog_version`, `app.rollback`) en toont daarna de bestaande ActiePreview.
+
+**Opbouw.** Per app een `article`: huidige versie, nieuwe versie, RisicoBadge (risicoklasse), verwachte onderbreking
+("ongeveer N seconden" of "onbekend"), herkomst (image en bronversie) en herstelpuntstatus. Daaronder DiffWeergave
+(Versie: was → wordt), de samenvatting uit de catalogus en de schemaverandering. Alleen bestaande componenten:
+Melding (soort gate voor de GateBlokkade), DiffWeergave, RisicoBadge, ActiePreview, ErrorPanel, Loading, RolMelding, Button.
+
+**Bijwerken.** Opent het voorstel en toont de ActiePreview. De knop is uit (`aria-disabled`, klik doet niets, V-065) met de
+reden(en) in een lijst erbij als: er geen update is aangeboden, er geen geverifieerd recent herstelpunt is, of het beleid
+(bijvoorbeeld een rode fork-poort) blokkeert. De server toetst daarna nogmaals.
+
+**Vorige versie (harde eis).** De knop staat alleen in de HTML als het terugzetplan 200 geeft (verenigbaar schema bewezen),
+de rol operator is, de app niet beschermd is en het beleid niet blokkeert. Bij een onverenigbaar of onbekend schema toont
+het scherm de blokkade (GateBlokkade) met het volledige herstelplan (stappen, dataset-snapshot, database-export) en
+bestaat de knop niet. Tijdens laden of bij een fout van het plan staat de knop er ook niet.
+
+**Beschermde apps (harde eis).** Emby en apps met kijkgeschiedenis tonen "Beschermde app" met de reden van het beleid en
+hebben geen enkele knop in de HTML.
+
+**Toestanden.**
+- *Laden*: Loading "Updates laden…" (per app "Updatestand van … laden…").
+- *Leeg*: "Geen apps in de catalogus".
+- *Storing*: ErrorPanel met Opnieuw proberen; nooit een stille lege lijst. *Offline*: ErrorPanel "Geen verbinding met de Hub".
+- *Catalogus onbekend*: "Updatestand onbekend" met de Nederlandse reden; nooit "geen updates".
+- *Gate-geblokkeerd*: Bijwerken uit met reden. *Beschermde app*: uitleg, geen knop.
+- *Terugzetten met onverenigbaar schema*: GateBlokkade met herstelplan, geen Vorige versie.
+
+**Toegankelijkheid.** Redenen zijn gekoppeld met `aria-describedby`; status in woorden; geen horizontaal scrollen op 360–1440 px.

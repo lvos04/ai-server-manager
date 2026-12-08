@@ -42,6 +42,7 @@ export function Subnav({ items, label, vertical }: { items: SubnavItem[]; label:
 export const SERVER_SUBNAV: SubnavItem[] = [
   { href: "/server", label: "Overzicht" },
   { href: "/apps", label: "Apps" },
+  { href: "/apps/updates", label: "Updates" },
   { href: "/server/metrieken", label: "Metrieken" },
   { href: "/server/meetdekking", label: "Meetdekking" },
   { href: "/server/logs", label: "Logs" },
