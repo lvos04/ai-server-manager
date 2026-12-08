@@ -58,7 +58,7 @@ export function isKindPath(pathname: string): boolean {
 }
 
 /** Schermen zonder login. */
-export const PUBLIC_PATHS = ["/eerste-start", "/inloggen", "/inloggen/nood"];
+export const PUBLIC_PATHS = ["/eerste-start", "/eerste-start/herstel", "/inloggen", "/inloggen/nood"];
 
 export function normalizePath(pathname: string): string {
   if (!pathname) return "/";

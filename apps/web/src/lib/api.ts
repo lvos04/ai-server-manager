@@ -27,6 +27,8 @@ export interface ApiOptions {
   ifMatch?: string | null;
   /** Eenmalige invoer voor het aanmaken of wijzigen van een bestaande-appkoppeling. */
   adapterCredential?: string;
+  /** Extra kopregels, alleen voor de eerste-startcode van het herstel (`X-Hub-Setupcode`). */
+  headers?: Record<string, string>;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   cookieString?: string;
@@ -66,6 +68,7 @@ export async function apiRequest<T>(path: string, opts: ApiOptions = {}): Promis
     if (!aanmaken && !wijzigen && !msoActie) throw new Error("Ongeldige bestemming voor de koppeling.");
     headers["X-Adapter-Credential"] = opts.adapterCredential;
   }
+  if (opts.headers) Object.assign(headers, opts.headers);
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     const csrf = readCookie(CSRF_COOKIE, opts.cookieString);

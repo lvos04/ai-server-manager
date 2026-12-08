@@ -12,6 +12,7 @@ De browser praat nooit rechtstreeks met een dienst: elk scherm leest via een Hub
 | Bouwstap | Scherm |
 | --- | --- |
 | S-P5-51 | Verwachtingen op het scherm Server |
+| S-P5-55 | Exporteren en herstellen |
 | S-P5-57 | Zoeken en antwoordkaart |
 
 ## S-P5-51 · Verwachtingen
@@ -160,3 +161,44 @@ hebben geen enkele knop in de HTML.
 - *Terugzetten met onverenigbaar schema*: GateBlokkade met herstelplan, geen Vorige versie.
 
 **Toegankelijkheid.** Redenen zijn gekoppeld met `aria-describedby`; status in woorden; geen horizontaal scrollen op 360–1440 px.
+
+## S-P5-55 · Exporteren en herstellen
+
+**Doel.** Een beheerder exporteert de Hub als versleutelde bundel en herstelt die later op een lege Hub (B01-012). Nooit een
+terminal-, SSH- of CLI-stap (V-096). Bronnen: `B01_HOME_CONTROL_HUB.md` B01-012, `COMPONENTEN.md` ‘20. Wizard / Wizardstap
+(C-36), SchemaFormulier (C-37), DatasetKiezer (C-38), GeheimVeld (C-39)’. Geen nieuwe componenten: Wizard-stappenbalk (C-36),
+GeheimVeld (C-39), Melding, RolMelding, Loading, Button, Field.
+
+**Gegevens (echte routes S-P5-54, `/api/v1/backups/draagbaar`).** `POST /export` (202, `job_id`; recente beheeraanmelding),
+`GET /export/{job_id}` (200 bestand; 409 `bundel_niet_beschikbaar` met `details.status` zolang de export loopt),
+`POST /proefherstel` (plan met `onderdelen`, `uitkomst`: toepasbaar, ongeldig, doel_niet_leeg, al_hersteld), `POST /herstel`
+(`doeladres.nas_adres`; `hersteld` of `al_hersteld`). Op een lege Hub authenticeert de wizard met de eerste-startcode in
+`X-Hub-Setupcode`. Fouten volgen het contractformaat; de UI toont alleen Nederlandse vaste teksten.
+
+**Export onder Backups** (`/backups/exporteren`, subnavigatie "Exporteren"). Alleen `admin`; anderen zien een RolMelding en geen
+formulier of knop. Stappen: wachtzin kiezen en herhalen (GeheimVeld, minstens 12 tekens) → "Exporteren en downloaden" → voortgang
+"De bundel wordt gemaakt…" → download → "Export klaar". Vaste waarschuwing: "De wachtzin wordt nergens bewaard." Toestanden:
+invullen, bezig (knop `aria-busy`, geen dubbele start), klaar, fout (Melding "Exporteren mislukt", bij 403
+`recente_aanmelding_nodig` de vraag opnieuw aan te melden; bij 5xx "De Hub kon dit niet afronden. Probeer het later opnieuw.").
+De wachtzin staat alleen in het invoerveld, wordt na afloop gewist en komt nooit in state, opslag of log.
+
+**Herstelwizard** (`/eerste-start/herstel`, publiek pad). **Alleen op een lege Hub**: de sessiestatus moet "setup" zijn. Anders
+(ook rechtstreekse URL) staat er alleen de blokkade "Herstellen uit een bundel kan alleen op een lege Hub, bij de eerste start",
+zonder formulier of herstelknop. Tijdens het laden van de sessie start niets (V-059). Vier stappen in een stappenbalk
+(`aria-current="step"`):
+1. *Bundel kiezen*: bestand, wachtzin en setupcode (GeheimVeld, nooit teruggetoond) → "Proefherstel".
+2. *Proefherstel*: per onderdeel "aanwezig", "ontbreekt" of "nieuwere versie" met de wijziging in woorden. "Verder" is uit
+   (`aria-disabled`, klik doet niets, V-065) met reden als een onderdeel ontbreekt of te nieuw is, de wachtzin onjuist is, de
+   Hub niet leeg is of de bundel al is verwerkt.
+3. *Nieuw NAS-adres*: leeg veld; er staat nooit een adres uit de bundel in (altijd opnieuw invoeren).
+4. *Bevestigen en herstellen*: "Herstellen" is uit met zichtbare reden zolang het adres leeg is of het plan niet toepasbaar is.
+   Resultaat: "Hersteld" met de lijst "Opnieuw koppelen nodig" (instellingen, diensten, koppelingen met bestaande apps) en
+   "Naar inloggen". Geen vooringevulde geheimen, geen terminalstappen.
+
+**Toestanden en teksten.** Laden: Loading "Status van de Hub controleren…". Fout: Melding "Dat lukte niet" met de
+Nederlandse reden, nooit een kale 500 (V-041). Herhaling na fout gebruikt een nieuwe Idempotency-Key.
+
+**Beveiliging (R-VEILIG).** Wachtzin, setupcode en testgeheimen staan alleen in uncontrolled `type=password`-velden en
+in het geheugen van de wizard tot het herstel; nooit in HTML, `console`, `localStorage` of een URL.
+
+**Toegankelijkheid.** Redenen gekoppeld met `aria-describedby`; status in woorden; geen horizontaal scrollen op 360–1440 px.

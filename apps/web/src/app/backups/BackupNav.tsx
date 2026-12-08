@@ -5,6 +5,7 @@ export const BACKUP_LINKS = [
   { href: "/backups/herstelpunten", label: "Herstelpunten" },
   { href: "/backups/extern", label: "Externe back-up" },
   { href: "/backups/hersteltests", label: "Hersteltests" },
+  { href: "/backups/exporteren", label: "Exporteren" },
   { href: "/backups/rampenscenarios", label: "Rampenscenario’s" },
 ];
 

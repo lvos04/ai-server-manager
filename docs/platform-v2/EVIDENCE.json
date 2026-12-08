@@ -1094,10 +1094,10 @@
     "status": "Bezig",
     "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
     "bewijs": "S-P5-54, 1620a567d225, a57be4ef102f en 3e84bd865f27. apps/api/tests/integration/test_b01_012_export_herstel.py vergelijkt twee lokale Hub-API’s met aparte PostgreSQL-databases. Het proefherstel laat de administratie intact. De herhaling met hetzelfde bestand en een gelijktijdige aanvraag leveren één herstel op. De oorspronkelijke auditrijen behouden hun ID en hash. Verkeerde wachtzin, nieuwer schema, verbroken ketting en een bezet doel zijn geweigerd. De weigering bij de laatste databasecontrole draait zowel de administratie als de sleutelwissel terug.",
-    "blokkade": "De herstelwizard S-P5-55, de onafhankelijke reviews en verhuizing naar een echte tweede host staan open. NIET GEVALIDEERD (echte NAS).",
-    "opmerking": "Export, proefherstel en herstel getest tussen twee lokale testinstanties. De versleutelde Hub-sleutels behouden hun vingerafdruk. Een dienst vereist expliciete herkoppeling. De voor-na-proef las dezelfde kijkgegevens en MediaGuard-voortgang. Zie ADR-0036 en contract §4.5.",
+    "blokkade": "De onafhankelijke reviews, de CI-run op de eindcommit en de e2e-run op de teststack zijn nog niet afgewacht. NIET GEVALIDEERD: verhuizing naar een echte tweede host. NIET GEVALIDEERD (echte NAS).",
+    "opmerking": "Export, proefherstel en herstel getest tussen twee lokale testinstanties. De versleutelde Hub-sleutels behouden hun vingerafdruk. Een dienst vereist expliciete herkoppeling. De voor-na-proef las dezelfde kijkgegevens en MediaGuard-voortgang. Het scherm (S-P5-55): export onder Backups en herstelwizard op /eerste-start/herstel, alleen op een lege Hub. Unit-getest in apps/web/tests/unit/herstelwizard.test.tsx; e2e-specificatie 43-herstelwizard.spec.ts met nagebootste Hub-routes, nog niet gedraaid. Zie ADR-0036 en contract §4.5.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-11-28"
+    "bijgewerkt": "2026-12-08"
   },
   {
     "id": "EX28",
