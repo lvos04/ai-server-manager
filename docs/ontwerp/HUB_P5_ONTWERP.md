@@ -11,7 +11,48 @@ De browser praat nooit rechtstreeks met een dienst: elk scherm leest via een Hub
 
 | Bouwstap | Scherm |
 | --- | --- |
+| S-P5-51 | Verwachtingen op het scherm Server |
 | S-P5-57 | Zoeken en antwoordkaart |
+
+## S-P5-51 · Verwachtingen
+
+**Doel.** Een beheerder ziet op het scherm Server welke problemen de meetreeksen laten verwachten (pool vol, snelle
+groei, golf van fouten, te oude back-up, afwijkend verbruik), eerlijk als schatting. Bronnen: `B02_AI_SERVER_MANAGER.md`
+B02-009, `COMPONENTEN.md` ‘19. Grafiek, Meter, Sparkline, Segmentbalk (C-32)’ en ‘7. Versheid / LaatstBijgewerkt (C-06)
+en Meetkwaliteit (C-07)’.
+
+**Plaats en rol.** Kaart "Verwachtingen" onderaan `/server` (anker `#verwachtingen`, ook in "Op deze pagina"). Lezen mag
+elke aangemelde rol met leesrecht; de knop **Dit klopt niet** bestaat alleen voor de rol admin en staat voor andere
+rollen niet in de pagina.
+
+**Gegevens.** `GET /api/v1/monitoring/voorspellingen` (items met soort, metriek, methode, periode, zekerheid, status,
+reden, verwachte_datum, verwachte_waarde, verouderd, berekend_op) en `POST /api/v1/monitoring/voorspellingen/onterecht`
+(`sleutel`). Verversen elke 5 minuten, vast; geen herhaalde aanvragen bij een fout.
+
+**Opbouw.** Per verwachting een `article` met: soort en onderwerp; uitkomst (Verwacht · Let op · Binnen de norm, met
+"rond ‹datum›" en "ongeveer ‹waarde›" alleen als de dienst die geeft); Methode in gewone woorden, altijd als "een
+schatting … geen vaststaand feit"; Zekerheid (laag, middel, hoog; nooit een percentage); Periode van de meetpunten en,
+bij een datum, "kijkt maximaal 30 dagen vooruit"; Versheid (C-06, "Laatst bijgewerkt") met Meetkwaliteit (C-07)
+"geschat"; link "model en onderliggende meetwaarden" naar de grafiek op Metrieken (`/server/metrieken`, CPU en
+opslag met anker). Alleen bestaande componenten: Freshness, Melding, ErrorPanel, Loading, Button en de bestaande
+kaartstijl; geen nieuwe component.
+
+**Toestanden.**
+- *Laden*: Loading "Verwachtingen laden…".
+- *Leeg*: "Er zijn nog geen verwachtingen: er zijn nog geen meetreeksen die de Hub kan beoordelen."
+- *Te weinig gegevens*: "Er is nog geen voorspelling" met het aantal meetpunten, de benodigde duur (24 uur, voor een
+  trend 7 dagen) en het vroegste moment waarop dat kan. **Geen voorspellingsgetal en geen voorspellingsdatum in de
+  HTML**, ook niet als de dienst ze meestuurt; ook geen knop Dit klopt niet.
+- *Storing*: ErrorPanel in het Nederlands met Opnieuw proberen; de rest van het scherm blijft werken. Is er een eerdere
+  stand, dan blijft die staan als verouderd (gestreepte rand en melding "laatst bekende stand").
+- *Offline*: ErrorPanel "Geen verbinding met de Hub".
+- *Bron in storing*: de laatst bewaarde verwachting staat als verouderd.
+
+**Dit klopt niet.** Knop (≥ 44 px) → POST; bevestiging in `role="status"` ("Bedankt … de drempel van deze reeks wordt
+iets ruimer"); bij een fout het ErrorPanel, nooit een kale 500. De terugkoppeling raakt het risicobeleid nooit.
+
+**Toegankelijkheid.** Kaarten zijn `article` met kop h3 onder h2 Verwachtingen; de link heeft een verborgen toevoeging
+met de soort; status staat in woorden, niet alleen met kleur; geen horizontaal scrollen op 360–1440 px.
 
 ## S-P5-57 · Zoeken en antwoordkaart
 

@@ -23,6 +23,7 @@ import type {
   SystemInfo,
 } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { Verwachtingen } from "./Verwachtingen";
 
 const KIND_LABEL: Record<string, string> = {
   apps: "Apps",
@@ -98,6 +99,7 @@ export function ServerScreen() {
         <a href="#snapshots">Snapshot-taken</a>
         <a href="#meldingen">Meldingen</a>
         <a href="#netwerk">Netwerk</a>
+        <a href="#verwachtingen">Verwachtingen</a>
       </nav>
 
       <div className="stack">
@@ -414,6 +416,8 @@ export function ServerScreen() {
             </ul>
           ) : null}
         </KindSection>
+
+        <Verwachtingen />
       </div>
     </>
   );
