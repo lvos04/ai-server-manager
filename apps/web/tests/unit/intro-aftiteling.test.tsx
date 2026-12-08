@@ -1,6 +1,6 @@
 /** Kaart Intro en aftiteling (Jelly Leon) op het scherm Media (S-G4-38): toestanden, aantallen en de negatieve rijen (a) t/m (d). */
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IntroAftitelingBron } from "@/app/media/MediaScreen";
 import type { Koppeling } from "@/app/instellingen/diensten/adapterweergave";
 import { introAftitelingWeergave, type JellyItems } from "@/app/media/jellyweergave";
@@ -31,7 +31,8 @@ const html = (k: Koppeling = JL) => renderToStaticMarkup(<IntroAftitelingBron ko
 const tekst = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("Kaart Intro en aftiteling (Jelly Leon)", () => {
-  beforeEach(() => { proef.staat = {}; });
+  beforeEach(() => { proef.staat = {}; vi.useFakeTimers(); vi.setSystemTime(NU); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it("vers: dekking, open reviewitems, achterstand met het label geschat, laatste analyse, status, bron en de knop", () => {
     proef.staat = { data: antwoord() };

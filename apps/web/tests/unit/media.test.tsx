@@ -1,6 +1,6 @@
 /** Scherm Media (S-P3-080): toestandstabel met één test per rij, inclusief de negatieve rijen (a), (b) en (c). */
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CijferTegel, MediaGuardKaart, MediaInhoud, MediaScreen } from "@/app/media/MediaScreen";
 import type { Koppeling } from "@/app/instellingen/diensten/adapterweergave";
 import { ketenLink, mediaguardWeergave, type BronCijfer, type MediaGuardOverzicht, type MediaGuardWeergave } from "@/app/media/mediaweergave";
@@ -42,7 +42,8 @@ const inhoud = (k: Koppeling[], verouderd = false) => renderToStaticMarkup(<Medi
 const tekst = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("Media: toestanden van het scherm", () => {
-  beforeEach(() => { proef.lijst = {}; proef.mg = { data: ONBEKEND }; });
+  beforeEach(() => { proef.lijst = {}; proef.mg = { data: ONBEKEND }; vi.useFakeTimers(); vi.setSystemTime(NU); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it("(c) leeg: geen koppeling verwijst naar het koppelscherm en toont geen cijfers", () => {
     const html = inhoud([]);
