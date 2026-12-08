@@ -6348,6 +6348,21 @@
         "title": "TrustIn",
         "type": "object"
       },
+      "UitvalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bijgewerkt_op": {
+            "format": "date-time",
+            "title": "Bijgewerkt Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bijgewerkt_op"
+        ],
+        "title": "UitvalIn",
+        "type": "object"
+      },
       "UnavailableMeasurement": {
         "properties": {
           "observed_at": {
@@ -16814,6 +16829,219 @@
         "summary": "Bevestigde vingerafdruk intrekken",
         "tags": [
           "onboarding en gates"
+        ]
+      }
+    },
+    "/api/v1/updatecentrum/apps": {
+      "get": {
+        "operationId": "overzicht_api_v1_updatecentrum_apps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Overzicht Api V1 Updatecentrum Apps Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Versie- en updateoverzicht per app",
+        "tags": [
+          "updatecentrum"
+        ]
+      }
+    },
+    "/api/v1/updatecentrum/apps/{app}": {
+      "get": {
+        "operationId": "detail_api_v1_updatecentrum_apps__app__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              "title": "App",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Detail Api V1 Updatecentrum Apps  App  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Versiestand, beleid en herstelpunten van één app",
+        "tags": [
+          "updatecentrum"
+        ]
+      }
+    },
+    "/api/v1/updatecentrum/apps/{app}/terugzetplan": {
+      "post": {
+        "operationId": "terugzetplan_api_v1_updatecentrum_apps__app__terugzetplan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              "title": "App",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Terugzetplan Api V1 Updatecentrum Apps  App  Terugzetplan Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Terugzetplan; weigert alleen-tag bij een nieuwer of onbekend schema",
+        "tags": [
+          "updatecentrum"
+        ]
+      }
+    },
+    "/api/v1/updatecentrum/apps/{app}/uitval": {
+      "post": {
+        "operationId": "uitval_api_v1_updatecentrum_apps__app__uitval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              "title": "App",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UitvalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Uitval Api V1 Updatecentrum Apps  App  Uitval Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Terugzetvoorstel bij uitval in het gezondheidsvenster (geen uitvoering)",
+        "tags": [
+          "updatecentrum"
+        ]
+      }
+    },
+    "/api/v1/updatecentrum/apps/{app}/updateplan": {
+      "post": {
+        "operationId": "updateplan_api_v1_updatecentrum_apps__app__updateplan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              "title": "App",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Updateplan Api V1 Updatecentrum Apps  App  Updateplan Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Updateplan; geblokkeerd zonder herstelpunt of voor een beschermde app",
+        "tags": [
+          "updatecentrum"
         ]
       }
     },

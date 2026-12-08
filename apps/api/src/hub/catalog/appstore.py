@@ -67,6 +67,7 @@ def _unknown(reason: str, now: datetime, row: CatalogApp, settings: Settings, de
 def _entry(e: dict[str, Any], now: datetime) -> dict[str, Any]:
     raw_latest = e.get("latest_version")
     latest: dict[str, Any] = raw_latest if isinstance(raw_latest, dict) else {}
+    versies = {str(latest["version"]): latest["details"]} if isinstance(latest.get("details"), dict) else {}
     return {
         "status": "gekoppeld",
         "app_id": str(e.get("app_id")),
@@ -78,6 +79,9 @@ def _entry(e: dict[str, Any], now: datetime) -> dict[str, Any]:
         "laatste_versie": latest.get("version"),
         "manifest_sha256": latest.get("manifest_sha256"),
         "manifest_geldig": latest.get("valid"),
+        # Upgrade-, wijzigings- en herkomstgegevens per versie, alleen als de catalogus ze levert (B01-010); anders
+        # blijft het schema onbekend en weigert de updatecentrum-dienst het terugzetten op alleen de tag.
+        **({"versies": versies} if versies else {}),
         "observed_at": iso(now),
         "bron": "appstore-en-fork /catalog/v1/entries",
     }

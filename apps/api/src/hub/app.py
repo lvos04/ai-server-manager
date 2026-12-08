@@ -51,6 +51,7 @@ from hub.routers import (
     onboarding,
     runbooks,
     services,
+    updatecentrum,
     zoeken,
 )
 from hub.vault import Vault, VaultError
@@ -329,6 +330,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         catalog.router,
         catalog_availability.router,
         catalog_plans.router,
+        updatecentrum.router,
         kluis.router,
         monitoring.router,
         adapterkoppelingen.router,
