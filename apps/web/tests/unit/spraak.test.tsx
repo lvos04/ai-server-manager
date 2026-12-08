@@ -229,6 +229,28 @@ describe("B-2: push-to-talk sluit de microfoon altijd (geen achtergrondluisteren
       expect(t.p.calls).toEqual([]);
     });
   }
+  it("druk, los, druk tijdens getUserMedia: beide streams krijgen een stop, alleen de tweede uploadt", async () => {
+    const oplos: ((s: { getTracks: () => { stop: () => void }[] }) => void)[] = [];
+    const stops = [vi.fn(), vi.fn()];
+    const upload = vi.fn();
+    const p = maak();
+    p.deps.mediaDevices = { getUserMedia: () => new Promise((ok) => { oplos.push(ok); }) };
+    p.deps.maakOpname = (s) => ({ stop: async () => { upload(); s.getTracks().forEach((t) => t.stop()); return new Blob(); }, annuleer: () => s.getTracks().forEach((t) => t.stop()) });
+    const pt = pushToTalk(p.deps);
+    const d1 = pt.druk();
+    expect(pt.los()).toBeNull();
+    const d2 = pt.druk();
+    oplos[0]!({ getTracks: () => [{ stop: stops[0]! }] });
+    oplos[1]!({ getTracks: () => [{ stop: stops[1]! }] });
+    expect(await d1).toEqual({ soort: "afgebroken" });
+    expect((await d2).soort).toBe("opname");
+    const o = pt.los();
+    await o?.stop();
+    expect(pt.annuleer()).toBe(false);
+    expect(stops[0]!.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(stops[1]!.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
   it("blur tijdens opnemen annuleert zonder iets te verzenden", async () => {
     const t = traag();
     const pt = pushToTalk(t.p.deps);

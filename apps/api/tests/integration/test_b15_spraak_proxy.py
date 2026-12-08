@@ -5,6 +5,7 @@ sessies, getypte beurten, ``speech-turns`` (403 ``toestemming_ontbreekt`` en daa
 BG-06), intentie, bevestigen, uitspraak (audio/wav of 501) en toestemmingen. Alleen simulators.
 """
 
+import hashlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -290,3 +291,8 @@ def test_b15_transcripttekst_staat_nooit_in_idempotency_record(admin: Any, app: 
         rijen = db.query(IdempotencyRecord).all()
         assert len(rijen) == 3 and not [x for x in rijen if geheim in str(x.response_body)]
         assert any(x.response_body["resultaat"].get("id") == TR for x in rijen)
+        # N-1: de bodyhash is een HMAC met de hostsleutel, niet de kale sha256 (offline te raden bij korte zinnen)
+        kaal = hashlib.sha256(
+            f"{S}/sessies/{SES}/beurten\n".encode() + b'{"text":"' + geheim.encode() + b'"}'
+        ).hexdigest()
+        assert all(x.request_hash != kaal for x in rijen)

@@ -80,21 +80,24 @@ export async function startOpname(d: SpraakDeps): Promise<StartUitkomst> {
 export function pushToTalk(d: SpraakDeps) {
   let gedrukt = false;
   let opname: Opname | null = null;
+  let poging = 0; // generatie: elke los/annuleer maakt een nog lopende start ongeldig
   return {
     async druk(): Promise<StartUitkomst | { soort: "afgebroken" }> {
       if (gedrukt || opname) return { soort: "afgebroken" };
+      const mijn = ++poging;
       gedrukt = true;
       const s = await startOpname(d);
-      if (!gedrukt) { // losgelaten of geannuleerd tijdens het starten
+      if (mijn !== poging || !gedrukt) { // losgelaten, geannuleerd of opnieuw gedrukt tijdens het starten
         if (s.soort === "opname") s.opname.annuleer();
         return { soort: "afgebroken" };
       }
-      if (s.soort === "opname") opname = s.opname; else gedrukt = false;
+      if (s.soort === "opname") { (opname as Opname | null)?.annuleer(); opname = s.opname; } else gedrukt = false;
       return s;
     },
     /** Loslaten: geeft de lopende opname terug (of `null`). */
     los(): Opname | null {
       gedrukt = false;
+      poging++;
       const o = opname;
       opname = null;
       return o;
@@ -103,6 +106,7 @@ export function pushToTalk(d: SpraakDeps) {
     annuleer(): boolean {
       const actief = gedrukt || opname !== null;
       gedrukt = false;
+      poging++;
       opname?.annuleer();
       opname = null;
       return actief;

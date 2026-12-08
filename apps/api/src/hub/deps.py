@@ -405,8 +405,8 @@ async def _idempotency(
     path = getattr(route, "path", request.url.path)
     scope = f"{who}:{request.method}:{path}"[:128]
     rhash = hashlib.sha256(f"{request.url.path}\n{canonical}".encode()).hexdigest()
-    if path.startswith("/api/v1/backups/draagbaar/"):
-        # Een kale bodyhash zou bij een export met uitsluitend een wachtzin offline te raden zijn.
+    if path.startswith(("/api/v1/backups/draagbaar/", "/api/v1/spraak/")):
+        # Een kale bodyhash is offline te raden: wachtzin bij een export, korte getypte zin bij spraak.
         host_key = (request.app.state.settings.secrets_dir / WEB_KEY).read_bytes()
         rhash = hmac.digest(host_key, rhash.encode(), "sha256").hex()
     response_filter = None
