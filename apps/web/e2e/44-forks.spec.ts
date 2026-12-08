@@ -49,7 +49,7 @@ test("Forks: groene fork met volledige SHA's; rode controle geeft niet naar prod
   const knop = page.getByTestId("fork-detail").getByRole("button", { name: "Samenvoegen" });
   await expect(knop).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByTestId("samenvoegen-reden")).toContainText("De controles op deze commit zijn mislukt.");
-  await knop.click();
+  await knop.evaluate((e: HTMLButtonElement) => e.click());
   await expect(page.getByTestId("samenvoegen-voorstel")).toHaveCount(0);
   await expectNoHorizontalScroll(page, "Forks");
   await expectAccessible(page, "Forks");

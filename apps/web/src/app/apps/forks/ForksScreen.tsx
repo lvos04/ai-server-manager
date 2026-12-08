@@ -55,8 +55,9 @@ export function ForkKaart({ f, gekozen, onKies }: { f: Fork; gekozen: boolean; o
       <h2 className="text-lg font-bold">{f.naam}</h2>
       <p data-testid="upstreamstand" data-stand={stand} className="font-semibold">
         {stand === "bij" ? "Bij met upstream"
-          : stand === "achter" ? `Achter op upstream: ${aantal(m?.commits_achter ?? 0, "commit", "commits")} achter`
-            : `Upstream onbekend: laatste meting ${leeftijd(f.leeftijd_gelukte_meting_s)}`}
+          : stand === "achter" ? `Achter op upstream: ${m?.commits_achter != null ? `${aantal(m.commits_achter, "commit", "commits")} achter` : "aantal onbekend"}`
+            : stand === "herschreven" ? f.status_nl
+              : `Upstream onbekend: laatste meting ${leeftijd(f.leeftijd_gelukte_meting_s)}`}
       </p>
       <dl className="meta">
         <div><dt>Commits voor</dt><dd data-testid="commits-voor">{m?.commits_voor ?? "onbekend"}</dd></div>
@@ -82,9 +83,9 @@ export function Samenvoegen({ f, v, rol }: { f: Fork; v: Voorstel | null; rol: R
       {uit && <p className="font-semibold" data-testid="niet-naar-productie-detail">niet naar productie</p>}
       <Button
         className="self-start"
-        aria-disabled={uit || undefined}
+        uit={uit}
         aria-describedby={uit ? `samenvoegen-reden-${f.key}` : `samenvoegen-uitleg-${f.key}`}
-        onClick={() => { if (!uit) zetGedaan(true); }}
+        onClick={() => zetGedaan(true)}
       >Samenvoegen</Button>
       {uit
         ? <ul id={`samenvoegen-reden-${f.key}`} className="list-disc pl-6" data-testid="samenvoegen-reden">{redenen.map((r) => <li key={r}>{r}</li>)}</ul>

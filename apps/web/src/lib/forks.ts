@@ -46,9 +46,9 @@ export interface Voorstel {
 /** groen alleen bij een geslaagde controle op de aangeboden commit; al het andere is rood of onbekend (nooit groen bij twijfel). */
 export const controle = (p: Poort): Controle => (p.controlestatus === "geslaagd" ? "groen" : p.controlestatus === "mislukt" ? "rood" : "onbekend");
 
-/** Alleen een gelukte, verse meting mag "bij" heten; een storing of ontbrekende meting is "onbekend" met leeftijd. */
-export const upstreamStand = (f: Fork): "bij" | "achter" | "onbekend" =>
-  f.status === "bij" ? "bij" : f.status === "achter" || f.status === "afwijkend" ? "achter" : "onbekend";
+/** Alleen een gelukte meting (de leeftijd staat erbij) mag "bij" heten; een storing of ontbrekende meting is "onbekend" met leeftijd. */
+export const upstreamStand = (f: Fork): "bij" | "achter" | "herschreven" | "onbekend" =>
+  f.status === "bij" ? "bij" : f.status === "achter" || f.status === "afwijkend" ? "achter" : f.status === "geschiedenis_herschreven" ? "herschreven" : "onbekend";
 
 export function leeftijd(s: number | null | undefined): string {
   if (s == null) return "nog nooit gemeten";

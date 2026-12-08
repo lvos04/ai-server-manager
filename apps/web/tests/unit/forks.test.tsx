@@ -91,6 +91,14 @@ describe("Forks", () => {
     proef.api.lijst = { data: { status: "ok", resultaat: { items: [] } } };
     expect(renderToStaticMarkup(<ForksScreen />)).toContain("Er staan nog geen forks in het register.");
   });
+  it("afwijkend toont nooit 0 achter; herschreven toont de eigen status", () => {
+    const a = renderToStaticMarkup(<ForkKaart f={fork({ status: "afwijkend", status_nl: "Upstream wijkt af (aantal onbekend)", laatste_bekende_stand: null })} gekozen={false} onKies={() => undefined} />);
+    expect(a).toContain("Achter op upstream: aantal onbekend");
+    expect(a).not.toContain("0 commits");
+    const h = renderToStaticMarkup(<ForkKaart f={fork({ status: "geschiedenis_herschreven", status_nl: "Geschiedenis van upstream is herschreven" })} gekozen={false} onKies={() => undefined} />);
+    expect(h).toContain("Geschiedenis van upstream is herschreven");
+    expect(h).not.toContain("Upstream onbekend");
+  });
   it("positief: volledige kopieerbare SHA's, voor en achter, licentiepunten, voorstel met risico", () => {
     const k = renderToStaticMarkup(<ForkKaart f={fork()} gekozen={false} onKies={() => undefined} />);
     expect(k).toContain(`data-waarde="${EIGEN}"`);

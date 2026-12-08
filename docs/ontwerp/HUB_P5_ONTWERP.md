@@ -237,6 +237,9 @@ Hub-actie die het voorstel uitvoert (open punt).
   met Nederlandse reden en code.
 - *Upstream niet bereikbaar of nooit gemeten*: "Upstream onbekend: laatste meting 2 uur geleden" (of "nog nooit gemeten"), nooit "bij".
   "Bij met upstream" staat alleen bij een gelukte meting met uitkomst "bij".
+- *Afwijkend* (upstream wijkt af, aantal onbekend): "Achter op upstream: aantal onbekend", nooit "0 commits achter".
+- *Geschiedenis herschreven*: de kaart toont de `status_nl` van de dienst (risico hoog), niet "Upstream onbekend".
+- *Nooit gemeten*: "Upstream onbekend: laatste meting nog nooit gemeten", nooit "bij".
 - *Controle rood of onbekend*: "niet naar productie" en Samenvoegen uit met reden. *Viewer*: RolMelding en geen knop.
 
 **Toegankelijkheid.** Status in woorden, nooit alleen kleur; redenen gekoppeld met `aria-describedby`; SHA's breken af (`break-all`)
