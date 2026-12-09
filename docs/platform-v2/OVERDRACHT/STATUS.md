@@ -547,4 +547,36 @@ gaan als herstelketen naar die repo; deze stap wijzigt daar niets.
 
 ### Uitkomst van de gate
 
-volgt — S-G4-95. De faseregel P4 staat op `Bezig` met `Sim-getest; NIET GEVALIDEERD (echte NAS)`.
+`gate golf 4 gehaald` (S-G4-95, 2026-12-09). Rapporten: `RAPPORT-A-GATE.md` (ronde 1) en `RAPPORT-A-GATE-2.md`
+(ronde 2), onder `.lokaal/ketens/GATE-P4/`. Ronde 1 vond twee administratieve punten (2 en 10); geen technische poort
+was rood en er was geen no-go. Na het herstel in jelly-leon (`41c0cd0820`), jelly-leon-web (`6ebda869c0`) en deze repo
+(`6fb3799`, met de Excel-herhaling) zijn beide punten in ronde 2 DICHT. De faseregel P4 blijft `Bezig` met
+`Sim-getest; NIET GEVALIDEERD (echte NAS)`.
+
+| Punt van de afvinklijst | Oordeel |
+|---|---|
+| 1. Geen verboden statuswoord als status in EVIDENCE | ja |
+| 2. Elke gate-rij met eerlijke bewijsregel en rapportpad onder `test-evidence/` | ja (DICHT na ronde 2) |
+| 3. JLT-63/64/65: S-G4-39-run na de laatste codewijziging | ja |
+| 4. Subfase-gates en no-go-lijst (niets naar MediaGuard, mediamap of Emby geschreven) | ja |
+| 5. NAS-rijen `Geblokkeerd` met NIET GEVALIDEERD; vervallen stappen met besluit | ja |
+| 6. Patchregisters | ja |
+| 7. Hub: P-PEIL, geen groen bij onbekend, kind ziet niets | ja |
+| 8. CI groen in de vier repos, met de job `excel` | ja (run 344 op `6fb3799`) |
+| 9. P-VEILIG: geen modelnaam, geheim of adres | ja |
+| 10. Winstmetingen JLT-40 en JLT-50 eerlijk gelabeld (JLT-50 en JLT-54 nu `Sim-mislukt`) | ja (DICHT na ronde 2) |
+| 11. Excel, EVIDENCE_PROGRAMMA en STATUS bijgewerkt | ja |
+
+Open vervolgpunten (klein, geen blokkade): de volledige CI-set op de exacte eindcommits van jelly-leon, jelly-leon-web
+en ai-server-manager (V2; het verschil sinds de laatste volledige set is alleen documentatie), en V3 t/m V11 uit de
+rapporten.
+
+Alleen op de echte NAS of hardware te bewijzen (onderdelen van DEEL B in `STAPPEN_P6.md`):
+
+| Wat | Rijen | Onderdeel |
+|---|---|---|
+| Installatie naast Emby, clients, twee GPU's en apparaatprofielen (meting per kaart, D08) | JLT-49, JLT-63, JLT-64, JLT-69 | N-P6-09 |
+| Modules op de NAS: Watch Together, aanbevelingen, ondertitels, kwaliteitscontrole, segmenten, belastingtest | JLT-06, JLT-15, JLT-26, JLT-39, JLT-59, JLT-66 | N-P6-10 (JLT-15 met echte kijkhistorie pas na N-P6-11) |
+| MediaGuard met viewerrol en de Hub-koppeling met de echte plugin | JLT-73 (MediaGuard-deel) | N-P6-05 |
+| Echte overname vanuit Emby, laatste delta en controlelijst | JLT-70 t/m JLT-74 | N-P6-11, N-P6-12, N-P6-13 |
+| Upgrade, terugzetten en gegevensbescherming op de eindstand | JLT-60, JLT-61, JLT-65 | N-P6-12 |
