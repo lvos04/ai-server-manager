@@ -507,3 +507,44 @@ ci.sh wacht ai-server-manager ee9c7bc9a6f5b5d1befcf42d4603ca53bf0c1ecf | awk -F 
   geen NAS: op de NAS NIET GEVALIDEERD.
 - Bron: `docs/platform-v2/02_BOUWPLANNEN/B03_BESLUITEN.md`, BG-07; in jelly-leon `deploy/manifest/jelly-leon.manifest.yaml`
   en `deploy/truenas/CUSTOM_APP.md`.
+
+## P4 — universele mediaserver, golf 3 en golf 4: gebouwd en in de simulator getest (2026-12-09)
+
+Golf 3 en golf 4 van B03 zijn op de ontwikkelmachine gebouwd en tegen simulators, proefcontainers en emulators
+getest. De tabel noemt de laatste gepushte commit per repo bij de samenvoeging (S-G4-90). De cijfers tussen haakjes
+zijn de bijbehorende Forgejo-runs. De stand per ID staat in de `EVIDENCE.json` van elke repo.
+
+| Repo en bronstand | Stappen | Wat is gebouwd en beproefd |
+|---|---|---|
+| jelly-leon · `f4f3b3602d` (#1401, #1402, #1403) | golf 3: S-G3-01 t/m S-G3-22, S-G3-27, S-G3-28 t/m S-G3-30; golf 4: S-G4-01 t/m S-G4-09, S-G4-11 t/m S-G4-19, S-G4-39, S-G4-40, S-G4-42, S-G4-44, S-G4-47 t/m S-G4-49, S-G4-51, S-G4-53 | Watch Together (kijkgroepen, haperbeleid, volgmodus, diagnose en capaciteitsadvies), ondertitelsync en publicatie zonder vertaling, kwaliteitscontrole met MediaGuard alleen lezend, apparaten en GPU-banen met lanewrapper, segmenten met correctie en leren, de connector voor de Hub, metadata en anime-mapping, de scènezoeker op tekst uit ondertitelsporen, downloadrechten en live-tv met DVR. De eindrun van de compat-regressie (S-G4-39) gaf geen verschillen buiten de vaste uitzonderingen; de negatieve proef faalde zoals bedoeld. De winstmeting van S-G4-47 (JLT-40) staat eerlijk op `Sim-mislukt`. |
+| jelly-leon-web · `90ad53beb1` (#70, #71) | golf 3: S-G3-24, S-G3-25, S-G3-31; golf 4: S-G4-20 t/m S-G4-23, S-G4-41, S-G4-43, S-G4-45, S-G4-46, S-G4-50, S-G4-54 | Webplugins en geregistreerde haken voor Watch Together, kwaliteitslabel, rij "Aanbevolen voor jou" met dialogen, afspeelprofiel en uitleg, skipknoppen en correctiepaneel, capaciteitsadvies, scènezoeker en de opname-editor met overlapwaarschuwing. |
+| jelly-leon-clients · `a1830eefb2` (#194 t/m #200) | golf 3: S-G3-32; golf 4: S-G4-25 t/m S-G4-30, S-G4-52 | De marker, de Android TV-patches (capabilityrapport, overlaytekst per segmenttype), knopteksten in Android en desktop, de emulatormatrix, offline downloaden zonder terugschrijven van voortgang en de beschikbaarheid van clients. |
+| ai-server-manager · `773a806` (#341, #342) | golf 4: S-G4-31 t/m S-G4-38 | De Jelly Leon-adapter in de Hub en de vijf Jelly Leon-kaarten op het scherm Media, alleen getest tegen een nagebootste plugin. |
+
+Vervallen door een besluit: S-G3-23 (BG-09: alleen thuis), S-G3-26 (BG-10: geen clientpatch), S-G4-10 en S-G4-24
+(BG-12: chat en reacties uit).
+
+### NIET GEVALIDEERD op de echte omgeving
+
+| Wat nog getoetst moet worden | Proef |
+|---|---|
+| Jelly Leon als standaard Custom App op de NAS installeren en tegen de echte bibliotheek draaien, met behoud van kijkgeschiedenis, spoorkeuzes en gebruikers bij upgrade en terugval. | N-P6-09, JLT-06, JLT-39 |
+| De twee-GPU-opstelling met de A310 en de UHD 770: lanewrapper, live voor batch en het gedrag bij volle of uitgevallen GPU's. | JLT-49, STAPPEN_P6.md |
+| Echte apparaten: tv's, telefoons en tablets met de officiële apps en de eigen clients, Swiftfin, Safari en tvOS (vragen een Mac met Xcode), offline downloaden op een echte telefoon. | N-P6-09, S-P6-13 |
+| MediaGuard met viewerrol en de Hub-koppeling: Jelly Leon leest MediaGuard via de Hub en de Hub leest de Jelly Leon-plugin; beide zijn alleen als simulator of nagebootste plugin gebruikt. | N-P6-05, JLT-59 |
+| Aanbevelingen en segmenten op echte kijkgeschiedenis en echte series, en een echte tuner voor live-tv en DVR. | JLT-15, JLT-26, S-P6-15, S-P6-17 |
+| De NAS-rijen JLT-69 en JLT-74 uit hoofdstuk 1 van het stappenplan. | STAPPEN_P6.md |
+
+### Besluiten
+
+Alle besluiten uit hoofdstuk 3 van het stappenplan voor golf 3 en golf 4 zijn genomen (keuzemenu van 2026-11-27,
+"gebruik vanaf nu alle aanbevelingen", en eerder Z-19 en Z-20 op 2026-11-11). De stand die het bouwwerk bepaalde:
+BG-09 nee (alleen thuis), BG-10 volgmodus zonder clientpatch, BG-12 chat en reacties uit, BG-06 geen tweede
+spraakproducent en geen embeddings (zoeken op omschrijving en spraak in de scènezoeker wachten op P5), BG-08 Swiftfin
+in volgmodus zonder skipknoppen, BG-31 vaste knopteksten en altijd vragen. Er staat geen besluit uit hoofdstuk 3 open.
+Open punten uit de controle van S-G4-90 (ontbrekende of onvolledige bewijsregels in jelly-leon en jelly-leon-web)
+gaan als herstelketen naar die repo; deze stap wijzigt daar niets.
+
+### Uitkomst van de gate
+
+volgt — S-G4-95. De faseregel P4 staat op `Bezig` met `Sim-getest; NIET GEVALIDEERD (echte NAS)`.
