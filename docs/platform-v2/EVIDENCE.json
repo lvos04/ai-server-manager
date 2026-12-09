@@ -1263,11 +1263,11 @@
     "id": "JLT-58",
     "status": "Bezig",
     "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
-    "bewijs": "S-G4-38, deel Hub: kaart en projectie van segment_coverage met items en zonder pin (apps/web/tests/unit/intro-aftiteling.test.tsx, apps/api/tests/integration/test_jelly_leon.py).",
+    "bewijs": "S-G4-38, deel Hub: kaart en projectie van segment_coverage met items en zonder pin (apps/web/tests/unit/intro-aftiteling.test.tsx, apps/api/tests/integration/test_jelly_leon.py). Rapport: docs/platform-v2/test-evidence/S-G4-38-intro-aftiteling.md.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): de kaart is alleen getest met een nagebootste plugin.",
     "opmerking": "Deel Hub; de meting van de plugin zelf valt buiten dit werk. Een schatting wordt nooit als meting getoond.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-12-06"
+    "bijgewerkt": "2026-12-09"
   },
   {
     "id": "B03-058",
@@ -1283,11 +1283,11 @@
     "id": "JLT-38",
     "status": "Bezig",
     "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
-    "bewijs": "S-G4-36, deel Hub-UI: kaart, inbox en bewijspaneel met nagebootste plugin (apps/web/tests/unit/mediakwaliteit.test.tsx, apps/web/e2e/38-mediakwaliteit.spec.ts, apps/api/tests/integration/test_jelly_leon.py). S-G4-35: alle kaarten samen op 360, 390, 768 en 1440 px, licht en donker (apps/web/e2e/40-jelly-alle-kaarten.spec.ts, apps/web/review/peil-review.spec.ts).",
+    "bewijs": "S-G4-36, deel Hub-UI: kaart, inbox en bewijspaneel met nagebootste plugin (apps/web/tests/unit/mediakwaliteit.test.tsx, apps/web/e2e/38-mediakwaliteit.spec.ts, apps/api/tests/integration/test_jelly_leon.py). S-G4-35: alle kaarten samen op 360, 390, 768 en 1440 px, licht en donker (apps/web/e2e/40-jelly-alle-kaarten.spec.ts, apps/web/review/peil-review.spec.ts). Rapport: docs/platform-v2/test-evidence/S-G4-36-mediakwaliteit.md.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): de kaart is alleen getest met een nagebootste plugin.",
     "opmerking": "deel Hub-UI, vier breedtes, licht en donker; de kwaliteitscontrole van de plugin zelf valt buiten dit werk.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-12-07"
+    "bijgewerkt": "2026-12-09"
   },
   {
     "id": "B03-069",
@@ -1303,11 +1303,11 @@
     "id": "JLT-48",
     "status": "Bezig",
     "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS)",
-    "bewijs": "S-G4-37, deel Hub: de adapter vraagt nooit een uitsplitsing per apparaat aan (geen group_by in enig verzoek) en een 403 toont fout met trace_id, niet leeg (apps/api/tests/integration/test_jelly_leon.py, apps/web/tests/unit/afspelen.test.tsx, apps/web/e2e/37-afspelen-apparaten.spec.ts).",
+    "bewijs": "S-G4-37, deel Hub: de adapter vraagt nooit een uitsplitsing per apparaat aan (geen group_by in enig verzoek) en een 403 toont fout met trace_id, niet leeg (apps/api/tests/integration/test_jelly_leon.py, apps/web/tests/unit/afspelen.test.tsx, apps/web/e2e/37-afspelen-apparaten.spec.ts). Rapport: docs/platform-v2/test-evidence/S-G4-37-afspelen-gpu-apparaten.md.",
     "blokkade": "NIET GEVALIDEERD (echte NAS): alleen getest met een nagebootste plugin.",
     "opmerking": "deel Hub; de weigering van group_by=device door de plugin zelf valt buiten dit werk.",
     "repo": "ai-server-manager",
-    "bijgewerkt": "2026-12-07"
+    "bijgewerkt": "2026-12-09"
   },
   {
     "id": "B03-039",
