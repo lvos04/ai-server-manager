@@ -584,20 +584,20 @@ Alleen op de echte NAS of hardware te bewijzen (onderdelen van DEEL B in `STAPPE
 ## P5 — netwerk, persoonlijke AI, forkbeheer en optionele lokale modellen: gebouwd en in de simulator getest (2026-12-10)
 
 P5 is op de ontwikkelmachine gebouwd en tegen simulators, proefcontainers en emulators getest. De tabel noemt de
-laatste gepushte commit per baan bij de samenvoeging (S-P5-900). De cijfers tussen haakjes zijn de bijbehorende
+laatste gepushte commit per baan na het herstel van gate P5 (S-P5-900 en het Gate-P5-herstel van 2026-12-10). De cijfers tussen haakjes zijn de bijbehorende
 Forgejo-runs, alle met uitkomst `success`. De stand per ID staat in de `EVIDENCE.json` van elke repo; geen enkele rij
 staat hoger dan `Bezig`.
 
 | Repo en bronstand | Stappen | Wat is gebouwd en beproefd |
 |---|---|---|
-| zoeken-en-persoonlijke-ai · `42fde69` (#71, #72) | S-P5-10 t/m S-P5-13, S-P5-15, S-P5-16, S-P5-18 t/m S-P5-24, S-P5-103, S-P5-900 | Ingest met adapters voor bestanden, Immich, logbestanden en de mediaserver (met kinderfilter), zoeken met paginering over een momentopname, rijbeveiliging met een aparte querierol, vraag-en-antwoord met citaten en afweer tegen ingesloten opdrachten zonder taalmodel, portabiliteit en privacyrapport, chat- en spraaksessies (spraakherkenning geeft 501), uitspraak van antwoorden, intentrouter, discover en statuspagina, image en rooktest, en de image van de vertaalmotor `mt` (alleen CPU, standaard uit). Dekkingsregels I14-14-05 en I25-25-04 (`Geblokkeerd`, BG-06) en EX21. |
-| home-control-hub · `d82a3f1` (#88, #89) | S-P5-30 t/m S-P5-35, S-P5-37 | Simulators voor NetAlertX en AdGuard Home, apparaten en adreshistorie, DNS-samenvatting met uitzonderingen als voorstel en fail-safe, verkeersdiagnose met eerlijke labels, VPN- en tunnelbewaking, beveiligingsbevindingen met goedkeuringsstroom (geen directe schrijfacties), connector, events, OpenAPI, image en rooktest. |
+| zoeken-en-persoonlijke-ai · `dbd3f32` (#73, #74) | S-P5-10 t/m S-P5-13, S-P5-15, S-P5-16, S-P5-18 t/m S-P5-24, S-P5-103, S-P5-900 | Ingest met adapters voor bestanden, Immich, logbestanden en de mediaserver (met kinderfilter), zoeken met paginering over een momentopname, rijbeveiliging met een aparte querierol, vraag-en-antwoord met citaten en afweer tegen ingesloten opdrachten zonder taalmodel, portabiliteit en privacyrapport, chat- en spraaksessies (spraakherkenning geeft 501), uitspraak van antwoorden, intentrouter, discover en statuspagina, image en rooktest, en de image van de vertaalmotor `mt` (alleen CPU, standaard uit). Dekkingsregels I14-14-05 en I25-25-04 (`Geblokkeerd`, BG-06) en EX21. Gate-P5-herstel: contract 1.4, validatorpin `6a2a22a`, NIET GEVALIDEERD in de blokkade van I14-14-01. |
+| home-control-hub · `1d1f826` (#90) | S-P5-30 t/m S-P5-35, S-P5-37 | Simulators voor NetAlertX en AdGuard Home, apparaten en adreshistorie, DNS-samenvatting met uitzonderingen als voorstel en fail-safe, verkeersdiagnose met eerlijke labels, VPN- en tunnelbewaking, beveiligingsbevindingen met goedkeuringsstroom (geen directe schrijfacties), connector, events, OpenAPI, image en rooktest. Gate-P5-herstel: contract 1.4, NIET GEVALIDEERD in de blokkade van B10-004, B10-005, B10-006 en I21-21-05. |
 | ai-server-manager · `01304f9` (#349, #350) | S-P5-02, S-P5-50 t/m S-P5-64 | Contractdelta voor de model-apps, voorspellend onderhoud, update- en rollbackcentrum, draagbare export en herstelwizard, de schermen Netwerk, Zoeken met antwoordkaart, Bronnen en rechten, Spraak in de chat, Fork-dashboard, Verwijderen en verhuizen, de Hub-kaart "Nederlandse ondertitels" en de optionele model-apps; images, rooktest en volledige ontwerpreview. |
-| appstore-en-fork · `6a2a22a` (#43, #44) | S-P5-70 t/m S-P5-73 | Forkregister en upstream volgen, samenvoegvoorstellen met de poort vóór productie, catalogus- en validatorregels voor de model-apps, image en rooktest. |
-| jelly-leon-platform · `8475991` (#142, #143) | S-P5-80, S-P5-81, S-P5-83 t/m S-P5-86, S-P5-900 | Verwijderplan zonder dataverlies, verhuisplan via export, de controlelijsten I12, I14, I21, I25 en I26 en de manifesten van de optionele model-apps. NIET GEVALIDEERD met blokkade in de regels EX15, EX47 en EX48. |
-| jelly-leon · `2d79bbce46` (#1430 t/m #1433) | S-P5-100, S-P5-102, S-P5-104 t/m S-P5-107, S-P5-111, S-P5-115, S-P5-900 | Imagebewaking en één adrescontrole voor model-apps, koppeling met de vertaalmotor met het geheim buiten de configuratie, vertaalpijplijn in de werker, kwaliteitsscore en publicatiedrempel (automatisch publiceren uit), correctieroutes en vertaalgeheugen, events en Hub-toegang, pluginpagina "Ondertitels" en het meetslot JLT-28 met de eindimage. Dekkingsregels JLT-18 (`Bezig`, alleen adresregels) en B03-059 en B03-079 (`Geblokkeerd`, BG-06); NIET GEVALIDEERD (account) bij EX48. |
-| jelly-leon-web · `6bca2f7ab4` (#76, #77) | S-P5-120, S-P5-121 | Dialoog "Ondertitels (Jelly Leon)" op de itempagina en de correctie-editor in de webfork. |
-| jelly-leon-clients · `6aecdd00` (#201 t/m #206) | S-P5-130 | Clientmatrix van de machinevertaling in de emulators en de desktopclient, zonder wijziging aan clientcode. |
+| appstore-en-fork · `4dc87a3` (#45, #46) | S-P5-70 t/m S-P5-73 | Forkregister en upstream volgen, samenvoegvoorstellen met de poort vóór productie, catalogus- en validatorregels voor de model-apps, image en rooktest. Gate-P5-herstel: contract 1.4. |
+| jelly-leon-platform · `34eb5c9` (#144) | S-P5-80, S-P5-81, S-P5-83 t/m S-P5-86, S-P5-900 | Verwijderplan zonder dataverlies, verhuisplan via export, de controlelijsten I12, I14, I21, I25 en I26 en de manifesten van de optionele model-apps. NIET GEVALIDEERD met blokkade in de regels EX15, EX47 en EX48. Gate-P5-herstel: contract 1.4. |
+| jelly-leon · `06d3bb157f` (#1434 t/m #1436) | S-P5-100, S-P5-102, S-P5-104 t/m S-P5-107, S-P5-111, S-P5-115, S-P5-900 | Imagebewaking en één adrescontrole voor model-apps, koppeling met de vertaalmotor met het geheim buiten de configuratie, vertaalpijplijn in de werker, kwaliteitsscore en publicatiedrempel (automatisch publiceren uit), correctieroutes en vertaalgeheugen, events en Hub-toegang, pluginpagina "Ondertitels" en het meetslot JLT-28 met de eindimage. Dekkingsregels JLT-18 (`Bezig`, alleen adresregels) en B03-059 en B03-079 (`Geblokkeerd`, BG-06); NIET GEVALIDEERD (account) bij EX48. Gate-P5-herstel: contract 1.4 en de echte meting van JLT-21 (M2, M4 en M7 met de vertaalmotor uit `dbd3f32`; de ondergrens van M7 is niet gehaald, automatisch publiceren blijft uit; rapport `docs/platform-v2/test-evidence/jlt-21-kalibratie.md`). |
+| jelly-leon-web · `7f16017e6c` (#78) | S-P5-120, S-P5-121 | Dialoog "Ondertitels (Jelly Leon)" op de itempagina en de correctie-editor in de webfork. Gate-P5-herstel: contract 1.4, regel JLT-27 (webdeel) en NIET GEVALIDEERD (account) bij EX48. |
+| jelly-leon-clients · `532b91e19f` (#207) | S-P5-130 | Clientmatrix van de machinevertaling in de emulators en de desktopclient, zonder wijziging aan clientcode. Gate-P5-herstel: contract 1.4 en NIET GEVALIDEERD (account) bij EX48. |
 
 Vervallen door besluit BG-06 (embeddings en spraakherkenning uit): S-P5-14, S-P5-17, S-P5-101, S-P5-108 en S-P5-109.
 VERSIE 2 en geblokkeerd: S-P5-82 (het gepinde NetAlertX-image vraagt NET_RAW en NET_ADMIN en het Hub-beleid weigert
@@ -647,9 +647,9 @@ voor P5 zijn genomen in het keuzemenu van 2026-11-27.
 
 Uit de dekkingscontrole van S-P5-900 (hoofdstuk 8, delen A t/m E; 95 ID's) zijn de ontbrekende bewijsregels en de
 ontbrekende labels NIET GEVALIDEERD in zoeken-en-persoonlijke-ai, jelly-leon-platform en jelly-leon hersteld (zie de
-tabel hierboven). Open blijft één punt: EX48 staat in jelly-leon-web en jelly-leon-clients op `Bezig` zonder
-NIET GEVALIDEERD (wel met een blokkadetekst); dat deel komt uit P0/P1 en echt forkbeheer vraagt een account (T-03,
-BLOK-05).
+tabel hierboven). In het Gate-P5-herstel (G-36) staat het label NIET GEVALIDEERD ook in het veld `blokkade` van de
+regels die de NAS of een account vragen, waaronder B01-010 en B08-005 in ai-server-manager en EX48 in jelly-leon-web
+en jelly-leon-clients; geen status is gewijzigd.
 
 ### Uitkomst van de gate
 
