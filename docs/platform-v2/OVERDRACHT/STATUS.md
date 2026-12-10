@@ -659,3 +659,38 @@ en jelly-leon-clients; geen status is gewijzigd.
 VOLDAAN). S-P5-910, 2026-12-10, volgens paragraaf 7.4 van het stappenplan; rapporten onder `.lokaal/ketens/GATE-P5/`.
 De faseregel P5 blijft
 `Bezig` met `Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account)`.
+
+## P6 — eindreleases en NAS-acceptatie: klaargezet voor de gebruiker (2026-12-10)
+
+S-P6-50 en S-P6-60. Alle eindreleases van platform V2 zijn uitgebracht. De digests zijn op 10 december 2026 anoniem
+uit GHCR teruggelezen en gelijk aan de onderstaande pins. Ze staan in de releasetabel van
+[`NAS_ACCEPTATIE.md`](NAS_ACCEPTATIE.md) (dertien pins) en onder `releases` in `EVIDENCE_PROGRAMMA.json`.
+
+| App | Image en tag | Digest | Releasecommit |
+|---|---|---|---|
+| Hub | `ghcr.io/lvos04/ai-server-manager:0.2.0` | `sha256:b5db88d94bcdce68f42bc775b7980c1b186d6f7bd6f221db0521415500e369c3` | ai-server-manager `a5efe28` |
+| Executor | `ghcr.io/lvos04/ai-server-manager-executor:0.2.0` | `sha256:439d3bbdc7cc70e05881ab60d367db8ff09805bc6d9941536ed630da4c428cfc` | ai-server-manager `a5efe28` |
+| home-control-hub | `ghcr.io/lvos04/home-control-hub:0.2.0` | `sha256:ae44d3577e987a645a491ccdbfd24eedf984267e05bbb04ce9dab4de5751fba9` | `3c6acb9` |
+| appstore-en-fork | `ghcr.io/lvos04/appstore-en-fork:0.2.0` | `sha256:af2b3bca9998e901b9f3c0fc97bd0dc703735f8e65cec53af289e826e64bf84f` | `f8170a0` |
+| Zoeken en persoonlijke AI | `ghcr.io/lvos04/zoeken-en-persoonlijke-ai:0.2.0` | `sha256:a70734c25f2a1198e7aca117c030ebf84c92f2d0569aae5502e694c1583d4ab4` | `a5b6441` |
+| Vertaalapp mt (alleen CPU, standaard uit) | `ghcr.io/lvos04/mt:0.2.0` | `sha256:8f46bbc24e25928d41d6f997de93c55e08c454824338016b18229fb5d587212a` | zoeken-en-persoonlijke-ai `a5b6441` |
+| jelly-leon-platform | `ghcr.io/lvos04/jelly-leon-platform:0.2.0` | `sha256:1408b3beb8e0e715eeeb05112ae0e023df9888a914a905992a16e65597b4311d` | `65e4d86` |
+| Jelly Leon met webclient 12.4.0-jl.2 | `ghcr.io/lvos04/jelly-leon:12.4.0-jl.3` | `sha256:15bc1fc32bbe668caa5e59a2547efb654eaa67bc9c89861d1974bd48016e6a36` | `851115b` (web `7f16017`) |
+| Jelly Leon apparaatclients | release `v0.2.0` (geen image) | n.v.t. | jelly-leon-clients `532b91e` |
+| MediaGuard | `ghcr.io/lvos04/mediaguard-core:1.4.7-aio` | `sha256:fddfc1a78439e4305b7422eb1169377bf726e844f698b8ef8e6ba40260d56d32` | `47d3b90` |
+| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer:1.7.0` | `sha256:7b1ce89e1fe5313384bbb641f37fe722cb7da462e76325ecd33ff049439c63a4` | `a924e61` |
+| my_house | `ghcr.io/lvos04/my_house:0.3.4` | `sha256:29a252be5107e89caf2ab1874e3f1060eff25db8f6ba1408d1e84eda72c5211b` | `94c9665` |
+| Gateway (nieuw, releasekandidaat) | `ghcr.io/lvos04/gateway-truenas:1.0.0-rc1-aio` | `sha256:f93a0128aa1de1405854a8ee7abd09c63b54aafab3350e850a2ef546ed42bb8f` | `22f0180` |
+| TV-bronarchitect (nieuw) | `ghcr.io/lvos04/tv-source-architect:0.1.0` | `sha256:a546d31160e297441169f41d150cd8376a101cc6e3bb5a772831621e46af81fc` | `22564d2` |
+
+Het draaiboek noemt bij MSO nu doelschema 770 (uit `BIJWERKEN.md` van 1.7.0) en verwijst voor MediaGuard en MSO naar
+de beslisboom van release 1.4.7 en 1.7.0. Gateway en TV-bronarchitect hebben geen eigen draaiboekonderdeel; de
+gebruiker installeert ze alleen na een eigen besluit volgens hun formulier.
+
+### NIET GEVALIDEERD op de echte omgeving
+
+Geen enkele release is als Custom App op de NAS geïnstalleerd. De onderdelen N-P6-01 t/m N-P6-14 (E2E, herstel,
+Emby-proefstop en overname, 72 uur doorlopend) zijn niet uitgevoerd. Echte apparaten, GPU's en accounts zijn niet
+getoetst. De faseregel P6 staat op `Bezig` met
+`Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account)`. Alleen de
+gebruiker voert het draaiboek uit en vinkt af in Excel.

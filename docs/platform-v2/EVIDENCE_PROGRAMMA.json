@@ -47,29 +47,142 @@
       "bewijs": "Netwerk, persoonlijke AI, forkbeheer en de optionele lokale vertaalmotor gebouwd en in de simulator getest; dit zijn de laatste gepushte commits per baan na het herstel van gate P5 (S-P5-900 en het Gate-P5-herstel, 2026-12-10). zoeken-en-persoonlijke-ai (e5148d0, Forgejo-run 75) levert de ingest met adapters voor bestanden, Immich, logbestanden en de mediaserver met kinderfilter, zoeken met paginering en filters, rijbeveiliging met een aparte querierol, vraag-en-antwoord met citaten zonder taalmodel, portabiliteit en privacyrapport, chat- en spraaksessies met uitspraak, de intentrouter, discover en statuspagina, image en rooktest, en de image van de vertaalmotor mt (S-P5-10 t/m S-P5-13, S-P5-15, S-P5-16, S-P5-18 t/m S-P5-24, S-P5-103), plus de dekkingsregels I14-14-05, I25-25-04 en EX21 (S-P5-900) en in het Gate-P5-herstel contract 1.4, de validatorpin 6a2a22a en NIET GEVALIDEERD in de blokkade van I14-14-01 en I25-25-01. home-control-hub (30cdbec, run 91) levert simulators voor NetAlertX en AdGuard Home, apparaat- en adreshistorie, DNS-samenvatting met fail-safe, verkeersdiagnose, VPN- en tunnelbewaking, beveiligingsbevindingen met goedkeuringsstroom en de connector met image en rooktest (S-P5-30 t/m S-P5-35, S-P5-37), plus in het Gate-P5-herstel contract 1.4 en NIET GEVALIDEERD in de blokkade van B10-004, B10-005, B10-006, I21-21-05, EX34 en EX15. ai-server-manager (01304f9, runs 349 en 350) levert de contractdelta voor de model-apps, voorspellend onderhoud, het update- en rollbackcentrum, draagbare export en herstelwizard, de schermen Netwerk, Zoeken, Bronnen en rechten, Spraak, Fork-dashboard, Verwijderen en verhuizen, de Hub-kaart ondertitels en de optionele model-apps, met images en rooktest (S-P5-02, S-P5-50 t/m S-P5-64), plus in het Gate-P5-herstel NIET GEVALIDEERD (account) en (echte NAS) vooraan in de blokkade van EX15, EX48, EX50 en B08-006. appstore-en-fork (7c28df3, run 47) levert het forkregister met upstream volgen, samenvoegvoorstellen met de poort vóór productie, catalogus- en validatorregels voor model-apps en image met rooktest (S-P5-70 t/m S-P5-73), plus contract 1.4 en de echte NAS in het label van de blokkade van C1.3-ASM-22 in het Gate-P5-herstel. jelly-leon-platform (34eb5c9, run 144) levert het verwijder- en verhuisplan zonder dataverlies, de controlelijsten I12, I14, I21, I25 en I26 en de manifesten van de model-apps (S-P5-80, S-P5-81, S-P5-83 t/m S-P5-86), plus NIET GEVALIDEERD met blokkade in de regels EX15, EX47 en EX48 (S-P5-900), plus contract 1.4 in het Gate-P5-herstel. jelly-leon (8a912f7594, runs 1438 en 1439) levert de imagebewaking met één adrescontrole, de koppeling met de vertaalmotor, de vertaalpijplijn, kwaliteitsscore en publicatiedrempel met automatisch publiceren uit, correctieroutes, events en Hub-toegang, de pluginpagina Ondertitels en het meetslot JLT-28 met de eindimage (S-P5-100, S-P5-102, S-P5-104 t/m S-P5-107, S-P5-111, S-P5-115), plus de dekkingsregels JLT-18, B03-059 en B03-079 en NIET GEVALIDEERD (account) bij EX48 (S-P5-900), plus in het Gate-P5-herstel contract 1.4, het NIET GEVALIDEERD-label vooraan in de blokkade van EX48 en de echte meting van JLT-21 (M2, M4 en M7 met de vertaalmotor uit dbd3f32; de ondergrens van M7 is niet gehaald, dus automatisch publiceren blijft uit; rapport docs/platform-v2/test-evidence/jlt-21-kalibratie.md). jelly-leon-web (7f16017e6c, run 78) levert de dialoog Ondertitels op de itempagina en de correctie-editor (S-P5-120, S-P5-121), plus in het Gate-P5-herstel contract 1.4, de regel JLT-27 voor het webdeel en NIET GEVALIDEERD (account) bij EX48. jelly-leon-clients (532b91e19f, run 207) levert de clientmatrix van de machinevertaling in de emulators en de desktopclient (S-P5-130), plus in het Gate-P5-herstel contract 1.4 en NIET GEVALIDEERD (account) bij EX48. Daarnaast in het Gate-P5-herstel: media-source-optimizer (f967d2c) nam CONTRACT_1.4_CONFORMITEIT.md bytegelijk over van ai-server-manager 59e30bf en my_house (fcf722c) zet NIET GEVALIDEERD vooraan in de blokkade van EX15; daarmee hebben alle 10 afnemende repos beide 1.4-documenten bytegelijk op 59e30bf overgenomen en gepind (C1.4-ALG-01). Vervallen door besluit BG-06 (embeddings en spraakherkenning uit): S-P5-14, S-P5-17, S-P5-101, S-P5-108 en S-P5-109. VERSIE 2 en geblokkeerd: S-P5-82 (het gepinde NetAlertX-image vraagt NET_RAW en NET_ADMIN, het Hub-beleid weigert dat; I11 blijft Geblokkeerd). Per ID staat de stand in de EVIDENCE.json van elke repo.",
       "blokkade": "NIET GEVALIDEERD (echte NAS): NetAlertX, AdGuard Home, Tailscale en Cloudflared zijn niet op de NAS geïnstalleerd en de DNS van de router is niet omgezet; zoeken en spraak draaien niet op de NAS met echte bronnen; geen model-app is geïnstalleerd; geen app is echt bijgewerkt, teruggezet, verwijderd of verhuisd; de B03-modules van P5 staan niet aan op de NAS. NIET GEVALIDEERD (hardware): echte microfoon en luidspreker, echte televisies en telefoons. NIET GEVALIDEERD (account): Tailscale, Cloudflare, de sleutel voor het forkbeheer en de API-sleutels van de bronnen. Zie STAPPEN_P6.md.",
       "bijgewerkt": "2026-12-10"
+    },
+    {
+      "id": "P6",
+      "status": "Bezig",
+      "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account)",
+      "bewijs": "Eindreleases van platform V2 uitgebracht en met anoniem teruggelezen GHCR-digest vastgelegd in OVERDRACHT/NAS_ACCEPTATIE.md (dertien pins) en onder releases hierboven (peildatum 2026-12-10): ai-server-manager 0.2.0 en executor 0.2.0, home-control-hub 0.2.0, appstore-en-fork 0.2.0, zoeken-en-persoonlijke-ai 0.2.0 met de vertaalapp mt 0.2.0 (alleen CPU), jelly-leon-platform 0.2.0, jelly-leon 12.4.0-jl.3 (webclient 12.4.0-jl.2, apparaatclients 0.2.0), mediaguard-core 1.4.7-aio, media-source-optimizer 1.7.0, my_house 0.3.4 en de nieuwe apps gateway-truenas 1.0.0-rc1-aio en tv-source-architect 0.1.0. Het NAS-acceptatiedraaiboek N-P6-01 t/m N-P6-14 en de installatie-instructies staan klaar voor de gebruiker; per ID staat de stand in de EVIDENCE.json van elke repo.",
+      "blokkade": "NIET GEVALIDEERD (echte NAS): geen enkele release is als Custom App op de NAS geïnstalleerd; de E2E-, herstel- en 72-uursproef (N-P6-01 t/m N-P6-14) zijn niet op de NAS uitgevoerd; de Emby-proefstop en overname zijn niet gedaan. NIET GEVALIDEERD (hardware): echte apparaten, GPU's en clients. NIET GEVALIDEERD (account): externe accounts en sleutels. Alleen de gebruiker voert het draaiboek uit en vinkt af in Excel.",
+      "bijgewerkt": "2026-12-10"
     }
   ],
   "releases": [
     {
+      "project": "Hub (ai-server-manager)",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → a5efe28)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/ai-server-manager:0.2.0@sha256:b5db88d94bcdce68f42bc775b7980c1b186d6f7bd6f221db0521415500e369c3; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "a5efe28",
+      "bron": "https://github.com/lvos04/ai-server-manager/releases/tag/v0.2.0",
+      "actie": "Installeren volgens N-P6-03 met de pin uit NAS_ACCEPTATIE.md; teruggelezen digest vergelijken"
+    },
+    {
+      "project": "Executor (ai-server-manager-executor)",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → a5efe28)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/ai-server-manager-executor:0.2.0@sha256:439d3bbdc7cc70e05881ab60d367db8ff09805bc6d9941536ed630da4c428cfc; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "a5efe28",
+      "bron": "https://github.com/lvos04/ai-server-manager/releases/tag/v0.2.0",
+      "actie": "Installeren volgens N-P6-03 met de pin uit NAS_ACCEPTATIE.md; digest vergelijken vóór de koppeling"
+    },
+    {
+      "project": "home-control-hub",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → 3c6acb9)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/home-control-hub:0.2.0@sha256:ae44d3577e987a645a491ccdbfd24eedf984267e05bbb04ce9dab4de5751fba9; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "3c6acb9",
+      "bron": "https://github.com/lvos04/home-control-hub/releases/tag/v0.2.0",
+      "actie": "Installeren volgens N-P6-04 met de pin uit NAS_ACCEPTATIE.md"
+    },
+    {
+      "project": "appstore-en-fork",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → f8170a0)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/appstore-en-fork:0.2.0@sha256:af2b3bca9998e901b9f3c0fc97bd0dc703735f8e65cec53af289e826e64bf84f; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "f8170a0",
+      "bron": "https://github.com/lvos04/appstore-en-fork/releases/tag/v0.2.0",
+      "actie": "Installeren volgens N-P6-05 met de pin uit NAS_ACCEPTATIE.md; bestaande apps alleen lezen"
+    },
+    {
+      "project": "zoeken-en-persoonlijke-ai",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → a5b6441)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/zoeken-en-persoonlijke-ai:0.2.0@sha256:a70734c25f2a1198e7aca117c030ebf84c92f2d0569aae5502e694c1583d4ab4; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "a5b6441",
+      "bron": "https://github.com/lvos04/zoeken-en-persoonlijke-ai/releases/tag/v0.2.0",
+      "actie": "Installeren volgens N-P6-08 met de pin uit NAS_ACCEPTATIE.md; bronnen alleen-lezen"
+    },
+    {
+      "project": "Vertaalapp mt (alleen CPU)",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → a5b6441)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/mt:0.2.0@sha256:8f46bbc24e25928d41d6f997de93c55e08c454824338016b18229fb5d587212a; zelfde release als zoeken-en-persoonlijke-ai, standaard uit; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "a5b6441",
+      "bron": "https://github.com/lvos04/zoeken-en-persoonlijke-ai/releases/tag/v0.2.0",
+      "actie": "Optioneel en standaard uit; pas na eigen besluit en gemeten budget installeren (deploy/mt/CUSTOM_APP.md)"
+    },
+    {
+      "project": "jelly-leon-platform",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → 65e4d86)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/jelly-leon-platform:0.2.0@sha256:1408b3beb8e0e715eeeb05112ae0e023df9888a914a905992a16e65597b4311d; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "65e4d86",
+      "bron": "https://github.com/lvos04/jelly-leon-platform/releases/tag/v0.2.0",
+      "actie": "Installeren volgens N-P6-03 met de pin uit NAS_ACCEPTATIE.md"
+    },
+    {
+      "project": "Jelly Leon (server met webclient)",
+      "gecontroleerde_stand": "12.4.0-jl.3 (tag v12.4.0-jl.3 → 851115b)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/jelly-leon:12.4.0-jl.3@sha256:15bc1fc32bbe668caa5e59a2547efb654eaa67bc9c89861d1974bd48016e6a36; bevat webclient 12.4.0-jl.2 (jelly-leon-web 7f16017); versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "851115b",
+      "bron": "https://github.com/lvos04/jelly-leon/releases/tag/v12.4.0-jl.3",
+      "actie": "Installeren naast Emby volgens N-P6-09; Emby blijft draaien en kijkgegevens blijven behouden"
+    },
+    {
+      "project": "Jelly Leon apparaatclients",
+      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → 532b91e)",
+      "bewijsstatus": "GitHub-release van de clients (geen containerimage); NIET GEVALIDEERD (echte apparaten)",
+      "peildatum": "2026-12-10",
+      "commit": "532b91e",
+      "bron": "https://github.com/lvos04/jelly-leon-clients/releases/tag/v0.2.0",
+      "actie": "Op echte apparaten installeren en toetsen volgens N-P6-09 en N-P6-10"
+    },
+    {
       "project": "MediaGuard Ultimate",
-      "gecontroleerde_stand": "1.2.2 (tag v1.2.2 → 30f7415 = de710c7 + 2 CI-commits)",
-      "bewijsstatus": "GitHub-release; GHCR-digests gemeten (core-aio sha256:14e540ba…52dc6); versie op NAS onbekend; repo sinds 2026-11-10 publiek met schone historie (lvos04/media-guard-ultimate, commit 3998bea); oude historie privé in media-guard-ultimate-archief",
-      "peildatum": "2026-11-09",
-      "commit": "30f7415"
+      "gecontroleerde_stand": "1.4.7-aio (tag v1.4.7 → 47d3b90)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/mediaguard-core:1.4.7-aio@sha256:fddfc1a78439e4305b7422eb1169377bf726e844f698b8ef8e6ba40260d56d32; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "47d3b90",
+      "bron": "https://github.com/lvos04/media-guard-ultimate/releases/tag/v1.4.7",
+      "actie": "Bijwerken alleen via de beslisboom in N-P6-05 na een verse herstelset; voortgang en kijkgegevens vóór en na vergelijken"
     },
     {
       "project": "Media Source Optimizer",
-      "gecontroleerde_stand": "1.6.0 (tag v1.6.0 → 018b119; release/VERSION 1.6.0)",
-      "bewijsstatus": "Getagd; hardware-/live-acceptatie nog niet gedaan; versie op NAS onbekend",
-      "peildatum": "2026-11-09",
-      "commit": "018b119"
+      "gecontroleerde_stand": "1.7.0 (tag v1.7.0 → a924e61)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/media-source-optimizer:1.7.0@sha256:7b1ce89e1fe5313384bbb641f37fe722cb7da462e76325ecd33ff049439c63a4; doelschema 770; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "a924e61",
+      "bron": "https://github.com/lvos04/media-source-optimizer/releases/tag/v1.7.0",
+      "actie": "Bijwerken alleen via de beslisboom in N-P6-05 na databaseback-up en snapshots; doelschema 770 controleren"
     },
     {
       "project": "my_house",
-      "gecontroleerde_stand": "0.2.0 (tag v0.2.0 → b0a6a98)",
-      "bewijsstatus": "GitHub-release v0.2.0 gepubliceerd op 2026-11-09 (release-run 42580532662, poging 2: alle jobs groen); echte hardware niet getest; versie op NAS onbekend",
-      "peildatum": "2026-11-09",
-      "commit": "b0a6a98"
+      "gecontroleerde_stand": "0.3.4 (tag v0.3.4 → 94c9665)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/my_house:0.3.4@sha256:29a252be5107e89caf2ab1874e3f1060eff25db8f6ba1408d1e84eda72c5211b; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "94c9665",
+      "bron": "https://github.com/lvos04/my_house/releases/tag/v0.3.4",
+      "actie": "Installeren volgens N-P6-06; Hue, Gree, HomeWizard, Zigbee en TrueNAS live testen"
+    },
+    {
+      "project": "gateway-truenas",
+      "gecontroleerde_stand": "1.0.0-rc1-aio (tag v1.0.0-rc1 → 22f0180)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/gateway-truenas:1.0.0-rc1-aio@sha256:f93a0128aa1de1405854a8ee7abd09c63b54aafab3350e850a2ef546ed42bb8f; nieuwe app, releasekandidaat; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "22f0180",
+      "bron": "https://github.com/lvos04/gateway-truenas/releases/tag/v1.0.0-rc1",
+      "actie": "Nieuwe app zonder draaiboekonderdeel; alleen na eigen besluit installeren volgens docs/DEPLOY_TRUENAS.md"
+    },
+    {
+      "project": "tv-source-architect",
+      "gecontroleerde_stand": "0.1.0 (tag v0.1.0 → 22564d2)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/tv-source-architect:0.1.0@sha256:a546d31160e297441169f41d150cd8376a101cc6e3bb5a772831621e46af81fc; nieuwe app; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "peildatum": "2026-12-10",
+      "commit": "22564d2",
+      "bron": "https://github.com/lvos04/leon-tv-source-architect/releases/tag/v0.1.0",
+      "actie": "Nieuwe app zonder draaiboekonderdeel; alleen na eigen besluit installeren volgens deploy/truenas/CUSTOM_APP.md"
     }
   ],
   "instructies": [

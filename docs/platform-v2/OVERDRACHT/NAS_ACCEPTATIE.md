@@ -59,7 +59,7 @@ Vóór ontkoppelen heb je apart, gedateerd bewijs op dezelfde versies nodig voor
 - **Apps.** Kies in TrueNAS op de appkaart van Emby, een bestaande Jellyfin en MediaGuard nooit **Roll Back** of **Update**. Dit geldt ook bij een storing of als er een verse snapshot is. Bij ixVolume-opslag kan **Roll Back** ook de opgeslagen gegevens terugzetten. **Update** kan de app herstarten en het afspelen onderbreken.
 - **Datasets.** Kies nooit **Rollback** op een dataset van Emby, MediaGuard of de media, ook niet op een bovenliggende dataset. Wijzig op geen van die datasets de eigenaar, rechten of ACL, ook niet recursief.
 
-Je doorloopt dit draaiboek zelf in de webinterface van TrueNAS, de Hub en de apps, zonder terminal, YAML of compose. Eigen gegevens vul je uitsluitend op je eigen systeem in. De releasetabel bevat de tien vaste pins. Controleer vóór gebruik de eigen pin en de bijbehorende terugweg. De overname wacht op een werkende webassistent. Alleen jij kiest in Excel **Gereed** of **Geslaagd**.
+Je doorloopt dit draaiboek zelf in de webinterface van TrueNAS, de Hub en de apps, zonder terminal, YAML of compose. Eigen gegevens vul je uitsluitend op je eigen systeem in. De releasetabel bevat de dertien vaste pins. Gateway en TV-bronarchitect zijn nieuwe apps zonder eigen draaiboekonderdeel. Installeer ze alleen na een eigen besluit en volg hun formulier. Controleer vóór gebruik de eigen pin en de bijbehorende terugweg. De overname wacht op een werkende webassistent. Alleen jij kiest in Excel **Gereed** of **Geslaagd**.
 
 ## Werken met het draaiboek
 
@@ -77,7 +77,7 @@ Je doorloopt dit draaiboek zelf in de webinterface van TrueNAS, de Hub en de app
 
 ## Een app installeren en terugzetten
 
-1. Kies de eigen rij van de app. De tabel geeft voor alle tien releases de **Repository** en de volledige **Tag** met digest op GHCR. Vergelijk de pin met het geteste manifest of de releasebijlage bij de app. Het digestdeel na `sha256:` telt 64 hexadecimale tekens. Stop en meld het als de pin afwijkt of het register om inloggen vraagt. De installatiestappen hieronder gelden voor nieuwe apps. Werk een bestaande MSO of MediaGuard bij volgens N-P6-05 en de eigen beslisboom.
+1. Kies de eigen rij van de app. De tabel geeft voor alle dertien releases de **Repository** en de volledige **Tag** met digest op GHCR. Vergelijk de pin met het geteste manifest of de releasebijlage bij de app. Het digestdeel na `sha256:` telt 64 hexadecimale tekens. Stop en meld het als de pin afwijkt of het register om inloggen vraagt. De installatiestappen hieronder gelden voor nieuwe apps. Werk een bestaande MSO of MediaGuard bij volgens N-P6-05 en de eigen beslisboom.
 2. Maak voor een nieuwe app een eigen dataset via **Datasets → Add Dataset**, kies **Dataset Preset → Apps** en **Save**. Kies direct daarna op die nieuwe dataset **Strip ACL**, recursief, met eigenaar en groep `apps` (568). Kies de dataset via de mapkiezer. Leg de bestaande formulierwaarden, vrije hostpoort, mountrechten en het herstelpunt vast. Beperk de inrichting van rechten tot nieuwe, lege, exclusieve appdatasets. Wijzig nooit eigenaar, rechten of ACL op bestaande gedeelde opslag of beschermde datasets, ook niet via een bovenliggende map.
 3. De eerste twee apps vul je in via **Apps → Discover Apps → Custom App**. Voor volgende apps beschrijft de [installatiehandleiding][installatie] **Apps → Toevoegen**. In de gelezen Hub-versie vind je **Apps → Appstore → Installatiewizard bekijken**. De wizard kan een bestaand plan hervatten. Een nieuwe app kiezen uit de catalogus is daar nog niet beschikbaar. Is er een plan, controleer dan in **Preview** de image met digest, poorten, datasets, rechten, limieten, back-up en risico vóór goedkeuring. Zonder bruikbaar plan volg je het gedocumenteerde standaardformulier van de app. Gebruik voor een catalogusapp de trein en de vaste catalogusversie uit het manifest. Op 25 november 2026 heb je de community-trein goedgekeurd voor Authentik, AdGuard Home en Navidrome (risico R2). Voor Navidrome is daarnaast een **ja** bij muziekbesluit D18 nodig. Staat de trein uit, schakel hem voor de goedgekeurde installatie via de webinterface in. Het precieze menu is **ONBEKEND - eerst vaststellen op de NAS**. Wacht met de betreffende app zolang de trein, de webbediening, het geteste manifest of de daarin vastgezette versie ontbreekt. [Catalogus en risico][contract] · [Manifestoverzicht][monitoren]
 4. Neem voor een eigen app de **Repository** onder `ghcr.io/lvos04/` uit de tabel over en overschrijf **Tag** met de volledige pin. **Privileged** blijft uit. Voeg geen capabilities toe. De eigen images verlagen zelf de rechten van de dienstprocessen en hun gezondheidstest. Als dat mislukt, wacht dan op een herstelde image. Neem de gebruikersinstelling, netwerk-, opslag- en resourcevelden over uit de bijbehorende formulierhandleiding. Houd blijvende geheimen uit het formulier. Maak de eerste beheerder direct in de app.
@@ -94,14 +94,17 @@ Je doorloopt dit draaiboek zelf in de webinterface van TrueNAS, de Hub en de app
 |---|---|---|---|
 | Hub | `ghcr.io/lvos04/ai-server-manager` | `0.2.0@sha256:b5db88d94bcdce68f42bc775b7980c1b186d6f7bd6f221db0521415500e369c3` | [Hub, formulier 1][hub] |
 | Executor | `ghcr.io/lvos04/ai-server-manager-executor` | `0.2.0@sha256:439d3bbdc7cc70e05881ab60d367db8ff09805bc6d9941536ed630da4c428cfc` | [Executor, formulier 2][hub] |
-| jelly-leon-platform | `ghcr.io/lvos04/jelly-leon-platform` | `0.1.1@sha256:df07b0ff8204b0f38c50fab430f43424f8cc5755b5e06c38827305c90bb3cb89` | [Platformbeheer][platform] |
-| home-control-hub | `ghcr.io/lvos04/home-control-hub` | `0.1.1@sha256:52dc80ad3b038a8a34b12096bd18791a4f299339629c955ae81c3d8776c40929` | [Bewaking en koppelingen][hch] |
-| appstore-en-fork | `ghcr.io/lvos04/appstore-en-fork` | `0.1.1@sha256:79e642d2b2a0736282f7c8022ee1b6f178783a19f6fcaa5baa5a23be9e6789b3` | [Appstore][winkel] |
-| MediaGuard | `ghcr.io/lvos04/mediaguard-core` | `1.3.0-aio@sha256:47e6f0373b6466563b5d2397ffa5a4d5c706446ad3249cb24fcfb96924a25f16` | [Bestaande MediaGuard bijwerken][mg-bijwerken] |
-| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer` | `1.6.1@sha256:d17217d82ddbef0f6721c32f7f89aa65cc5bdbbd701cab760f2061a5db44d47a` | [Bestaande MSO bijwerken][mso-bijwerken] |
-| my_house | `ghcr.io/lvos04/my_house` | `0.3.0@sha256:cf3ad1227e57cf70a5f21577e71a79b64c77f6446652ac1bf6bff27e994e1047` | [Alles-in-één-image][huis] |
-| Zoeken en persoonlijke AI | `ghcr.io/lvos04/zoeken-en-persoonlijke-ai` | `0.1.1@sha256:3c385eed778a0d09bdfab1f42ff4b9bca0bd0a4edf885f98f9789ea33f347892` | [Zoeken][zoeken] |
-| Jelly Leon inclusief webclient | `ghcr.io/lvos04/jelly-leon` | `12.4.0-jl.1@sha256:c17eedd9c2d7407f964d9561f46b07ed2f333173a99518783c00e43bf35eb94a` | [Mediaserver][jelly] |
+| jelly-leon-platform | `ghcr.io/lvos04/jelly-leon-platform` | `0.2.0@sha256:1408b3beb8e0e715eeeb05112ae0e023df9888a914a905992a16e65597b4311d` | [Platformbeheer][platform] |
+| home-control-hub | `ghcr.io/lvos04/home-control-hub` | `0.2.0@sha256:ae44d3577e987a645a491ccdbfd24eedf984267e05bbb04ce9dab4de5751fba9` | [Bewaking en koppelingen][hch] |
+| appstore-en-fork | `ghcr.io/lvos04/appstore-en-fork` | `0.2.0@sha256:af2b3bca9998e901b9f3c0fc97bd0dc703735f8e65cec53af289e826e64bf84f` | [Appstore][winkel] |
+| MediaGuard | `ghcr.io/lvos04/mediaguard-core` | `1.4.7-aio@sha256:fddfc1a78439e4305b7422eb1169377bf726e844f698b8ef8e6ba40260d56d32` | [Bestaande MediaGuard bijwerken][mg-bijwerken] |
+| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer` | `1.7.0@sha256:7b1ce89e1fe5313384bbb641f37fe722cb7da462e76325ecd33ff049439c63a4` | [Bestaande MSO bijwerken][mso-bijwerken] |
+| my_house | `ghcr.io/lvos04/my_house` | `0.3.4@sha256:29a252be5107e89caf2ab1874e3f1060eff25db8f6ba1408d1e84eda72c5211b` | [Alles-in-één-image][huis] |
+| Zoeken en persoonlijke AI | `ghcr.io/lvos04/zoeken-en-persoonlijke-ai` | `0.2.0@sha256:a70734c25f2a1198e7aca117c030ebf84c92f2d0569aae5502e694c1583d4ab4` | [Zoeken][zoeken] |
+| Vertaling (mt, alleen CPU, standaard uit) | `ghcr.io/lvos04/mt` | `0.2.0@sha256:8f46bbc24e25928d41d6f997de93c55e08c454824338016b18229fb5d587212a` | [Vertaling][mt] |
+| Jelly Leon inclusief webclient | `ghcr.io/lvos04/jelly-leon` | `12.4.0-jl.3@sha256:15bc1fc32bbe668caa5e59a2547efb654eaa67bc9c89861d1974bd48016e6a36` | [Mediaserver][jelly] (bevat webclient 12.4.0-jl.2; apparaatclients 0.2.0 via [Apparaatclients][clients]) |
+| Gateway (alles-in-één, nieuw) | `ghcr.io/lvos04/gateway-truenas` | `1.0.0-rc1-aio@sha256:f93a0128aa1de1405854a8ee7abd09c63b54aafab3350e850a2ef546ed42bb8f` | [Gateway][gateway] |
+| TV-bronarchitect (nieuw) | `ghcr.io/lvos04/tv-source-architect` | `0.1.0@sha256:a546d31160e297441169f41d150cd8376a101cc6e3bb5a772831621e46af81fc` | [TV-bronarchitect][tvarch] |
 
 ## N-P6-01 - NAS-basis, invulblad en alleen-lezen-gebruiker
 
@@ -194,7 +197,7 @@ Rond 01 en 02 deel a af. Voor Hub, executor en platformbeheer moeten de eigen re
 3. Maak het tweede formulier voor `ai-server-manager-executor`. Neem **Repository** en **Tag** uit de tabelrij **Executor** (0.2.0), kies TCP-containerpoort **30410** en koppel de afzonderlijke executor-dataset op `/appdata`. Neem de overige velden uit formulier 2 over. Vergelijk na installatie de teruggelezen registerdigest met de Executor-rij. Bij een ontbrekende of afwijkende digest stop je vóór de koppeling. [Executor, formulier 2][hub] · [I23 §2, stap 5][I23]
     - Maak een eigen groep en kies volgens de handleiding **Credentials → Groups → Privileges → Add**. Selecteer bij **Local Groups** die groep en geef uitsluitend `READONLY_ADMIN`, `APPS_WRITE`, `SNAPSHOT_WRITE` en `DATASET_WRITE`. Laat `POOL_WRITE` uit. Dat is het extra recht dat de handleiding noemt voor het terugzetten van snapshots via de executor. Kies geen **Full Admin**. Maak een aparte gebruiker in die groep en voor die gebruiker een sleutel via **Credentials → Users → User API Keys → Add**. De precieze schermen en werking van deze rollen zijn niet op de NAS gezien. [TrueNAS, stap 5][installatie]
     - Gebruik in de Hub **Onboarding → Executor installeren en koppelen**. Vul op de lokale executorpagina het Hub-adres, de koppelcode en de gecontroleerde vingerafdruk in. De verbinding van de executor met TrueNAS moet `wss://` gebruiken. Controleer het certificaat vóór je uitsluitend op die pagina de schrijfsleutel invoert. TrueNAS trekt een sleutel op een onversleutelde verbinding in. Controleer de koppeling, beide digests en bij elk plan de doelapp en dataset. [TrueNAS, stap 5][installatie]
-4. Installeer `jelly-leon-platform` met de 0.1.1-pin uit de eigen tabelrij via het goedgekeurde plan of het platformformulier. Gebruik de eigen dataset op `/appdata` en TCP-containerpoort **30440**. Bij handmatige installatie gebruik je bij voorkeur de drie Hub-variabelen uit “Een app installeren en terugzetten”, punt 4. De lokale statuspagina met koppelcode en vingerafdruk is de tweede weg voor een nog nooit gekoppelde app. Controleer de koppeling. Open **Onboarding**. Kies per besluit **Meten via TrueNAS (alleen-lezen)** of **Invullen**. Doe nu D01, D02, D03, D06, D07, D08 en D10. Noteer bij **Wat mag nu? (gates)** welke toestemming bij welke gemeten besluiten hoort. [Platformformulier][platform] · [I01 §2, stap 3–4][I01]
+4. Installeer `jelly-leon-platform` met de 0.2.0-pin uit de eigen tabelrij via het goedgekeurde plan of het platformformulier. Gebruik de eigen dataset op `/appdata` en TCP-containerpoort **30440**. Bij handmatige installatie gebruik je bij voorkeur de drie Hub-variabelen uit “Een app installeren en terugzetten”, punt 4. De lokale statuspagina met koppelcode en vingerafdruk is de tweede weg voor een nog nooit gekoppelde app. Controleer de koppeling. Open **Onboarding**. Kies per besluit **Meten via TrueNAS (alleen-lezen)** of **Invullen**. Doe nu D01, D02, D03, D06, D07, D08 en D10. Noteer bij **Wat mag nu? (gates)** welke toestemming bij welke gemeten besluiten hoort. [Platformformulier][platform] · [I01 §2, stap 3–4][I01]
 5. Gebruik voor de rechtenproef een intrekbare testsleutel. Controleer dat intrekken tot een onbekende of verbroken testkoppeling leidt. Open een onschuldig proefplan en geef eenmaal akkoord. Controleer in de UI dat hetzelfde akkoord geen tweede uitvoering oplevert. Herstel de testkoppeling via de wizard. Houd de werkende beheer- en terugvaltoegang beschikbaar. [I23 §2, stap 3 en 5][I23]
 6. Is er een tweede vrijgegeven versie, oefen dan bijwerken en terugzetten met de vorige formulierwaarden, digest en passende databasekopie. Vergelijk aanmelding, data en gezondheid na beide versies. Zonder tweede versie blijft de rij open. Open op je telefoon ook de hoofdschermen. Noteer onleesbare tekst of onbereikbare knoppen, en welke systeemtaal en lichtomstandigheden je hebt geprobeerd. [I23 §2, stap 7–8][I23]
 
@@ -226,7 +229,7 @@ De genoemde rollen ontbreken of niet volstaan, het formulier ruimere rechten vra
 
 ### Voor je begint
 
-De Hub en executor werken. Gebruik de 0.1.1-pin uit de rij home-control-hub en controleer de geteste pins voor de bewakingsapps. Voor Authentik heb je werkende HTTPS-toegang, een eigen domeinnaam en een lokaal herstelaccount nodig. Controleer vooraf de rechten, goedkeuring en back-upeis van ieder plan. [Manifesten en verplichte controles na installatie][monitoren]
+De Hub en executor werken. Gebruik de 0.2.0-pin uit de rij home-control-hub en controleer de geteste pins voor de bewakingsapps. Voor Authentik heb je werkende HTTPS-toegang, een eigen domeinnaam en een lokaal herstelaccount nodig. Controleer vooraf de rechten, goedkeuring en back-upeis van ieder plan. [Manifesten en verplichte controles na installatie][monitoren]
 
 ### Wat je doet
 
@@ -265,18 +268,18 @@ De draaiende instellingen afwijken van het plan, de melding alleen via de Hub we
 
 ### Voor je begint
 
-**Besluit van 26 november 2026.** Werk de bestaande Media Source Optimizer bij naar 1.6.1 en de bestaande MediaGuard naar 1.3.0-aio. Dit vervangt het besluit van 25 november om MediaGuard op de huidige versie te houden. Begin na heel 02 en na 03 met de inventaris. Houd Emby bereikbaar en houd de kijkgeschiedenis per gebruiker en de actuele MediaGuard-voortgang leesbaar, ook tijdens het onderhoud. Werk één app tegelijk bij.
+**Besluit van 26 november 2026.** Werk de bestaande Media Source Optimizer bij naar 1.6.1 en de bestaande MediaGuard naar 1.3.0-aio. Dit vervangt het besluit van 25 november om MediaGuard op de huidige versie te houden. De tabel geeft sinds 10 december 2026 de opvolgers 1.7.0 (MSO) en 1.4.7-aio (MediaGuard). Gebruik die pins. Begin na heel 02 en na 03 met de inventaris. Houd Emby bereikbaar en houd de kijkgeschiedenis per gebruiker en de actuele MediaGuard-voortgang leesbaar, ook tijdens het onderhoud. Werk één app tegelijk bij.
 
 ### Wat je doet
 
-1. Installeer appstore-en-fork met de 0.1.1-pin uit de eigen tabelrij op een eigen dataset (`/appdata`, TCP-containerpoort **30430**). Laat de Hub de bestaande apps alleen lezen. Vergelijk alle twintig posities met het register. Noteer per app de versie, installatiewijze uit 01, eigenaar en je besluit over later onderhoud. Kies tijdens deze inventaris geen onderhoudsactie. Gebruik op Emby, een bestaande Jellyfin en MediaGuard nooit de app-acties **Roll Back** of **Update**. Plex, Emby, JellyPlex Watched en een bestaande Jellyfin blijven hierbij draaien. Bekijk voor Readarr en FlareSolverr de gebruikshistorie en afhankelijkheden, en voor de eigen losse apps aanmelding en herstel. [Appstoreformulier][winkel] · [I26 §2, stap 1, 3–5][I26] · [Appregister][register]
+1. Installeer appstore-en-fork met de 0.2.0-pin uit de eigen tabelrij op een eigen dataset (`/appdata`, TCP-containerpoort **30430**). Laat de Hub de bestaande apps alleen lezen. Vergelijk alle twintig posities met het register. Noteer per app de versie, installatiewijze uit 01, eigenaar en je besluit over later onderhoud. Kies tijdens deze inventaris geen onderhoudsactie. Gebruik op Emby, een bestaande Jellyfin en MediaGuard nooit de app-acties **Roll Back** of **Update**. Plex, Emby, JellyPlex Watched en een bestaande Jellyfin blijven hierbij draaien. Bekijk voor Readarr en FlareSolverr de gebruikshistorie en afhankelijkheden, en voor de eigen losse apps aanmelding en herstel. [Appstoreformulier][winkel] · [I26 §2, stap 1, 3–5][I26] · [Appregister][register]
     - Lees voor MSO en MediaGuard in **Workloads** per container de oude **Repository**, **Tag**, registerdigest en elke opslagkoppeling af. Leg per app vast of je één alles-in-één-image of losse componenten ziet, welke database en schemaversie erbij horen en welke formulierwaarden nodig zijn voor herstel. Noteer de Emby-koppeling, open en afgeronde taken, werkgegevens, hersteljournaal en bijbehorende originelen. Sluit **Edit** zonder op te slaan. Bij een onbekende opzet of ontbrekende oude pin wacht de update van die app. Ontbreekt de webbediening, dan geldt **ONBEKEND - eerst vaststellen op de NAS**. De stap wacht. Vóór de proefstop in 13 lees je de dan actuele taken en het journaal ook uit één samenhangende herstelset terug. [I03 §2, stap 1–3][I03] · [I04 §2, stap 1][I04]
 
 **Kies per bestaande app de route die bij punt 1 hoort.** Gebruik voor de uitvoering en het herstel de eigen `deploy/truenas/BIJWERKEN.md`. De kolom **Tag met registerdigest** geeft de doelversie. Bewaar de oude installatie, haar volledige pin en de geverifieerde herstelset. Werk eerst MSO bij zoals hieronder beschreven. Volg daarna voor MediaGuard punten 2–5. De proeven uit punten 2 en 6 hebben hun eigen voorwaarden. [MSO, beslisboom en terugweg][mso-bijwerken] · [MediaGuard, beslisboom en terugweg][mg-bijwerken]
 
 Verifieer voor elke update het bewijs van bijwerken én terugkeren op een afgeschermde kopie van precies de oude opzet, versies, opslag en schema. Ontbreekt passend bewijs, dan is een proef op zo’n kopie nodig. Er is geen proef-VM beschikbaar voor nieuwe wijzigende proeven. Zolang de afscherming of het bewijs voor de betrokken app ontbreekt, blijft die app draaien en meld je de ontbrekende voorwaarde. De inventaris en de controles waarvoor je alleen gegevens afleest kunnen doorgaan.
 
-**Eerst de bestaande MSO bijwerken.** Controleer de vrijgave van P-INSTALLATIE. Heeft stap 1 losse componenten, een teksteditor, een externe database of onduidelijke opslag opgeleverd, stop dan vóór wijzigen. Volg de aparte route voor die opzet. Bij een standaard alles-in-één Custom App moeten de interne database en de bestaande opslagindeling vaststaan, ook bij een andere repository. Zet MSO in **Alleen-lezen**, pauzeer automatisering en laat lopend werk afronden. Maak de handmatige databaseback-up. Stop uitsluitend MSO met zijn eigen database. Maak ZFS-snapshots van hetzelfde stilstaande moment en verifieer op een afgeschermde kopie de database, kluissleutel en werkopslag. Controleer vóór opslaan in **Edit** de MSO-tabelpin, de schema- en migratiestand, de bestaande opslag op `/appdata`, werkopslag, poort en instellingen. Vergelijk vóór hervatting de teruggelezen digest, aanmelding, instellingen, downloadhistorie, audit en downloaderkoppelingen met de vóórmeting. Het doelschema is 613. Volg bij een afwijking **Terugweg voor MSO** hieronder. [MSO, beslisboom en terugweg][mso-bijwerken]
+**Eerst de bestaande MSO bijwerken.** Controleer de vrijgave van P-INSTALLATIE. Heeft stap 1 losse componenten, een teksteditor, een externe database of onduidelijke opslag opgeleverd, stop dan vóór wijzigen. Volg de aparte route voor die opzet. Bij een standaard alles-in-één Custom App moeten de interne database en de bestaande opslagindeling vaststaan, ook bij een andere repository. Zet MSO in **Alleen-lezen**, pauzeer automatisering en laat lopend werk afronden. Maak de handmatige databaseback-up. Stop uitsluitend MSO met zijn eigen database. Maak ZFS-snapshots van hetzelfde stilstaande moment en verifieer op een afgeschermde kopie de database, kluissleutel en werkopslag. Controleer vóór opslaan in **Edit** de MSO-tabelpin, de schema- en migratiestand, de bestaande opslag op `/appdata`, werkopslag, poort en instellingen. Vergelijk vóór hervatting de teruggelezen digest, aanmelding, instellingen, downloadhistorie, audit en downloaderkoppelingen met de vóórmeting. Het doelschema is 770. Volg bij een afwijking **Terugweg voor MSO** hieronder. [MSO, beslisboom en terugweg][mso-bijwerken]
 
 2. **Bereid de proef voor terwijl de bestaande installatie draait.** Start de proefkopie nooit in de echte NAS-appomgeving of op het thuisnetwerk. Volg deze vier voorwaarden voor de eerste start. [MediaGuard, Afgeschermde proefkopie][mg] · [I03 §2, stap 1–4][I03]
     1. Gebruik een **aparte TrueNAS-proef-VM**. Vóór de proef moeten zowel de formuliercatalogus als de oude en nieuwe image op de verwachte digest lokaal beschikbaar zijn. De webroute om de VM te maken en beide images en de catalogus er zonder uplink in te krijgen is **ONBEKEND - eerst vaststellen op de NAS**. Deelt de VM hardware met Emby, controleer dan vooraf vrije CPU en RAM en tijdens de proef het afspelen van een bestaande titel op Emby. Bij te weinig ruimte voor Emby sla je de proef over.
@@ -351,7 +354,7 @@ Een voorwaarde uit punt 2 ontbreekt, een proefbestemming buiten de VM bereikbaar
 
 ### Voor je begint
 
-03 werkt. Gebruik de alles-in-één-image 0.3.0 uit de rij my_house. Vergelijk de pin met het manifest en de releasebijlage. Houd het herstelpunt, de uitgeschakelde automatiseringen en de apparaten die je zelf kunt waarnemen bij de hand. [Formulier voor my_house][huis]
+03 werkt. Gebruik de alles-in-één-image 0.3.4 uit de rij my_house. Vergelijk de pin met het manifest en de releasebijlage. Houd het herstelpunt, de uitgeschakelde automatiseringen en de apparaten die je zelf kunt waarnemen bij de hand. [Formulier voor my_house][huis]
 
 ### Wat je doet
 
@@ -422,7 +425,7 @@ Het testapparaat zijn verbinding verliest, de terugweg ontbreekt, beheer publiek
 
 ### Voor je begint
 
-03 werkt. Gebruik voor de zoekapp de 0.1.1-pin uit de rij Zoeken en persoonlijke AI. Voor foto's uit Immich moet 05 zijn uitgevoerd. Leg bronkeuzes, toestemming en back-up vast. Betaalde functies wachten op D09 met harde bestedingsgrens en werkende verbruiksbewaking.
+03 werkt. Gebruik voor de zoekapp de 0.2.0-pin uit de rij Zoeken en persoonlijke AI. Voor foto's uit Immich moet 05 zijn uitgevoerd. Leg bronkeuzes, toestemming en back-up vast. Betaalde functies wachten op D09 met harde bestedingsgrens en werkende verbruiksbewaking.
 
 ### Wat je doet
 
@@ -459,7 +462,7 @@ Een beperkt account iets verbodens ziet, een bron beschrijfbaar is of er zonder 
 
 ### Voor je begint
 
-02, 03 en 05 zijn voorwaarden voor 09. Controleer de terugmeldingen. Zolang vereist bewijs uit 05 ontbreekt, wacht 09. De inventaris geldt uitsluitend voor de uitgevoerde leescontroles. Gebruik voor Jelly Leon de pin 12.4.0-jl.1 uit de rij Jelly Leon inclusief webclient. Emby bedient het huishouden. Reserveer een andere appnaam, vrije hostpoort, eigen configuratie en eigen cache voor Jelly Leon. Een eventueel al aanwezige Jellyfin blijft draaien. [Formulier Jelly Leon][jelly]
+02, 03 en 05 zijn voorwaarden voor 09. Controleer de terugmeldingen. Zolang vereist bewijs uit 05 ontbreekt, wacht 09. De inventaris geldt uitsluitend voor de uitgevoerde leescontroles. Gebruik voor Jelly Leon de pin 12.4.0-jl.3 uit de rij Jelly Leon inclusief webclient. Emby bedient het huishouden. Reserveer een andere appnaam, vrije hostpoort, eigen configuratie en eigen cache voor Jelly Leon. Een eventueel al aanwezige Jellyfin blijft draaien. [Formulier Jelly Leon][jelly]
 
 ### Wat je doet
 
@@ -750,13 +753,16 @@ De installatiebladen I01 t/m I26 staan in de repo ai-server-manager onder `docs/
 | <a name="bron-mgtekst"></a>`media-guard-ultimate` | `apps/web/lib/i18n/messages/mediaserver.ts` | [Open lokaal](../../../../media-guard-ultimate/apps/web/lib/i18n/messages/mediaserver.ts) |
 | <a name="bron-mg"></a>`media-guard-ultimate` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../media-guard-ultimate/deploy/truenas/CUSTOM_APP.md) |
 | <a name="bron-mgterug"></a>`media-guard-ultimate` | `deploy/truenas/CUSTOM_APP.md` — Terugzetten na een mislukte upgrade (alleen als achtergrond, sla stap 2 over) | [Open lokaal](../../../../media-guard-ultimate/deploy/truenas/CUSTOM_APP.md#terugzetten-na-een-mislukte-upgrade) |
-| <a name="bron-mg-bijwerken"></a>`media-guard-ultimate` | `deploy/truenas/BIJWERKEN.md` — beslisboom per opzet, gegevensvergelijking en terugweg | [Open lokaal](../../../../media-guard-ultimate/deploy/truenas/BIJWERKEN.md) · [Release 1.3.0](https://github.com/lvos04/media-guard-ultimate/blob/v1.3.0/deploy/truenas/BIJWERKEN.md) |
-| <a name="bron-mso-bijwerken"></a>`media-source-optimizer` | `deploy/truenas/BIJWERKEN.md` — herkenning, herstelpunten, bijwerken en terugweg | [Open lokaal](../../../../media-source-optimizer/deploy/truenas/BIJWERKEN.md) · [Release 1.6.1](https://github.com/lvos04/media-source-optimizer/blob/v1.6.1/deploy/truenas/BIJWERKEN.md) |
+| <a name="bron-mg-bijwerken"></a>`media-guard-ultimate` | `deploy/truenas/BIJWERKEN.md` — beslisboom per opzet, gegevensvergelijking en terugweg | [Open lokaal](../../../../media-guard-ultimate/deploy/truenas/BIJWERKEN.md) · [Release 1.4.7](https://github.com/lvos04/media-guard-ultimate/blob/v1.4.7/deploy/truenas/BIJWERKEN.md) |
+| <a name="bron-mso-bijwerken"></a>`media-source-optimizer` | `deploy/truenas/BIJWERKEN.md` — herkenning, herstelpunten, bijwerken en terugweg | [Open lokaal](../../../../media-source-optimizer/deploy/truenas/BIJWERKEN.md) · [Release 1.7.0](https://github.com/lvos04/media-source-optimizer/blob/v1.7.0/deploy/truenas/BIJWERKEN.md) |
 | <a name="bron-mso"></a>`media-source-optimizer` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../media-source-optimizer/deploy/truenas/CUSTOM_APP.md) |
 | <a name="bron-msoherstel"></a>`media-source-optimizer` | `docs/TRUENAS_CUSTOM_APP.md` — achtergrond bij terugdraaien | [Open lokaal](../../../../media-source-optimizer/docs/TRUENAS_CUSTOM_APP.md#terugdraaien-via-truenas) · [Uitvoering volgens de beslisboom][mso-bijwerken] |
 | <a name="bron-huis"></a>`my_house` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../my_house/deploy/truenas/CUSTOM_APP.md) |
 | <a name="bron-huisherstel"></a>`my_house` | `docs/onderhoud.md` — Offline terugvalkopie voorbereiden | [Open lokaal](../../../../my_house/docs/onderhoud.md#offline-terugvalkopie-voorbereiden) |
 | <a name="bron-zoeken"></a>`zoeken-en-persoonlijke-ai` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../zoeken-en-persoonlijke-ai/deploy/truenas/CUSTOM_APP.md) |
+| <a name="bron-mt"></a>`zoeken-en-persoonlijke-ai` | `deploy/mt/CUSTOM_APP.md` | [Open lokaal](../../../../zoeken-en-persoonlijke-ai/deploy/mt/CUSTOM_APP.md) |
+| <a name="bron-gateway"></a>`gateway-truenas` | `docs/DEPLOY_TRUENAS.md` | [Open lokaal](../../../../gateway-truenas/docs/DEPLOY_TRUENAS.md) |
+| <a name="bron-tvarch"></a>`leon-tv-source-architect` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../leon-tv-source-architect/deploy/truenas/CUSTOM_APP.md) |
 
 [invulblad]: ../06_TEMPLATES/INSTALLATIE_INVULBLAD.md
 [register]: ../04_BESTAANDE_APPS/APP_REGISTER.md
@@ -774,6 +780,9 @@ De installatiebladen I01 t/m I26 staan in de repo ai-server-manager onder `docs/
 [huis]: #bron-huis
 [huisherstel]: #bron-huisherstel
 [zoeken]: #bron-zoeken
+[mt]: #bron-mt
+[gateway]: #bron-gateway
+[tvarch]: #bron-tvarch
 [jelly]: #bron-jelly
 [monitoren]: #bron-monitoren
 [nodered]: #bron-nodered
