@@ -1,7 +1,7 @@
 import type { HubApiError } from "@/lib/api";
 import { veiligAdres, type Koppeling } from "@/app/instellingen/diensten/adapterweergave";
 
-/** De vijf kaartplaatsen van Jelly Leon op het scherm Media. De volgende stappen vullen elke kaart met meer. */
+/** De kaartplaatsen van Jelly Leon op het scherm Media, in de volgorde van het ontwerp. */
 export const JELLY_KAARTEN = [
   { id: "watch-together", titel: "Watch Together", type: "watch_together_stats", veld: "active_groups", eenheid: "actieve groepen" },
   { id: "aanbevelingen", titel: "Aanbevelingen · Jelly Leon", type: "recommender_status", veld: "items", eenheid: "items in het model" },
@@ -9,6 +9,7 @@ export const JELLY_KAARTEN = [
   { id: "afspelen", titel: "Jelly Leon · Afspelen", type: "playback_stats", veld: "sessies", eenheid: "% Direct Play (24 uur)" },
   { id: "intro-aftiteling", titel: "Intro en aftiteling (Jelly Leon)", type: "segment_coverage", veld: "episodes", eenheid: "% dekking intro" },
   { id: "gpu-banen", titel: "GPU-banen (Jelly Leon)", type: "gpu_lane", veld: "id", eenheid: "banen" },
+  { id: "ondertitels", titel: "Nederlandse ondertitels", type: "subtitle_coverage", veld: "with_nl", eenheid: "% met Nederlandse ondertitels" },
 ] as const;
 export type JellyKaartDef = (typeof JELLY_KAARTEN)[number];
 

@@ -19,13 +19,16 @@ from hub.adapters.binding import confirmed_binding
 from hub.config import Settings
 from hub.events.envelope import accept
 from hub.keys import KeyRing
-from hub.models import AdapterLink
+from hub.models import AdapterLink, InboxEvent
 from hub.timeutil import iso, utcnow
 from hub.truenas.connection import current_target
 from hub.vault import Vault, make_ref
 
 APP_ID = "jelly-leon"
 MAX_PAGE = 200
+# shortcut: 25 pagina's × 200 = 5000 rijen per itemtype; daarboven onbekend. Ophogen als een bibliotheek dat haalt.
+MAX_ONDERTITEL_PAGINAS = 25
+MOTORSTANDEN = ("uit", "beschikbaar", "onbereikbaar", "geweigerd")
 
 
 def _binding(db: Session, settings: Settings, link: AdapterLink) -> outbound.OutboundPolicy:
@@ -239,6 +242,71 @@ class Adapter:
             "items": items,
             "next_cursor": data["next_cursor"],
             "meting": meting.model_dump(mode="json"),
+        }
+
+    def _alle(self, soort: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """Alle pagina's van één itemtype; de slechtste of oudste meting telt. Te veel pagina's is geen telling."""
+        rijen: list[dict[str, Any]] = []
+        metingen: list[dict[str, Any]] = []
+        cursor: str | None = None
+        for _ in range(MAX_ONDERTITEL_PAGINAS):
+            pagina = self.items(soort, cursor=cursor, limit=MAX_PAGE)
+            rijen += pagina["items"]
+            metingen.append(pagina["meting"])
+            if (cursor := pagina["next_cursor"]) is None:
+                slecht = [m for m in metingen if m["status"] != "healthy"]
+                return rijen, slecht[0] if slecht else min(metingen, key=lambda m: m["observed_at"])
+        raise outbound.OutboundError("te_veel_items")
+
+    def ondertitels(self) -> dict[str, Any]:
+        """Kaart Nederlandse ondertitels (S-P5-62): alleen aantallen en de laatst gemelde motorstand; nooit tekst."""
+        dekking_rijen, meting_dekking = self._alle("subtitle_coverage")
+        vertalingen, meting_vertaling = self._alle("subtitle_translation")
+        velden = ("total", "with_nl", "without_nl", "unknown")
+        dekking: dict[str, Any] | None = None
+        if dekking_rijen:
+            if any(r.get(v) is None for r in dekking_rijen for v in velden):
+                raise projectie.onjuist()
+            dekking = {v: sum(r[v] for r in dekking_rijen) for v in velden}
+            tijden = [r["measured_at"] for r in dekking_rijen if r.get("measured_at") is not None]
+            dekking["measured_at"] = min(tijden) if len(tijden) == len(dekking_rijen) else None
+            dekking["bibliotheken"] = len(dekking_rijen)
+        if any("status" not in r for r in vertalingen):
+            raise projectie.onjuist()
+        meting = next(
+            (m for m in (meting_dekking, meting_vertaling) if m["status"] != "healthy"),
+            min(meting_dekking, meting_vertaling, key=lambda m: m["observed_at"]),
+        )
+        return {
+            "dekking": dekking,
+            "beoordeling": {
+                "wacht": sum(r["status"] == "te_beoordelen" for r in vertalingen),
+                "vertalingen": len(vertalingen),
+            },
+            "motor": self._motor(),
+            "meting": meting,
+        }
+
+    def _motor(self) -> dict[str, Any]:
+        """Laatst gemelde motorstand uit de inbox (event `media.subtitle_engine.changed`); geen melding is onbekend."""
+        laatste = self.db.scalars(
+            select(InboxEvent)
+            .where(
+                InboxEvent.source_app == APP_ID,
+                InboxEvent.received_from_service == self.link.id,
+                InboxEvent.event_type == "media.subtitle_engine.changed",
+            )
+            .order_by(InboxEvent.timestamp_utc.desc(), InboxEvent.seq.desc())
+            .limit(1)
+        ).first()
+        if laatste is None:
+            return {"stand": "onbekend", "motor": None, "gemeld_op": None, "reden": "geen_melding"}
+        stand, motor = laatste.payload.get("state"), laatste.payload.get("engine")
+        return {
+            "stand": stand if stand in MOTORSTANDEN else "onbekend",
+            "motor": motor if motor in ("mt_app", "ollama", "none") else None,
+            "gemeld_op": iso(laatste.timestamp_utc),
+            "reden": None if stand in MOTORSTANDEN else "stand_onbekend",
         }
 
     def evidence(self, bewijs_id: str) -> dict[str, Any]:

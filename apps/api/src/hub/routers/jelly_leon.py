@@ -94,6 +94,17 @@ def items(
         raise _fout(exc) from None
 
 
+@router.get(
+    "/{link_id}/jelly-leon/ondertitels",
+    summary="Nederlandse ondertitels: dekking, wachtende beoordelingen en vertaalmotor (alleen lezen)",
+)
+def ondertitels(adapter: Annotated[jelly_leon.Adapter, Depends(_adapter)]) -> dict[str, Any]:
+    try:
+        return adapter.ondertitels()
+    except OutboundError as exc:
+        raise _fout(exc) from None
+
+
 @router.get("/{link_id}/jelly-leon/evidence/{bewijs_id}", summary="Geredigeerde bewijsmeting uit de plugin")
 def evidence(
     bewijs_id: Annotated[str, Path(pattern=r"^(?:o_[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$")],

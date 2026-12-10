@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible, expectNoHorizontalScroll, ready } from "./helpers";
-import { antwoord, items, jelly, KAARTEN, lijst } from "./jelly-nep";
+import { antwoord, items, jelly, KAARTEN, lijst, ondertitelAntwoord, ondertitels } from "./jelly-nep";
 
 // S-G4-35: /media met alle Jelly Leon-kaarten samen in drie standen van de nepserver, plus het toetsenbord.
 // Alleen de adapterlijst en de leesroute zijn gesimuleerd; sessie, schil en navigatie zijn de echte Hub.
@@ -16,18 +16,18 @@ async function gevuld(page: Page) {
   const vers = new Date(nu.getTime() - 60_000).toISOString();
   await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
   await page.route(items, (r) => r.fulfill({ json: antwoord(new URL(r.request().url()).searchParams.get("type")!, vers) }));
+  await page.route(ondertitels, (r) => r.fulfill({ json: ondertitelAntwoord(vers) }));
 }
 
-test("stand 1, gekoppeld en gevuld: alle zes kaartplaatsen hebben een waarde, zonder groen en zonder actieknop", async ({ page }) => {
+test("stand 1, gekoppeld en gevuld: alle zeven kaartplaatsen hebben een waarde, zonder groen en zonder actieknop", async ({ page }) => {
   await gevuld(page);
   await toon(page, "jelly alle kaarten gevuld");
   for (const id of KAARTEN) await expect(page.getByTestId("jelly-" + id)).toHaveAttribute("data-staat", "gevuld");
   await expect(page.getByTestId("media-jelly").locator('[data-status="healthy"]')).toHaveCount(0);
   await expect(page.getByTestId("media-jelly")).toContainText("NIET GEVALIDEERD (echte NAS)");
-  // Volgorde van de kaarten is die van het ontwerp; ondertitels (P5) ontbreekt met opzet.
+  // Volgorde van de kaarten is die van het ontwerp; Nederlandse ondertitels (S-P5-62) staat als laatste.
   const volgorde = await page.getByTestId("media-jelly").locator("article[data-testid^='jelly-']").evaluateAll((e) => e.map((x) => x.getAttribute("data-testid")));
   expect(volgorde).toEqual(KAARTEN.map((i) => "jelly-" + i));
-  await expect(page.getByTestId("media-jelly")).not.toContainText(/Ondertitel/);
   await expect(page.getByTestId("media-jelly").getByRole("button")).toHaveCount(1); // alleen "Bekijk problemen" (leest, schrijft niets)
 });
 
@@ -35,6 +35,7 @@ test("stand 2, niet gekoppeld: alle kaarten grijs Niet gekoppeld, geen leesverzo
   const verzoeken: string[] = [];
   await page.route(lijst, (r) => r.fulfill({ json: { items: [], next_cursor: null } }));
   await page.route(items, (r) => { verzoeken.push(r.request().url()); return r.abort(); });
+  await page.route(ondertitels, (r) => { verzoeken.push(r.request().url()); return r.abort(); });
   await toon(page, "jelly alle kaarten niet gekoppeld");
   for (const id of KAARTEN) {
     const kaart = page.getByTestId("jelly-" + id);
@@ -49,7 +50,9 @@ test("stand 2, niet gekoppeld: alle kaarten grijs Niet gekoppeld, geen leesverzo
 test("stand 3, plugin onbereikbaar (negatief a): alle kaarten fout of onbekend, geen enkele groen of met een getal", async ({ page }) => {
   await page.clock.install({ time: new Date() });
   await page.route(lijst, (r) => r.fulfill({ json: { items: [jelly()], next_cursor: null } }));
-  await page.route(items, (r) => r.fulfill({ status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen.", details: { reason: "bron_onbereikbaar" } } }));
+  const onbereikbaar = { status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen.", details: { reason: "bron_onbereikbaar" } } };
+  await page.route(items, (r) => r.fulfill(onbereikbaar));
+  await page.route(ondertitels, (r) => r.fulfill(onbereikbaar));
   await toon(page, "jelly alle kaarten plugin onbereikbaar");
   for (const id of KAARTEN) {
     const kaart = page.getByTestId("jelly-" + id);
@@ -67,7 +70,7 @@ test("toetsenbord (negatief d): elke link en knop van de Jelly Leon-sectie is me
     els.forEach((e, i) => e.setAttribute("data-tabdoel", String(i)));
     return els.length;
   });
-  expect(aantal).toBeGreaterThanOrEqual(5); // 3 deeplinks, Details, Bekijk problemen, Apparaten
+  expect(aantal).toBeGreaterThanOrEqual(6); // 4 deeplinks (incl. Beheren in Jelly Leon), Details, Bekijk problemen, Apparaten
   const bereikt = new Map<string, boolean>();
   for (let i = 0; i < 120 && bereikt.size < aantal; i++) {
     await page.keyboard.press("Tab");

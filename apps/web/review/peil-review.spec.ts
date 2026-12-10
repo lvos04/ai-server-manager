@@ -119,9 +119,23 @@ const SCHERMEN: Scherm[] = [
         const items = toestand === "leeg" && ["segment_coverage", "playback_stats", "gpu_lane", "recommender_status"].includes(type) ? [] : toestand === "leeg" && type === "quality_summary" ? [nulKwaliteit] : [toestand === "leeg" && type === "watch_together_stats" ? nul : velden[type]];
         return route.fulfill({ json: { type, items, next_cursor: null, meting } });
       });
+      // S-P5-62: kaart Nederlandse ondertitels; in "verouderd" meldt de motor "onbereikbaar" (badge Beperkt), in "leeg" geen stand.
+      await page.route("**/api/v1/adapterkoppelingen/*/jelly-leon/ondertitels", (route) => {
+        if (toestand === "fout") return route.fulfill({ status: 502, json: { code: "source_unavailable", message: "De Hub kon de gegevens niet veilig lezen." } });
+        const tijd = new Date(Date.now() - (toestand === "verouderd" ? 20 * 60_000 : 60_000)).toISOString();
+        const meting = toestand === "onbekend" ? { status: "unknown", observed_at: null, reason_code: "meettijd_onbekend" } : { status: "healthy", observed_at: tijd, reason_code: null };
+        const leeg = toestand === "leeg";
+        return route.fulfill({ json: {
+          dekking: leeg ? null : { total: 150, with_nl: 80, without_nl: 55, unknown: 15, measured_at: "2026-12-06T03:00:00Z", bibliotheken: 2 },
+          beoordeling: { wacht: leeg ? 0 : 3, vertalingen: leeg ? 0 : 250 },
+          motor: leeg ? { stand: "onbekend", motor: null, gemeld_op: null, reden: "geen_melding" } : { stand: toestand === "verouderd" ? "onbereikbaar" : "uit", motor: "mt_app", gemeld_op: "2026-12-06T10:00:00Z", reden: null },
+          meting,
+        } });
+      });
       await page.reload(); // de eerste lezing liep zonder mock
       await expect(page.getByTestId("jelly-mediakwaliteit")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
       await expect(page.getByTestId("jelly-intro-aftiteling")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
+      await expect(page.getByTestId("jelly-ondertitels")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
       await expect(page.getByTestId("jelly-watch-together")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);
       // S-G4-37: Afspelen (H1) en GPU-banen (H2) volgen dezelfde toestanden.
       await expect(page.getByTestId("jelly-afspelen")).toHaveAttribute("data-staat", { fout: "fout", onbekend: "onbekend", verouderd: "verouderd", gevuld: "gevuld", leeg: "leeg" }[toestand]);

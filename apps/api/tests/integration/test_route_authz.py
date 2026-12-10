@@ -125,6 +125,7 @@ MATRIX: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/adapterkoppelingen/jelly-leon/registraties"): "admin",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/bibliotheek"): "viewer",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/items"): "viewer",
+    ("GET", "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/ondertitels"): "viewer",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/evidence/{bewijs_id}"): "viewer",
     ("POST", "/api/v1/adapterkoppelingen"): "admin",
     ("GET", "/api/v1/adapterkoppelingen/{link_id}"): "kind",

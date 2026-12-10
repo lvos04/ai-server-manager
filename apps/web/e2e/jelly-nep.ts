@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 // Alleen de adapterlijst en de Jelly Leon-leesroute zijn gesimuleerd; sessie, schil en navigatie zijn de echte Hub.
 export const lijst = "**/api/v1/adapterkoppelingen?*";
 export const items = "**/api/v1/adapterkoppelingen/*/jelly-leon/items?*";
-export const KAARTEN = ["watch-together", "aanbevelingen", "mediakwaliteit", "afspelen", "intro-aftiteling", "gpu-banen"];
+export const ondertitels = "**/api/v1/adapterkoppelingen/*/jelly-leon/ondertitels";
+export const KAARTEN = ["watch-together", "aanbevelingen", "mediakwaliteit", "afspelen", "intro-aftiteling", "gpu-banen", "ondertitels"];
 export const verbinding = { status: "unknown", observed_at: null, reason_code: null };
 
 export function jelly(gezondheid: { status: string; observed_at: string | null; reason_code: string | null } = verbinding) {
@@ -24,4 +25,14 @@ export function antwoord(type: string, observedAt: string | null, status = "heal
     gpu_lane: { id: "a310_class", topologie: "two_gpu", live: 1, mediaguard: 0, capaciteit: 3, stand: "ok" }, segment_coverage: COVERAGE,
   };
   return { type, items: [velden[type]], next_cursor: null, meting: { status, observed_at: observedAt, reason_code: reden } };
+}
+// Vorm van GET …/jelly-leon/ondertitels (hub/adapters/jelly_leon.py, S-P5-62): alleen aantallen en de gemelde motorstand.
+export function ondertitelAntwoord(observedAt: string | null, stand = "uit", extra: Record<string, unknown> = {}) {
+  return {
+    dekking: { total: 150, with_nl: 80, without_nl: 55, unknown: 15, measured_at: "2026-12-10T03:00:00Z", bibliotheken: 2 },
+    beoordeling: { wacht: 3, vertalingen: 250 },
+    motor: { stand, motor: stand === "uit" ? "none" : "mt_app", gemeld_op: "2026-12-10T10:00:00Z", reden: null },
+    meting: { status: "healthy", observed_at: observedAt, reason_code: null },
+    ...extra,
+  };
 }

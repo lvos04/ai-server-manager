@@ -17,6 +17,7 @@ import { useApi } from "@/lib/use-api";
 import { AanbevelingenBron } from "./Aanbevelingen";
 import { AfspelenBron, GpuBanenBron } from "./Afspelen";
 import { MediakwaliteitBron } from "./Mediakwaliteit";
+import { OndertitelsBron } from "./Ondertitels";
 import {
   INTRO_BRON, JELLY_KAARTEN, introAftitelingWeergave, jellyLink, jellyWeergave, watchTogetherWeergave,
   type IntroWaarden, type JellyItems, type JellyKaartDef, type WatchTogetherWaarden,
@@ -298,7 +299,7 @@ export function IntroAftitelingBron({ koppeling, oudeLijst, nu }: { koppeling: K
   );
 }
 
-/** Sectie Jelly Leon: vijf kaartplaatsen. Zonder koppeling staan ze grijs en verwijst de sectie naar Diensten. */
+/** Sectie Jelly Leon: zeven kaartplaatsen. Zonder koppeling staan ze grijs en verwijst de sectie naar Diensten. */
 export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppeling[]; verouderd: boolean; nu: number }) {
   const jelly = koppelingen.filter((k) => k.app_id === "jelly-leon");
   const mg = koppelingen.find((k) => k.app_id === "mediaguard");
@@ -316,7 +317,7 @@ export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppe
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {JELLY_KAARTEN.map((k) => (
-              <JellyKaart key={k.id} id={k.id} titel={k.titel} eenheid={k.eenheid} staat="niet_gekoppeld" waarde={null} observedAt={null} reden={k.id === "afspelen" || k.id === "gpu-banen" || k.id === "aanbevelingen" ? "Jelly Leon nog niet gekoppeld" : "Zonder koppeling heeft de Hub hier geen gegevens."} />
+              <JellyKaart key={k.id} id={k.id} titel={k.titel} eenheid={k.eenheid} staat="niet_gekoppeld" waarde={null} observedAt={null} reden={k.id === "afspelen" || k.id === "gpu-banen" || k.id === "aanbevelingen" || k.id === "ondertitels" ? "Jelly Leon nog niet gekoppeld" : "Zonder koppeling heeft de Hub hier geen gegevens."} />
             ))}
           </div>
         </>
@@ -334,6 +335,8 @@ export function JellySectie({ koppelingen, verouderd, nu }: { koppelingen: Koppe
               ? <AanbevelingenBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
               : kaart.id === "afspelen"
               ? <AfspelenBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
+              : kaart.id === "ondertitels"
+              ? <OndertitelsBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />
               : <GpuBanenBron key={kaart.id} koppeling={k} oudeLijst={verouderd} nu={nu} />)}
           </div>
           <p><Link href="/media/apparaten" className={buttonVariants({ variant: "secundair", size: "klein" })} data-testid="media-apparaten-link">Apparaten (Jelly Leon)</Link></p>

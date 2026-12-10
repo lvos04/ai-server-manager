@@ -8493,6 +8493,51 @@
         ]
       }
     },
+    "/api/v1/adapterkoppelingen/{link_id}/jelly-leon/ondertitels": {
+      "get": {
+        "operationId": "ondertitels_api_v1_adapterkoppelingen__link_id__jelly_leon_ondertitels_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ondertitels Api V1 Adapterkoppelingen  Link Id  Jelly Leon Ondertitels Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nederlandse ondertitels: dekking, wachtende beoordelingen en vertaalmotor (alleen lezen)",
+        "tags": [
+          "adapterkoppelingen"
+        ]
+      }
+    },
     "/api/v1/adapterkoppelingen/{link_id}/mediaguard": {
       "get": {
         "description": "De dienst leest alleen running en paused per CPU- en GPU-baan, met brontijd en geldigheid.",

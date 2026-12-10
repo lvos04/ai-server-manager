@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from datetime import datetime
 from ipaddress import ip_address
 from typing import Any
@@ -50,6 +51,15 @@ VASTE_WAARDEN = {
     ("quality_finding", "ernst"): {"info", "waarschuwing", "fout"},
     ("quality_finding", "severity"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("subtitle_translation", "origin"): {"machine_translation", "sync_copy"},
+    # BeoordelingController._statussen in de plugin (S-P5-107).
+    ("subtitle_translation", "status"): {
+        "concept",
+        "te_beoordelen",
+        "goedgekeurd",
+        "gepubliceerd",
+        "afgekeurd",
+        "verborgen",
+    },
     ("backups", "dekking"): {"onbekend"},
     ("gpu_lane", "stand"): {"ok", "full", "unknown"},
     ("gpu_lane", "topologie"): {"two_gpu", "a310_only", "uhd770_only", "single_other", "none", "onbekend"},
@@ -449,11 +459,99 @@ def evidence(row: dict[str, Any], bewijs_id: str) -> dict[str, Any]:
     return out
 
 
+def _woord(*waarden: str) -> Callable[[Any], Any]:
+    """Vast woord of niets: andere tekst (bijvoorbeeld een titel) valt weg, de rest van het event blijft (geschoond)."""
+    return lambda v: v if isinstance(v, str) and v in waarden else None
+
+
+def _opaak(v: Any) -> str:
+    if not isinstance(v, str) or not OPAQUE.fullmatch(v):
+        raise onjuist()
+    return v
+
+
+def _codes(*waarden: str) -> Callable[[Any], Any]:
+    def lijst(v: Any) -> list[str]:
+        if not isinstance(v, list) or len(v) > 16:
+            raise onjuist()
+        return [c for c in v if isinstance(c, str) and c in waarden]
+
+    return lijst
+
+
+# S-P5-62: ondertitelevents (B03 §10.10/F3.5.5, plugin @ S-P5-107). Per veld de controle; `None` = veld weglaten.
+_REVIEW_REDENEN = (
+    "score_band",
+    "feedback_drempel",
+    "spoorkeuze_zou_verschuiven",
+    # shortcut: pluginreden mislukte kalibratie ontbreekt (woordregel), valt weg als onbekend; opnemen na hernoemen.
+    "kalibratie_niet_toegestaan",
+    "auto_publish_uit",
+    "video_onbekend",
+    "vermoedelijke_knip",
+)
+_BLOKKADES = (
+    "herkomst",
+    "structuurfout",
+    "lege_cues",
+    "onvertaald",
+    "onder_afkeurgrens",
+    "bron_onleesbaar",
+    "beheerder",
+    "vertaling_ongeldig",
+    *_REVIEW_REDENEN,
+)
+ONDERTITEL_VELDEN: dict[str, Callable[[Any], Any]] = {
+    "translation_id": _opaak,
+    "pair": _woord("en-nl"),
+    "score": getal,
+    "revision": getal,
+    "cues_changed": getal,
+    "failed": getal,
+    "orphan_count": getal,
+    "offset_ms": lambda v: getal(v, negatief=True),
+    "framerate_factor": getal,
+    "status": _woord(*VASTE_WAARDEN[("subtitle_translation", "status")]),
+    "reason_code": _woord(*_REVIEW_REDENEN, "orphan_surge", "breaker"),
+    "blockers": _codes(*_BLOKKADES),
+    "scope": _woord("item", "series", "library", "server"),
+    # MtVertaalClient.StandAsync: availability en engine; model-ID's zijn vrije tekst en worden nooit bewaard.
+    "state": _woord("uit", "beschikbaar", "onbereikbaar", "geweigerd"),
+    "engine": _woord("mt_app", "ollama", "none"),
+    "model_ids": lambda _: None,
+}
+ONDERTITEL_EVENTS = {
+    "media.subtitle.translated": {"translation_id", "pair", "score", "status", "revision"},
+    "media.subtitle.synced": {"translation_id", "offset_ms", "framerate_factor"},
+    "media.subtitle.review_requested": {"translation_id", "score", "reason_code"},
+    "media.subtitle.corrected": {"translation_id", "revision", "cues_changed"},
+    "media.subtitle.rejected": {"translation_id", "blockers"},
+    "media.subtitle.superseded": {"translation_id"},
+    "media.subtitle.depublished": {"scope", "failed"},  # `count` is een algemene telling
+    "media.subtitle_engine.changed": {"state", "engine", "model_ids"},
+    "media.subtitle_store.frozen": {"reason_code", "orphan_count"},
+}
+# Wat elk event mag dragen naast zijn eigen velden (zie `event`).
+ALGEMENE_VELDEN = EVENT_TELLINGEN | {"hardware", "breaker", "ernst", "severity", "reason", "first_at"}
+# Vaste entity-ID's van de ondertitelmodule: de motor en het bereik van een depublicatie; nooit een item-ID.
+ONDERTITEL_ENTITEITEN = {"engine", "item", "series", "library", "server"}
+
+
+def ondertitel_payload(event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Onbekend ondertiteltype of veld buiten de witte lijst: geweigerd. Waarde buiten vaste woorden: geschoond."""
+    velden = ONDERTITEL_EVENTS.get(event_type)
+    if velden is None or not set(payload) <= velden | ALGEMENE_VELDEN:
+        raise onjuist()
+    uit = {k: ONDERTITEL_VELDEN[k](v) for k, v in payload.items() if k in velden}
+    return {k: v for k, v in uit.items() if v is not None}
+
+
 def event(row: Any) -> EventEnvelope:
     try:
         env = EventEnvelope.model_validate(row)
     except ValidationError:
         raise onjuist() from None
+    ondertitel = env.event_type.startswith("media.subtitle")
     if (
         env.source_app != "jelly-leon"
         or not env.event_type.startswith("media.")
@@ -462,11 +560,13 @@ def event(row: Any) -> EventEnvelope:
         or not (
             OPAQUE.fullmatch(env.entity.id)
             or env.entity.id in {"core", "worker", "quality", "devices", "media", "jelly-leon"}
+            or (ondertitel and env.entity.id in ONDERTITEL_ENTITEITEN)
         )
         or not (OPAQUE.fullmatch(env.actor.id) or (env.actor.type == "system" and env.actor.id == "jelly-leon"))
     ):
         raise onjuist()
-    payload: dict[str, Any] = {k: getal(v) for k, v in env.payload.items() if k in EVENT_TELLINGEN}
+    payload: dict[str, Any] = ondertitel_payload(env.event_type, env.payload) if ondertitel else {}
+    payload |= {k: getal(v) for k, v in env.payload.items() if k in EVENT_TELLINGEN}
     for flag in ("hardware", "breaker"):
         if flag in env.payload:
             if type(env.payload[flag]) is not bool:

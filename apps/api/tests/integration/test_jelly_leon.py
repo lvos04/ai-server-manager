@@ -62,6 +62,7 @@ class Sim:
     resultaat: Reply | None = None
     bewijs_extra: dict[str, Any] = field(default_factory=dict)
     jtis: set[str] = field(default_factory=set)
+    rijen: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # per itemtype, met paginering
 
     def antwoord(self, path: str, auth: str) -> Reply:
         if path in ("/Users/Me", "/Items/Counts"):
@@ -110,6 +111,12 @@ class Sim:
                     "timestamp_utc": iso(utcnow()),
                 },
             )
+        if route.path == "/connector/v1/items" and query["type"][0] in self.rijen:
+            begin, limit = int(query.get("cursor", ["0"])[0]), int(query["limit"][0])
+            alle = self.rijen[query["type"][0]]
+            na = str(begin + limit) if begin + limit < len(alle) else None
+            pagina = {"items": alle[begin : begin + limit], "next_cursor": na}
+            return Reply(200, {"type": query["type"][0], "observed_at": iso(utcnow()), **pagina})
         if route.path == "/connector/v1/items":
             return Reply(
                 200, {"type": query["type"][0], "items": [self.data], "observed_at": iso(utcnow()), "next_cursor": None}

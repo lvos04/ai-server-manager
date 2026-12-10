@@ -1548,5 +1548,25 @@
     "opmerking": "Scherm getest met een nagebootste microfoon en nagebootste spraak-app (unit- en API-tests groen; e2e nog niet gedraaid). NIET GEVALIDEERD: echte microfoon op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands. Schermdeel (S-P5-59): herkende tekst komt eerst in het tekstveld; bij lage zekerheid een zichtbare waarschuwing; een actie uit spraak wordt alleen een voorstel met de gewone goedkeuring. Bewijst: herkende tekst eerst in het tekstveld, waarschuwing bij lage zekerheid, een actie uit spraak wordt alleen een voorstel met de gewone goedkeuring.",
     "repo": "ai-server-manager",
     "bijgewerkt": "2026-12-08"
+  },
+  {
+    "id": "B03-049",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-62 (deel Hub, kaart Nederlandse ondertitels): apps/web/src/app/media/Ondertitels.tsx en ondertitelweergave.ts; tests apps/web/tests/unit/ondertitels.test.tsx, apps/web/e2e/50-ondertitels.spec.ts en 40-jelly-alle-kaarten.spec.ts (360, 390, 768, 1440 px), apps/web/review/peil-review.spec.ts (media-jelly-*), apps/api/tests/integration/test_jelly_ondertitels.py (GET /api/v1/adapterkoppelingen/{id}/jelly-leon/ondertitels, kindrol 403). Ontwerp: docs/ontwerp/HUB_P5_ONTWERP.md, paragraaf S-P5-62.",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): de kaart en de events zijn alleen getest met een nagebootste plugin en nagebootste events; de plugin stuurt synced, superseded en store.frozen nog niet.",
+    "opmerking": "Kaart en events getest met nagebootste events. NIET GEVALIDEERD: echte Jelly Leon op de NAS. Alleen lezen: dekking, wachtende beoordelingen, motorstand en versheid; niet gekoppeld of niet gepind is onbekend (grijs, met reden), motor uit is Uit en geen storing; een kind ziet de kaart niet. Beoordelen gebeurt in Jelly Leon zelf (alleen een link bij een veilig https-adres).",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-10"
+  },
+  {
+    "id": "JLT-27",
+    "status": "Bezig",
+    "validatie": "Unit-getest; Sim-getest; NIET GEVALIDEERD (echte NAS)",
+    "bewijs": "S-P5-62 (deel Hub, events): media.subtitle.*, media.subtitle_engine.changed en media.subtitle_store.frozen via de bestaande inbox met ontdubbeling; witte lijst in apps/api/src/hub/adapters/jelly_projectie.py (ondertitel_payload); tests apps/api/tests/unit/test_jelly_ondertitel_events.py en apps/api/tests/integration/test_jelly_ondertitels.py (onbekend type, veld buiten de witte lijst, titel, gebruikersnaam en ondertiteltekst geweigerd; vrije tekst in een vast veld geschoond).",
+    "blokkade": "NIET GEVALIDEERD (echte NAS): de kaart en de events zijn alleen getest met een nagebootste plugin en nagebootste events; de plugin stuurt synced, superseded en store.frozen nog niet.",
+    "opmerking": "Kaart en events getest met nagebootste events. NIET GEVALIDEERD: echte Jelly Leon op de NAS. Geweigerd betekent: de hele eventpagina wordt geweigerd en de cursor blijft staan; geschoond betekent: een waarde buiten de vaste woorden valt weg. Alleen store.frozen wordt een incident.",
+    "repo": "ai-server-manager",
+    "bijgewerkt": "2026-12-10"
   }
 ]

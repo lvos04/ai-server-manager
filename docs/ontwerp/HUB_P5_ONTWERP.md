@@ -15,6 +15,7 @@ De browser praat nooit rechtstreeks met een dienst: elk scherm leest via een Hub
 | S-P5-55 | Exporteren en herstellen |
 | S-P5-56 | Netwerk |
 | S-P5-57 | Zoeken en antwoordkaart |
+| S-P5-62 | Kaart Nederlandse ondertitels op het scherm Media |
 
 ## S-P5-51 · Verwachtingen
 
@@ -447,3 +448,58 @@ Een browser geeft geen systeemdemping door; "gedempt" is dus deze schakelaar.
 antwoord) · toestemming nodig · **"uitspraak niet beschikbaar"** (geen TTS-app of 501: schakelaar weg, reden zichtbaar) · gedempt.
 Hub-API: `status`, `sessies` (lijst, start, beëindigen, verwijderen, transcripten wissen), `beurten`, `spraakbeurten`
 (audio), `transcripten/{id}/bevestigen|intentie|uitspraak`, `toestemmingen`; vanaf viewer, kind nooit.
+
+## S-P5-62 · Nederlandse ondertitels
+
+**Doel.** Een beheerder ziet op het scherm Media hoeveel van de bibliotheek Nederlandse ondertitels heeft, hoeveel
+machinevertalingen op een beoordeling wachten en in welke stand de vertaalmotor van Jelly Leon staat. De Hub leest
+alleen; beoordelen, publiceren en de motor instellen gebeuren in Jelly Leon (beheerpagina Ondertitels). Bronnen:
+B03 F3.5.5/F3.5.6 (events en connector-itemtypen), ADR-0017 (geen titels naar de Hub), `COMPONENTEN.md` ‘6. StatKaart
+(C-05)’, ‘7. Versheid (C-06)’ en ‘Validatielabel (C-09)’.
+
+**Plaats en rol.** Zevende kaart in de sectie Jelly Leon op `/media`, na GPU-banen; geen nieuw navigatiepunt. Lezen
+vanaf viewer; de kindrol heeft geen pad naar Media en de Hub weigert haar op de leesroute (403) zonder de plugin te
+vragen.
+
+**Gegevens.** `GET /api/v1/adapterkoppelingen/{id}/jelly-leon/ondertitels`: de Hub leest alle pagina's van
+`subtitle_coverage` en `subtitle_translation` (hooguit 25 × 200 rijen; meer is "onbekend") en telt op. Antwoord:
+`dekking` (`total`, `with_nl`, `without_nl`, `unknown`, oudste `measured_at`, aantal bibliotheken; `null` zonder
+inventaris), `beoordeling` (`wacht` = vertalingen met status `te_beoordelen`, `vertalingen`), `motor` (laatst gemelde
+stand uit het event `media.subtitle_engine.changed` in de inbox: `uit`, `beschikbaar`, `onbereikbaar`, `geweigerd` of
+`onbekend`, met `gemeld_op`) en `meting` (versheid van de lezing). Geen ID's, titels of tekst in het antwoord.
+
+**Opbouw (StatKaart C-05 via JellyKaart).** Titel "Nederlandse ondertitels"; waarde = afgerond-naar-beneden percentage
+met Nederlands, eenheid "% met Nederlandse ondertitels", "· gemeten". Daaronder een `dl`: Met Nederlands (x van y
+items), Zonder Nederlands, Taal onbekend, Wacht op beoordeling (n vertalingen), Vertaalmotor (stand in woorden met
+"gemeld ‹tijd›"), Inventaris gemeten. Versheid "Bijgewerkt" met bron "Jelly Leon · ondertitels" en het Validatielabel.
+Vervolg: secundaire knop **Beheren in Jelly Leon** (nieuw tabblad) naar `/web/#/configurationpage?name=JellyLeonSubtitles`
+op het adres van de koppeling, alleen als dat een veilig https-adres is; anders de tekst "Geen veilig adres bekend;
+stel de koppeling in bij Diensten." (geen dode link).
+
+**Vertaalmotor in woorden.** `uit` → "Uit" (geen badge: bewust uit is geen storing en telt niet mee als probleem);
+`beschikbaar` → "Aan (beschikbaar)" (geen badge, nooit groen zonder meting van de Hub); `onbereikbaar` → "Niet
+bereikbaar" (badge Beperkt); `geweigerd` → "Geweigerd: de vertaalmotor weigert de sleutel" (badge Beperkt); `onbekend` →
+"Onbekend" met de reden ("nog geen stand gemeld"; grijs badge Onbekend).
+
+**Toestanden.**
+- *Niet gekoppeld* (geen koppeling): grijze kaart "Niet gekoppeld" met reden, zoals de andere zes; geen verzoek.
+- *Niet gepind* (409 `not_linked`): Onbekend (grijs), reden "Jelly Leon kent de Hub nog niet: de Hub-sleutelset is
+  niet gepind." Nooit groen, nooit een getal.
+- *Module uit* (501): Niet beschikbaar, reden "Ondertitels staan uit in Jelly Leon (module uit)."
+- *Leeg*: verse lezing zonder inventaris of met 0 items: "Nog geen ondertitelinventaris"; motor en wachtrij blijven zichtbaar.
+- *Onbekend*: tegenstrijdige aantallen (som klopt niet, wachtend > totaal) of een meting die niet gezond is.
+- *Verouderd*: meting ouder dan 15 minuten of een lijst die niet ververst: gearceerd met "Laatst bekend".
+- *Fout* (502/onbereikbaar): Melding "Onbekend: ophalen mislukt." met de reden; geen getal.
+- *Laden*: skelet.
+
+**Events (Hub-kant).** De Hub pollt de outbox van Jelly Leon en bewaart ondertitelevents in de bestaande inbox
+(ontdubbeld op `event_id` en `source_event_id`). Per type staat een witte lijst van velden vast (`translation_id`,
+`score`, `status`, `revision`, `reason_code`, `blockers`, `scope`, `count`, `failed`, `state`, `engine`, …).
+*Geweigerd* (de hele pagina; de cursor blijft staan, niets in de inbox): een onbekend type in het ondertiteldomein, een
+veld buiten de witte lijst, een privacysleutel (titel, gebruikersnaam, item-ID, pad) of een niet-ondoorzichtig
+`translation_id`. *Geschoond* (veld weg, event blijft): een waarde buiten de vaste woorden, bijvoorbeeld een titel als
+`status`, en `model_ids`. Alleen `media.subtitle_store.frozen` maakt een incident; een afgewezen vertaling of een motor
+die uit of onbereikbaar is niet (ADR-0051).
+
+**Toegankelijkheid.** `article` met h3 onder h2 Jelly Leon; status in woorden, niet alleen kleur; tijd in `<time>`;
+de knop heeft een verborgen "(opent in een nieuw tabblad)"; geen horizontaal scrollen op 360–1440 px.

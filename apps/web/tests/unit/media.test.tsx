@@ -295,13 +295,13 @@ describe("Media: toestanden van het scherm", () => {
     expect(ketenLink([mso(vers), mso(vers, { id: "mso-2" })], "media-source-optimizer", "/downloads")).toBe("/instellingen/diensten");
   });
 
-  it("Jelly Leon is niet meer gepland: zonder koppeling zes grijze kaarten en een verwijzing naar Diensten", () => {
+  it("Jelly Leon is niet meer gepland: zonder koppeling zeven grijze kaarten en een verwijzing naar Diensten", () => {
     const html = inhoud([MG]);
     const t = tekst(html);
     expect(t).not.toContain("Gepland in fase P4");
     expect(t).toContain("Jelly Leon is niet gekoppeld");
     expect(t).not.toContain("Jellyfin");
-    expect(html.match(/data-staat="niet_gekoppeld"/g)).toHaveLength(6);
+    expect(html.match(/data-staat="niet_gekoppeld"/g)).toHaveLength(7);
   });
 
   it("media staat niet meer in PLANNED", () => {
