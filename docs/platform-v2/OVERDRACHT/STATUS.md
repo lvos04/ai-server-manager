@@ -590,12 +590,12 @@ staat hoger dan `Bezig`.
 
 | Repo en bronstand | Stappen | Wat is gebouwd en beproefd |
 |---|---|---|
-| zoeken-en-persoonlijke-ai · `e579fb0` (#69, #70) | S-P5-10 t/m S-P5-13, S-P5-15, S-P5-16, S-P5-18 t/m S-P5-24, S-P5-103 | Ingest met adapters voor bestanden, Immich, logbestanden en de mediaserver (met kinderfilter), zoeken met paginering over een momentopname, rijbeveiliging met een aparte querierol, vraag-en-antwoord met citaten en afweer tegen ingesloten opdrachten zonder taalmodel, portabiliteit en privacyrapport, chat- en spraaksessies (spraakherkenning geeft 501), uitspraak van antwoorden, intentrouter, discover en statuspagina, image en rooktest, en de image van de vertaalmotor `mt` (alleen CPU, standaard uit). |
+| zoeken-en-persoonlijke-ai · `42fde69` (#71, #72) | S-P5-10 t/m S-P5-13, S-P5-15, S-P5-16, S-P5-18 t/m S-P5-24, S-P5-103, S-P5-900 | Ingest met adapters voor bestanden, Immich, logbestanden en de mediaserver (met kinderfilter), zoeken met paginering over een momentopname, rijbeveiliging met een aparte querierol, vraag-en-antwoord met citaten en afweer tegen ingesloten opdrachten zonder taalmodel, portabiliteit en privacyrapport, chat- en spraaksessies (spraakherkenning geeft 501), uitspraak van antwoorden, intentrouter, discover en statuspagina, image en rooktest, en de image van de vertaalmotor `mt` (alleen CPU, standaard uit). Dekkingsregels I14-14-05 en I25-25-04 (`Geblokkeerd`, BG-06) en EX21. |
 | home-control-hub · `d82a3f1` (#88, #89) | S-P5-30 t/m S-P5-35, S-P5-37 | Simulators voor NetAlertX en AdGuard Home, apparaten en adreshistorie, DNS-samenvatting met uitzonderingen als voorstel en fail-safe, verkeersdiagnose met eerlijke labels, VPN- en tunnelbewaking, beveiligingsbevindingen met goedkeuringsstroom (geen directe schrijfacties), connector, events, OpenAPI, image en rooktest. |
 | ai-server-manager · `01304f9` (#349, #350) | S-P5-02, S-P5-50 t/m S-P5-64 | Contractdelta voor de model-apps, voorspellend onderhoud, update- en rollbackcentrum, draagbare export en herstelwizard, de schermen Netwerk, Zoeken met antwoordkaart, Bronnen en rechten, Spraak in de chat, Fork-dashboard, Verwijderen en verhuizen, de Hub-kaart "Nederlandse ondertitels" en de optionele model-apps; images, rooktest en volledige ontwerpreview. |
 | appstore-en-fork · `6a2a22a` (#43, #44) | S-P5-70 t/m S-P5-73 | Forkregister en upstream volgen, samenvoegvoorstellen met de poort vóór productie, catalogus- en validatorregels voor de model-apps, image en rooktest. |
-| jelly-leon-platform · `2cbbba0` (#140, #141) | S-P5-80, S-P5-81, S-P5-83 t/m S-P5-86 | Verwijderplan zonder dataverlies, verhuisplan via export, de controlelijsten I12, I14, I21, I25 en I26 en de manifesten van de optionele model-apps. |
-| jelly-leon · `1b64cff5f5` (#1424 t/m #1427) | S-P5-100, S-P5-102, S-P5-104 t/m S-P5-107, S-P5-111, S-P5-115 | Imagebewaking en één adrescontrole voor model-apps, koppeling met de vertaalmotor met het geheim buiten de configuratie, vertaalpijplijn in de werker, kwaliteitsscore en publicatiedrempel (automatisch publiceren uit), correctieroutes en vertaalgeheugen, events en Hub-toegang, pluginpagina "Ondertitels" en het meetslot JLT-28 met de eindimage. |
+| jelly-leon-platform · `8475991` (#142, #143) | S-P5-80, S-P5-81, S-P5-83 t/m S-P5-86, S-P5-900 | Verwijderplan zonder dataverlies, verhuisplan via export, de controlelijsten I12, I14, I21, I25 en I26 en de manifesten van de optionele model-apps. NIET GEVALIDEERD met blokkade in de regels EX15, EX47 en EX48. |
+| jelly-leon · `2d79bbce46` (#1430 t/m #1433) | S-P5-100, S-P5-102, S-P5-104 t/m S-P5-107, S-P5-111, S-P5-115, S-P5-900 | Imagebewaking en één adrescontrole voor model-apps, koppeling met de vertaalmotor met het geheim buiten de configuratie, vertaalpijplijn in de werker, kwaliteitsscore en publicatiedrempel (automatisch publiceren uit), correctieroutes en vertaalgeheugen, events en Hub-toegang, pluginpagina "Ondertitels" en het meetslot JLT-28 met de eindimage. Dekkingsregels JLT-18 (`Bezig`, alleen adresregels) en B03-059 en B03-079 (`Geblokkeerd`, BG-06); NIET GEVALIDEERD (account) bij EX48. |
 | jelly-leon-web · `6bca2f7ab4` (#76, #77) | S-P5-120, S-P5-121 | Dialoog "Ondertitels (Jelly Leon)" op de itempagina en de correctie-editor in de webfork. |
 | jelly-leon-clients · `6aecdd00` (#201 t/m #206) | S-P5-130 | Clientmatrix van de machinevertaling in de emulators en de desktopclient, zonder wijziging aan clientcode. |
 
@@ -645,11 +645,11 @@ voor P5 zijn genomen in het keuzemenu van 2026-11-27.
 | T-03 | Geheim voor de sync-push van de forks (taak gebruiker) | Open; de rijen blijven `Geblokkeerd` met NIET GEVALIDEERD (account). |
 | T-22 | Accounts en sleutels voor de onderdelen van P5 (taak gebruiker) | Open; Tailscale, Cloudflare en de API-sleutels van de bronnen ontbreken bewust; NIET GEVALIDEERD (account). |
 
-Uit de dekkingscontrole van S-P5-900 (hoofdstuk 8, delen A t/m E; 95 ID's) komen zes punten in andere repos die daar
-als herstelketen worden opgepakt; deze stap wijzigt daar niets: geen bewijsregel in zoeken-en-persoonlijke-ai voor
-I14-14-05, I25-25-04 en EX21; geen bewijsregel in jelly-leon voor JLT-18, B03-059 en B03-079; en `Bezig` zonder
-NIET GEVALIDEERD in de rijen uit P0 tot en met P2 voor EX15 en EX47 (jelly-leon-platform) en EX48 (jelly-leon,
-jelly-leon-web, jelly-leon-clients, jelly-leon-platform).
+Uit de dekkingscontrole van S-P5-900 (hoofdstuk 8, delen A t/m E; 95 ID's) zijn de ontbrekende bewijsregels en de
+ontbrekende labels NIET GEVALIDEERD in zoeken-en-persoonlijke-ai, jelly-leon-platform en jelly-leon hersteld (zie de
+tabel hierboven). Open blijft één punt: EX48 staat in jelly-leon-web en jelly-leon-clients op `Bezig` zonder
+NIET GEVALIDEERD (wel met een blokkadetekst); dat deel komt uit P0/P1 en echt forkbeheer vraagt een account (T-03,
+BLOK-05).
 
 ### Uitkomst van de gate
 
