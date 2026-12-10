@@ -3,7 +3,7 @@
 **Rol:** Nieuw eigen managementplatform.  
 **Aanpak:** Bouwen volgens B01, daarna installeren.  
 **Bron:** 02_BOUWPLANNEN/B01_HOME_CONTROL_HUB.md.  
-Vul bij **Tag** voor de Hub `0.1.4@sha256:e3a1173959de6b0b99a3ce391e3c78b32439bf44c565f8a79d5d4bdafc0257ed` en voor de executor `0.1.4@sha256:08c7747948f196406e9d8c4d944563eb5fc95418ee6238ba1f2d5861a0fe4562` in. [Formulierwaarden voor beide apps](../../../deploy/truenas/CUSTOM_APP.md#0-image-en-tag-publiek-met-digest)
+Vul bij **Tag** voor de Hub `0.2.0@sha256:b5db88d94bcdce68f42bc775b7980c1b186d6f7bd6f221db0521415500e369c3` en voor de executor `0.2.0@sha256:439d3bbdc7cc70e05881ab60d367db8ff09805bc6d9941536ed630da4c428cfc` in. [Formulierwaarden voor beide apps](../../../deploy/truenas/CUSTOM_APP.md#0-image-en-tag-publiek-met-digest)
 
 ## 1. Vooraf controleren
 Backups, JSON-RPC adapter, monitoring, risk engine en auth minimaal klaar.

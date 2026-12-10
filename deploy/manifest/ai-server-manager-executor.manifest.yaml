@@ -11,13 +11,13 @@ description_nl: >-
   via de TrueNAS-API, en controleert elk verzoek zelf opnieuw. Koppelen met de Hub gaat met een koppelcode en de
   Hub-vingerafdruk op de statuspagina; zolang hij niet gekoppeld is of geen TrueNAS-sleutel met schrijfrechten heeft,
   voert hij niets uit.
-version: "0.1.4"
+version: "0.2.0"
 install:
   method: custom_app
 image:
   repository: ghcr.io/lvos04/ai-server-manager-executor
-  tag: "0.1.4"
-  digest: "sha256:08c7747948f196406e9d8c4d944563eb5fc95418ee6238ba1f2d5861a0fe4562"
+  tag: "0.2.0"
+  digest: "sha256:439d3bbdc7cc70e05881ab60d367db8ff09805bc6d9941536ed630da4c428cfc"
 custom_app:
   storage:
     - name: appdata
