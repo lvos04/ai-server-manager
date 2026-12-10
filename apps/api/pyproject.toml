@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hub"
-version = "0.1.4"
+version = "0.2.0"
 description = "AI Server Manager — centrale Hub (API, worker, AI-runner) van TrueNAS Home Platform V2"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

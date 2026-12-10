@@ -655,5 +655,7 @@ en jelly-leon-clients; geen status is gewijzigd.
 
 ### Uitkomst van de gate
 
-`volgt`. Wordt ingevuld door S-P5-910 (gate P5) volgens paragraaf 7.4 van het stappenplan. De faseregel P5 blijft
+`gate P5 gehaald` (GATE GEHAALD, `RAPPORT-A-GATE-3.md`: 24 VOLDAAN · 23 ALLEEN OP DE ECHTE NAS TE BEWIJZEN · 0 NIET
+VOLDAAN). S-P5-910, 2026-12-10, volgens paragraaf 7.4 van het stappenplan; rapporten onder `.lokaal/ketens/GATE-P5/`.
+De faseregel P5 blijft
 `Bezig` met `Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account)`.

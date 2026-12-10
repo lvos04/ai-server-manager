@@ -2,6 +2,20 @@
 
 Alle noemenswaardige wijzigingen. Versies volgen `VERSION`; images krijgen exact deze tag (nooit `latest`).
 
+## [0.2.0] - 2026-12-10
+
+Hub en executor voor de eindrelease van TrueNAS Home Platform V2. Alle stappen van fase P5 zijn afgevinkt en gate P5
+is gehaald (`RAPPORT-A-GATE-3.md`: 24 VOLDAAN · 23 ALLEEN OP DE ECHTE NAS TE BEWIJZEN · 0 NIET VOLDAAN).
+
+- **Hub-kaart Ondertitels.** Automatisch vertalen en automatisch publiceren staan standaard uit (BG-20).
+- **Updatecentrum** in de Hub.
+- **Export en herstel** in de Hub.
+- **Catalogus van model-apps.** Optioneel en standaard uit; zonder digest weigert de Hub de installatie.
+- **Zoeken, Spraak, AdGuard en NetAlertX** in de Hub. Spraakherkenning en zoeken op omschrijving geven 501 (BG-06).
+- **Contract 1.4** in alle repos byte-gelijk en gepind.
+- Validatie: Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account).
+- Pins en digests in manifest en installatiedocs volgen na de release.
+
 ## [0.1.4] — 2026-11-30 (Hub en executor)
 
 - **Eén ACL-aanpak: preset Apps en daarna Strip ACL.** Op een verse dataset met preset Apps (aclmode restricted)

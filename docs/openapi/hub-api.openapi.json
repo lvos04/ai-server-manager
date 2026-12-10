@@ -7271,7 +7271,7 @@
   "info": {
     "description": "Centrale Hub van TrueNAS Home Platform V2 (B01/B02/B09/B12). Fouten: `{code, message, details, trace_id}`; mutaties vereisen `Idempotency-Key` (UUID).",
     "title": "AI Server Manager — Hub API",
-    "version": "0.1.4"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
