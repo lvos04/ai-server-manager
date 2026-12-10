@@ -37,9 +37,9 @@ def test_elk_ondertiteltype_uit_het_bouwplan_is_bekend_en_heeft_een_veldcontrole
 
 
 def test_motorstand_blijft_als_vast_woord_en_modelnamen_vallen_weg() -> None:
-    ev = _event("media.subtitle_engine.changed", {"state": "uit", "engine": "none", "model_ids": ["x"]}, "engine")
+    ev = _event("media.subtitle_engine.changed", {"state": "uit", "engine": "none", "model_ids": ["x"]}, "media")
     assert projectie.event(ev).payload == {"state": "uit", "engine": "none"}
-    ev = _event("media.subtitle_engine.changed", {"state": "kapot", "engine": "Mijn Motor"}, "engine")
+    ev = _event("media.subtitle_engine.changed", {"state": "kapot", "engine": "Mijn Motor"}, "media")
     assert projectie.event(ev).payload == {}  # geschoond: geen vrije tekst in de Hub
 
 
@@ -68,15 +68,16 @@ def test_titel_als_waarde_van_een_vast_veld_wordt_geschoond() -> None:
     }
 
 
-def test_entity_alleen_ondoorzichtig_of_een_vast_woord_van_de_module() -> None:
-    assert projectie.event(_event("media.subtitle.depublished", {"scope": "item", "count": 1}, "item")).payload == {
+def test_entity_alleen_ondoorzichtig_of_een_vast_woord() -> None:
+    # De plugin meldt motor en depublicatie op entity-ID "media" (SubtitlesModule.Beoordeling.cs).
+    assert projectie.event(_event("media.subtitle.depublished", {"scope": "item", "count": 1}, "media")).payload == {
         "scope": "item",
         "count": 1,
     }
     with pytest.raises(OutboundError):
         projectie.event(_event("media.subtitle.depublished", {"scope": "item"}, "Bibliotheek Films"))
-    with pytest.raises(OutboundError):  # de vaste woorden gelden alleen voor ondertitelevents
-        projectie.event(_event("media.watchgroup.degraded", {}, "engine"))
+    with pytest.raises(OutboundError):
+        projectie.event(_event("media.subtitle_engine.changed", {"state": "uit"}, "engine"))
 
 
 def test_andere_domeinen_blijven_ongewijzigd() -> None:

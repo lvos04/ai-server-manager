@@ -106,6 +106,12 @@ def _meting(status: basis.Status, tijden: list[datetime], max_age_s: int) -> bas
     )
 
 
+def _slechtste(metingen: list[dict[str, Any]]) -> dict[str, Any]:
+    """De eerste ongezonde meting; anders de oudste (een gezonde meting heeft altijd een meettijd)."""
+    slecht = [m for m in metingen if m["status"] != "healthy"]
+    return slecht[0] if slecht else min(metingen, key=lambda m: m["observed_at"])
+
+
 class Adapter:
     def __init__(self, db: Session, settings: Settings, link: AdapterLink, keys: KeyRing):
         self.db, self.settings, self.link, self.keys = db, settings, link, keys
@@ -254,8 +260,7 @@ class Adapter:
             rijen += pagina["items"]
             metingen.append(pagina["meting"])
             if (cursor := pagina["next_cursor"]) is None:
-                slecht = [m for m in metingen if m["status"] != "healthy"]
-                return rijen, slecht[0] if slecht else min(metingen, key=lambda m: m["observed_at"])
+                return rijen, _slechtste(metingen)
         raise outbound.OutboundError("te_veel_items")
 
     def ondertitels(self) -> dict[str, Any]:
@@ -273,10 +278,7 @@ class Adapter:
             dekking["bibliotheken"] = len(dekking_rijen)
         if any("status" not in r for r in vertalingen):
             raise projectie.onjuist()
-        meting = next(
-            (m for m in (meting_dekking, meting_vertaling) if m["status"] != "healthy"),
-            min(meting_dekking, meting_vertaling, key=lambda m: m["observed_at"]),
-        )
+        meting = _slechtste([meting_dekking, meting_vertaling])
         return {
             "dekking": dekking,
             "beoordeling": {

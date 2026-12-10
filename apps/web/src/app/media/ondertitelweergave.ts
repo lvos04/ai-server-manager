@@ -22,7 +22,7 @@ export const MOTOR: Record<string, { tekst: string; badge: StatusView | null }> 
   uit: { tekst: "Uit", badge: null },
   beschikbaar: { tekst: "Aan (beschikbaar)", badge: null },
   onbereikbaar: { tekst: "Niet bereikbaar", badge: { tone: "degraded", label: "Beperkt" } },
-  geweigerd: { tekst: "Geweigerd: de vertaalmotor weigert de sleutel", badge: { tone: "degraded", label: "Beperkt" } },
+  geweigerd: { tekst: "Geweigerd door Jelly Leon; zie de beheerpagina", badge: { tone: "degraded", label: "Beperkt" } },
   onbekend: { tekst: "Onbekend", badge: { tone: "unknown", label: "Onbekend" } },
 };
 const MOTOR_REDEN: Record<string, string> = {

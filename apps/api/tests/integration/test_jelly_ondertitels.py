@@ -1,5 +1,6 @@
 """S-P5-62: kaart Nederlandse ondertitels en de ondertitelevents van Jelly Leon (nagebootste plugin, geen echte NAS)."""
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -56,7 +57,7 @@ def _ondertitel(soort: str, payload: dict[str, Any], entity: dict[str, str] | No
 
 def _motor(state: str, engine: str = "mt_app") -> dict[str, Any]:
     return _ondertitel(
-        "media.subtitle_engine.changed", {"state": state, "engine": engine}, {"type": "subtitle_engine", "id": "engine"}
+        "media.subtitle_engine.changed", {"state": state, "engine": engine}, {"type": "subtitle_engine", "id": "media"}
     )
 
 
@@ -120,6 +121,27 @@ def test_te_veel_paginas_onvolledige_rij_en_lege_inventaris(admin: Any, sim: Sim
     sim.rijen["subtitle_translation"] = [_vertaling("gepubliceerd")] * 5001
     response = admin.get(pad)
     assert response.status_code == 502 and response.json()["details"]["reason"] == "te_veel_items"
+    # Elke status van Vertaling.Statussen in de plugin wordt geteld; alleen te_beoordelen wacht.
+    statussen = ["concept", "te_beoordelen", "gepubliceerd", "afgekeurd", "verborgen"]
+    statussen += ["vervangen_door_menselijk", "opnieuw_controleren", "wees"]
+    sim.rijen["subtitle_translation"] = [_vertaling(s) for s in statussen]
+    assert admin.get(pad).json()["beoordeling"] == {"wacht": 1, "vertalingen": 8}
+    # Een meettijd in de toekomst (pluginklok loopt voor) is onbekend zonder meettijd; nooit een serverfout.
+    toekomst = iso(utcnow() + timedelta(minutes=3))
+    for meettijd in (
+        {"subtitle_coverage": toekomst},
+        {"subtitle_coverage": toekomst, "subtitle_translation": toekomst},
+    ):
+        sim.meettijd = meettijd
+        response = admin.get(pad)
+        assert response.status_code == 200, response.text
+        meting = response.json()["meting"]
+        assert (meting["status"], meting["observed_at"], meting["reason_code"]) == (
+            "unknown",
+            None,
+            "meettijd_onbekend",
+        )
+    sim.meettijd = {}
     # Een vrije tekst als status (bijvoorbeeld een titel) is geen vast woord: het antwoord wordt geweigerd.
     sim.rijen["subtitle_translation"] = [{**_vertaling("gepubliceerd"), "status": "Een Film"}]
     assert admin.get(pad).status_code == 502
@@ -156,7 +178,7 @@ def test_ondertitelevents_witte_lijst_geweigerd_geschoond_en_ontdubbeld(
             {"translation_id": vertaling, "pair": "en-nl", "score": 0.82, "status": "te_beoordelen", "revision": 1},
         ),
         _ondertitel(
-            "media.subtitle.review_requested", {"translation_id": vertaling, "score": 0.6, "reason_code": "score_band"}
+            "media.subtitle.review_requested", {"translation_id": vertaling, "score": None, "reason_code": "score_band"}
         ),
         _ondertitel(
             "media.subtitle.rejected", {"translation_id": vertaling, "blockers": ["onvertaald", "vrije tekst"]}
@@ -165,7 +187,7 @@ def test_ondertitelevents_witte_lijst_geweigerd_geschoond_en_ontdubbeld(
         _ondertitel(
             "media.subtitle.depublished",
             {"scope": "item", "count": 1, "failed": 0},
-            {"type": "subtitle_publication", "id": "item"},
+            {"type": "subtitle_publication", "id": "media"},
         ),
         _motor("onbereikbaar"),
         _ondertitel("media.subtitle.synced", {"translation_id": vertaling, "offset_ms": -120, "framerate_factor": 1.0}),
@@ -184,6 +206,8 @@ def test_ondertitelevents_witte_lijst_geweigerd_geschoond_en_ontdubbeld(
     assert payloads["media.subtitle_engine.changed"] == {"state": "onbereikbaar", "engine": "mt_app"}
     assert payloads["media.subtitle.depublished"] == {"scope": "item", "count": 1, "failed": 0}
     assert payloads["media.subtitle.synced"]["offset_ms"] == -120
+    # Vertaling.Score is nullable in de plugin: een lege score valt weg, het event blijft.
+    assert payloads["media.subtitle.review_requested"] == {"translation_id": vertaling, "reason_code": "score_band"}
 
     def geweigerd(event: dict[str, Any], na: str) -> None:
         sim.events, sim.na = [event], na

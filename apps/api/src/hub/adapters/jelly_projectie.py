@@ -51,14 +51,16 @@ VASTE_WAARDEN = {
     ("quality_finding", "ernst"): {"info", "waarschuwing", "fout"},
     ("quality_finding", "severity"): {"hoog", "middel", "aanwijzing", "onbekend"},
     ("subtitle_translation", "origin"): {"machine_translation", "sync_copy"},
-    # BeoordelingController._statussen in de plugin (S-P5-107).
+    # Vertaling.Statussen in de plugin (SubtitlesModule.Vertaling.cs, B03 F3.5.2).
     ("subtitle_translation", "status"): {
         "concept",
         "te_beoordelen",
-        "goedgekeurd",
         "gepubliceerd",
         "afgekeurd",
         "verborgen",
+        "vervangen_door_menselijk",
+        "opnieuw_controleren",
+        "wees",
     },
     ("backups", "dekking"): {"onbekend"},
     ("gpu_lane", "stand"): {"ok", "full", "unknown"},
@@ -484,7 +486,6 @@ _REVIEW_REDENEN = (
     "score_band",
     "feedback_drempel",
     "spoorkeuze_zou_verschuiven",
-    # shortcut: pluginreden mislukte kalibratie ontbreekt (woordregel), valt weg als onbekend; opnemen na hernoemen.
     "kalibratie_niet_toegestaan",
     "auto_publish_uit",
     "video_onbekend",
@@ -504,7 +505,7 @@ _BLOKKADES = (
 ONDERTITEL_VELDEN: dict[str, Callable[[Any], Any]] = {
     "translation_id": _opaak,
     "pair": _woord("en-nl"),
-    "score": getal,
+    "score": lambda v: None if v is None else getal(v),  # Vertaling.Score is nullable
     "revision": getal,
     "cues_changed": getal,
     "failed": getal,
@@ -533,8 +534,6 @@ ONDERTITEL_EVENTS = {
 }
 # Wat elk event mag dragen naast zijn eigen velden (zie `event`).
 ALGEMENE_VELDEN = EVENT_TELLINGEN | {"hardware", "breaker", "ernst", "severity", "reason", "first_at"}
-# Vaste entity-ID's van de ondertitelmodule: de motor en het bereik van een depublicatie; nooit een item-ID.
-ONDERTITEL_ENTITEITEN = {"engine", "item", "series", "library", "server"}
 
 
 def ondertitel_payload(event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -560,7 +559,6 @@ def event(row: Any) -> EventEnvelope:
         or not (
             OPAQUE.fullmatch(env.entity.id)
             or env.entity.id in {"core", "worker", "quality", "devices", "media", "jelly-leon"}
-            or (ondertitel and env.entity.id in ONDERTITEL_ENTITEITEN)
         )
         or not (OPAQUE.fullmatch(env.actor.id) or (env.actor.type == "system" and env.actor.id == "jelly-leon"))
     ):

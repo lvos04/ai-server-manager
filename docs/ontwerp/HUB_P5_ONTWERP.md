@@ -478,7 +478,7 @@ stel de koppeling in bij Diensten." (geen dode link).
 
 **Vertaalmotor in woorden.** `uit` → "Uit" (geen badge: bewust uit is geen storing en telt niet mee als probleem);
 `beschikbaar` → "Aan (beschikbaar)" (geen badge, nooit groen zonder meting van de Hub); `onbereikbaar` → "Niet
-bereikbaar" (badge Beperkt); `geweigerd` → "Geweigerd: de vertaalmotor weigert de sleutel" (badge Beperkt); `onbekend` →
+bereikbaar" (badge Beperkt); `geweigerd` → "Geweigerd door Jelly Leon; zie de beheerpagina" (badge Beperkt); `onbekend` →
 "Onbekend" met de reden ("nog geen stand gemeld"; grijs badge Onbekend).
 
 **Toestanden.**
