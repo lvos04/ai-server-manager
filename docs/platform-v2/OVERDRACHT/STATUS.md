@@ -580,3 +580,78 @@ Alleen op de echte NAS of hardware te bewijzen (onderdelen van DEEL B in `STAPPE
 | MediaGuard met viewerrol en de Hub-koppeling met de echte plugin | JLT-73 (MediaGuard-deel) | N-P6-05 |
 | Echte overname vanuit Emby, laatste delta en controlelijst | JLT-70 t/m JLT-74 | N-P6-11, N-P6-12, N-P6-13 |
 | Upgrade, terugzetten en gegevensbescherming op de eindstand | JLT-60, JLT-61, JLT-65 | N-P6-12 |
+
+## P5 — netwerk, persoonlijke AI, forkbeheer en optionele lokale modellen: gebouwd en in de simulator getest (2026-12-10)
+
+P5 is op de ontwikkelmachine gebouwd en tegen simulators, proefcontainers en emulators getest. De tabel noemt de
+laatste gepushte commit per baan bij de samenvoeging (S-P5-900). De cijfers tussen haakjes zijn de bijbehorende
+Forgejo-runs, alle met uitkomst `success`. De stand per ID staat in de `EVIDENCE.json` van elke repo; geen enkele rij
+staat hoger dan `Bezig`.
+
+| Repo en bronstand | Stappen | Wat is gebouwd en beproefd |
+|---|---|---|
+| zoeken-en-persoonlijke-ai · `e579fb0` (#69, #70) | S-P5-10 t/m S-P5-13, S-P5-15, S-P5-16, S-P5-18 t/m S-P5-24, S-P5-103 | Ingest met adapters voor bestanden, Immich, logbestanden en de mediaserver (met kinderfilter), zoeken met paginering over een momentopname, rijbeveiliging met een aparte querierol, vraag-en-antwoord met citaten en afweer tegen ingesloten opdrachten zonder taalmodel, portabiliteit en privacyrapport, chat- en spraaksessies (spraakherkenning geeft 501), uitspraak van antwoorden, intentrouter, discover en statuspagina, image en rooktest, en de image van de vertaalmotor `mt` (alleen CPU, standaard uit). |
+| home-control-hub · `d82a3f1` (#88, #89) | S-P5-30 t/m S-P5-35, S-P5-37 | Simulators voor NetAlertX en AdGuard Home, apparaten en adreshistorie, DNS-samenvatting met uitzonderingen als voorstel en fail-safe, verkeersdiagnose met eerlijke labels, VPN- en tunnelbewaking, beveiligingsbevindingen met goedkeuringsstroom (geen directe schrijfacties), connector, events, OpenAPI, image en rooktest. |
+| ai-server-manager · `01304f9` (#349, #350) | S-P5-02, S-P5-50 t/m S-P5-64 | Contractdelta voor de model-apps, voorspellend onderhoud, update- en rollbackcentrum, draagbare export en herstelwizard, de schermen Netwerk, Zoeken met antwoordkaart, Bronnen en rechten, Spraak in de chat, Fork-dashboard, Verwijderen en verhuizen, de Hub-kaart "Nederlandse ondertitels" en de optionele model-apps; images, rooktest en volledige ontwerpreview. |
+| appstore-en-fork · `6a2a22a` (#43, #44) | S-P5-70 t/m S-P5-73 | Forkregister en upstream volgen, samenvoegvoorstellen met de poort vóór productie, catalogus- en validatorregels voor de model-apps, image en rooktest. |
+| jelly-leon-platform · `2cbbba0` (#140, #141) | S-P5-80, S-P5-81, S-P5-83 t/m S-P5-86 | Verwijderplan zonder dataverlies, verhuisplan via export, de controlelijsten I12, I14, I21, I25 en I26 en de manifesten van de optionele model-apps. |
+| jelly-leon · `1b64cff5f5` (#1424 t/m #1427) | S-P5-100, S-P5-102, S-P5-104 t/m S-P5-107, S-P5-111, S-P5-115 | Imagebewaking en één adrescontrole voor model-apps, koppeling met de vertaalmotor met het geheim buiten de configuratie, vertaalpijplijn in de werker, kwaliteitsscore en publicatiedrempel (automatisch publiceren uit), correctieroutes en vertaalgeheugen, events en Hub-toegang, pluginpagina "Ondertitels" en het meetslot JLT-28 met de eindimage. |
+| jelly-leon-web · `6bca2f7ab4` (#76, #77) | S-P5-120, S-P5-121 | Dialoog "Ondertitels (Jelly Leon)" op de itempagina en de correctie-editor in de webfork. |
+| jelly-leon-clients · `6aecdd00` (#201 t/m #206) | S-P5-130 | Clientmatrix van de machinevertaling in de emulators en de desktopclient, zonder wijziging aan clientcode. |
+
+Vervallen door besluit BG-06 (embeddings en spraakherkenning uit): S-P5-14, S-P5-17, S-P5-101, S-P5-108 en S-P5-109.
+VERSIE 2 en geblokkeerd: S-P5-82 (het gepinde NetAlertX-image vraagt NET_RAW en NET_ADMIN en het Hub-beleid weigert
+dat; de rijen I11-11-01 t/m I11-11-06 blijven `Geblokkeerd`). S-P5-01 is niet als aparte stap gedraaid; de besluiten
+voor P5 zijn genomen in het keuzemenu van 2026-11-27.
+
+### NIET GEVALIDEERD op de echte omgeving
+
+| Nr | Wat in P5 niet bewezen kan worden | Soort | ID's | Waar het wordt opgepakt |
+|---|---|---|---|---|
+| 1 | NetAlertX op de NAS: installatie, scannen van het echte netwerk, meldingstest, koppeling met de Hub | echte NAS, account | I11-11-01 t/m I11-11-06; B10-001, B10-002; EX33 | N-P6-07; S-P6-22; T-22; D03 |
+| 2 | AdGuard Home: proef op één apparaat, omschakeling van de router-DNS, terugval bij uitval | echte NAS, router | I12-12-01 t/m I12-12-06; B10-003; EX31, EX32 | N-P6-07; D11; T-22 |
+| 3 | Tailscale en Cloudflared: echte tunnel, intrekken van toegang, echte uitval | echte NAS, account | I21-21-01 t/m I21-21-06; B10-005; EX34 | N-P6-07; T-22; daarna BG-09 opnieuw (BLOK-10) |
+| 4 | Verkeersdiagnose en beveiligingsbevindingen op echte gegevens; uitvoering van een voorstel via de executor | echte NAS | B10-004, B10-006 | N-P6-07; N-P6-03 |
+| 5 | Bestaande apps op de NAS: inventaris, behouden, uitschakelen door de gebruiker | echte NAS | I26-26-01, I26-26-03, I26-26-04, I26-26-05 | N-P6-05 |
+| 6 | Emby: de gebruiker verwijdert Emby zelf, na de overstap | echte NAS, gebruiker | I26-26-02, I26-26-06 | N-P6-13; nooit door het platform |
+| 7 | Zoeken op de NAS: installatie, echte bronnen (bestanden, Immich, media, logs), prestatie, herindexeren na herstel | echte NAS, account | I14-14-01 t/m I14-14-05; I25-25-01 t/m I25-25-06; B07-001 t/m B07-006; EX36, EX43, EX44; C1.3-ZPA-14 | N-P6-08; S-P6-06; S-P6-17; T-22 |
+| 8 | Spraak: echte microfoon en luidspreker op telefoon en PWA, echte spraakherkenning en uitspraak in het Nederlands | hardware, echte NAS | B15-001 t/m B15-007; EX49 | N-P6-08; S-P6-12; S-P6-17; BLOK-02; BLOK-09 |
+| 9 | Vraag-en-antwoord met een echt lokaal taalmodel; bewaking "geen betaalde overschrijding" in productie | echte NAS, account | B07-005; EX17, EX21 | N-P6-03; N-P6-08; S-P6-18; D09 |
+| 10 | Voorspellend onderhoud op echte meetreeksen over weken | echte NAS | B02-009 | N-P6-03 |
+| 11 | Echte update en echt terugzetten van een app | echte NAS | B01-010; EX15 | N-P6-03; S-P6-20 |
+| 12 | Herstel van de Hub op een echte tweede host | echte NAS, tweede host | B01-012; EX50 | N-P6-14; S-P6-20 |
+| 13 | Echt forkbeheer: de echte upstream-repos, een synchronisatiebranch pushen, echte controle-uitkomsten | account | B08-005; EX48 | Z-01, T-03, BLOK-05; N-P6-09; voorbereiding S-P6-20 |
+| 14 | Echt verwijderen en verhuizen van een app | echte NAS, tweede host | B08-006; EX50 (deel) | B08-006: N-P6-03; EX50: N-P6-14 |
+| 15 | Model-apps installeren op de NAS; geheugen- en CPU-gebruik; de meting D08 voor de GPU | echte NAS | C1.3-ASM-22; B03-044 (deel image) | N-P6-03; N-P6-10; D08; BLOK-09 |
+| 16 | De P5-modules van B03 aan op de NAS: vertaling, embeddings, audiotaalcontrole, segmentdetectie; rekentijd en pauzegedrag | echte NAS | B03-038, B03-044, B03-045, B03-046, B03-048, B03-049, B03-059, B03-079; JLT-18, JLT-21, JLT-27, JLT-28, JLT-29, JLT-32 | N-P6-10; BLOK-18 |
+| 17 | Clientmatrix op echte apparaten: televisies, telefoons, Swiftfin, Kodi | hardware, Mac met Xcode | JLT-25, JLT-26 | N-P6-10; BLOK-02 |
+| 18 | Hub-kaart en Hub-toegang van B03 tegen de echte Hub en de echte Jelly Leon | echte NAS | B03-049 (Hub-deel); JLT-27 (Hub-deel) | N-P6-10; BLOK-07 |
+| 19 | De imagebewaking en de adrescontrole op de NAS-installatie | echte NAS | C1.3-JL-09 | N-P6-10 |
+| 20 | De Hub-schermen van P5 met een echte schermlezer, in fel licht en op echte telefoons | hardware | de ID's van S-P5-51, S-P5-53 en S-P5-55 t/m S-P5-63 | BLOK-02; N-P6-03 |
+| 21 | De fase als geheel op de echte omgeving | echte NAS, hardware, account | faseregel `P5` in `EVIDENCE_PROGRAMMA.json` | S-P6-50; S-P6-60; DEEL B van `STAPPEN_P6.md` |
+
+### Open besluiten en taken
+
+| ID | Wat | Stand |
+|---|---|---|
+| BG-06 | Optionele lokale modellen: welke apps, en wie maakt wat? | Genomen (keuzemenu 2026-11-27): een aparte optionele app `mt`, voorlopig geen embeddings, geen tweede spraakproducent. Gevolg: S-P5-14, S-P5-17, S-P5-101, S-P5-108 en S-P5-109 vervallen; spraakherkenning en zoeken op omschrijving geven 501. |
+| BG-18 | Vertaalmotor en licentie van het vertaalmodel | Genomen (2026-11-27): app `mt`, standaard uit, model in de image onder een vrije licentie; alleen modellen met een ruime licentie en pas na een gemeten budget. Gebouwd in S-P5-103. |
+| BG-20 | Automatisch vertalen en automatisch publiceren | Genomen (2026-11-27): beide uit, per bibliotheek aan te zetten, publiceren pas na kalibratie, wachttijd 72 uur. |
+| BG-09 | Mogen mensen van buiten jullie huis meekijken? | Genomen: nee, alleen thuis (BLOK-10). Komt pas terug na een gevalideerde Tailscale op de NAS. |
+| Z-01 | Hoe pusht de upstream-sync van de forks zijn resultaat? | Genomen (2026-11-27): de gebruiker maakt zelf een fijnmazig token en zet het als repo-geheim in beide forks; tot dan blijft de sync-push uit (BLOK-05). |
+| D03 | NAS-adres en domeinen | Open; wordt ingevuld bij de NAS-uitvoering (N-P6-01, N-P6-07). De controlelijsten houden een invulveld. |
+| D08 | Intel-GPU-rendernodes | Open; meting op de NAS (N-P6-03, N-P6-10). Tot dan draaien model-apps alleen op CPU en staan ze standaard uit. |
+| D11 | Router en DNS-terugval | Open; wordt ingevuld bij N-P6-07. Tot dan alleen voorstellen; de router wordt niet aangeraakt. |
+| T-03 | Geheim voor de sync-push van de forks (taak gebruiker) | Open; de rijen blijven `Geblokkeerd` met NIET GEVALIDEERD (account). |
+| T-22 | Accounts en sleutels voor de onderdelen van P5 (taak gebruiker) | Open; Tailscale, Cloudflare en de API-sleutels van de bronnen ontbreken bewust; NIET GEVALIDEERD (account). |
+
+Uit de dekkingscontrole van S-P5-900 (hoofdstuk 8, delen A t/m E; 95 ID's) komen zes punten in andere repos die daar
+als herstelketen worden opgepakt; deze stap wijzigt daar niets: geen bewijsregel in zoeken-en-persoonlijke-ai voor
+I14-14-05, I25-25-04 en EX21; geen bewijsregel in jelly-leon voor JLT-18, B03-059 en B03-079; en `Bezig` zonder
+NIET GEVALIDEERD in de rijen uit P0 tot en met P2 voor EX15 en EX47 (jelly-leon-platform) en EX48 (jelly-leon,
+jelly-leon-web, jelly-leon-clients, jelly-leon-platform).
+
+### Uitkomst van de gate
+
+`volgt`. Wordt ingevuld door S-P5-910 (gate P5) volgens paragraaf 7.4 van het stappenplan. De faseregel P5 blijft
+`Bezig` met `Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account)`.
