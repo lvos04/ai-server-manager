@@ -62,6 +62,8 @@ test("Verwijderen: plan splitst wat verdwijnt en wat blijft; één bevestiging d
   await blok.getByLabel(/Typ .* om te bevestigen/).fill("media-source-optimizer");
   await expect(knop).not.toHaveAttribute("aria-disabled", "true");
   await expectNoHorizontalScroll(page, "Verwijderen en verhuizen");
+  // Na het invullen staat de rij Terugzetten half onder de vaste kopbalk; axe telt dat als te klein doel (zie 48-netwerk).
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectAccessible(page, "Verwijderen en verhuizen");
 });
 
