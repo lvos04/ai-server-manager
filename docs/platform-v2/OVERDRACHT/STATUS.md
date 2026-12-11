@@ -674,11 +674,11 @@ uit GHCR teruggelezen en gelijk aan de onderstaande pins. Ze staan in de release
 | appstore-en-fork | `ghcr.io/lvos04/appstore-en-fork:0.2.0` | `sha256:af2b3bca9998e901b9f3c0fc97bd0dc703735f8e65cec53af289e826e64bf84f` | `f8170a0` |
 | Zoeken en persoonlijke AI | `ghcr.io/lvos04/zoeken-en-persoonlijke-ai:0.2.0` | `sha256:a70734c25f2a1198e7aca117c030ebf84c92f2d0569aae5502e694c1583d4ab4` | `a5b6441` |
 | Vertaalapp mt (alleen CPU, standaard uit) | `ghcr.io/lvos04/mt:0.2.0` | `sha256:8f46bbc24e25928d41d6f997de93c55e08c454824338016b18229fb5d587212a` | zoeken-en-persoonlijke-ai `a5b6441` |
-| jelly-leon-platform | `ghcr.io/lvos04/jelly-leon-platform:0.2.0` | `sha256:1408b3beb8e0e715eeeb05112ae0e023df9888a914a905992a16e65597b4311d` | `65e4d86` |
+| jelly-leon-platform | `ghcr.io/lvos04/jelly-leon-platform:0.2.1` | `sha256:cccf35b749c099d708af138e5d790c26852a90520922ca7585eae8047e5a852c` | `e6ddcab` (pin `08cbaae`) |
 | Jelly Leon met webclient 12.4.0-jl.2 | `ghcr.io/lvos04/jelly-leon:12.4.0-jl.3` | `sha256:15bc1fc32bbe668caa5e59a2547efb654eaa67bc9c89861d1974bd48016e6a36` | `851115b` (web `7f16017`) |
 | Jelly Leon apparaatclients | release `v0.2.0` (geen image) | n.v.t. | jelly-leon-clients `532b91e` |
 | MediaGuard | `ghcr.io/lvos04/mediaguard-core:1.4.7-aio` | `sha256:fddfc1a78439e4305b7422eb1169377bf726e844f698b8ef8e6ba40260d56d32` | `47d3b90` |
-| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer:1.7.0` | `sha256:7b1ce89e1fe5313384bbb641f37fe722cb7da462e76325ecd33ff049439c63a4` | `a924e61` |
+| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer:1.7.1` | `sha256:c8e87d836b5cb6ff1f4bbabe124edc9227fda1bdeac0898e0a4ba3a6580c557b` | `18cd692` |
 | my_house | `ghcr.io/lvos04/my_house:0.3.4` | `sha256:29a252be5107e89caf2ab1874e3f1060eff25db8f6ba1408d1e84eda72c5211b` | `94c9665` |
 | Gateway (nieuw, releasekandidaat) | `ghcr.io/lvos04/gateway-truenas:1.0.0-rc1-aio` | `sha256:f93a0128aa1de1405854a8ee7abd09c63b54aafab3350e850a2ef546ed42bb8f` | `22f0180` |
 | TV-bronarchitect (nieuw) | `ghcr.io/lvos04/tv-source-architect:0.1.0` | `sha256:a546d31160e297441169f41d150cd8376a101cc6e3bb5a772831621e46af81fc` | `22564d2` |
@@ -686,6 +686,13 @@ uit GHCR teruggelezen en gelijk aan de onderstaande pins. Ze staan in de release
 Het draaiboek noemt bij MSO nu doelschema 770 (uit `BIJWERKEN.md` van 1.7.0) en verwijst voor MediaGuard en MSO naar
 de beslisboom van release 1.4.7 en 1.7.0. Gateway en TV-bronarchitect hebben geen eigen draaiboekonderdeel; de
 gebruiker installeert ze alleen na een eigen besluit volgens hun formulier.
+
+**Hotfixes na de eerste NAS-uitrol (11 december 2026).** jelly-leon-platform 0.2.1 en MSO 1.7.1 vervangen 0.2.0 en
+1.7.0 in de tabel hierboven, in het draaiboek en in `EVIDENCE_PROGRAMMA.json`. Beide digests zijn op 11 december 2026
+anoniem uit GHCR teruggelezen. jelly-leon-platform leest nu de bestandsmetadata op TrueNAS Apps-datasets met een
+triviale NFSv4-ACL en zet bij het opstarten de eigen mappen en bestanden veilig terug naar `0700`/`0600`, zonder
+symlinks of hardlinks te volgen; een bestaande Hub-koppeling blijft behouden. MSO doet hetzelfde voor `/appdata/web` en
+geeft een duidelijke melding als de websleutelrechten niet te zetten zijn. Het doelschema van MSO blijft 770.
 
 ### NIET GEVALIDEERD op de echte omgeving
 
