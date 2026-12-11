@@ -98,7 +98,7 @@ Je doorloopt dit draaiboek zelf in de webinterface van TrueNAS, de Hub en de app
 | home-control-hub | `ghcr.io/lvos04/home-control-hub` | `0.2.0@sha256:ae44d3577e987a645a491ccdbfd24eedf984267e05bbb04ce9dab4de5751fba9` | [Bewaking en koppelingen][hch] |
 | appstore-en-fork | `ghcr.io/lvos04/appstore-en-fork` | `0.2.0@sha256:af2b3bca9998e901b9f3c0fc97bd0dc703735f8e65cec53af289e826e64bf84f` | [Appstore][winkel] |
 | MediaGuard | `ghcr.io/lvos04/mediaguard-core` | `1.4.7-aio@sha256:fddfc1a78439e4305b7422eb1169377bf726e844f698b8ef8e6ba40260d56d32` | [Bestaande MediaGuard bijwerken][mg-bijwerken] |
-| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer` | `1.7.1@sha256:c8e87d836b5cb6ff1f4bbabe124edc9227fda1bdeac0898e0a4ba3a6580c557b` | [Bestaande MSO bijwerken][mso-bijwerken] |
+| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer` | `1.7.2@sha256:c816d33bab85eae8527890cb2b6abe387b0b74e00664923af9128b01a6f43665` | [Bestaande MSO bijwerken][mso-bijwerken] |
 | my_house | `ghcr.io/lvos04/my_house` | `0.3.4@sha256:29a252be5107e89caf2ab1874e3f1060eff25db8f6ba1408d1e84eda72c5211b` | [Alles-in-één-image][huis] |
 | Zoeken en persoonlijke AI | `ghcr.io/lvos04/zoeken-en-persoonlijke-ai` | `0.2.0@sha256:a70734c25f2a1198e7aca117c030ebf84c92f2d0569aae5502e694c1583d4ab4` | [Zoeken][zoeken] |
 | Vertaling (mt, alleen CPU, standaard uit) | `ghcr.io/lvos04/mt` | `0.2.0@sha256:8f46bbc24e25928d41d6f997de93c55e08c454824338016b18229fb5d587212a` | [Vertaling][mt] |
@@ -268,7 +268,7 @@ De draaiende instellingen afwijken van het plan, de melding alleen via de Hub we
 
 ### Voor je begint
 
-**Besluit van 26 november 2026.** Werk de bestaande Media Source Optimizer bij naar 1.6.1 en de bestaande MediaGuard naar 1.3.0-aio. Dit vervangt het besluit van 25 november om MediaGuard op de huidige versie te houden. De tabel geeft sinds 10 december 2026 de opvolger 1.4.7-aio (MediaGuard) en sinds 11 december 2026 de hersteluitgave 1.7.1 (MSO, doelschema 770 zoals 1.7.0). Gebruik die pins. Begin na heel 02 en na 03 met de inventaris. Houd Emby bereikbaar en houd de kijkgeschiedenis per gebruiker en de actuele MediaGuard-voortgang leesbaar, ook tijdens het onderhoud. Werk één app tegelijk bij.
+**Besluit van 26 november 2026.** Werk de bestaande Media Source Optimizer bij naar 1.6.1 en de bestaande MediaGuard naar 1.3.0-aio. Dit vervangt het besluit van 25 november om MediaGuard op de huidige versie te houden. De tabel geeft sinds 10 december 2026 de opvolger 1.4.7-aio (MediaGuard) en sinds 11 december 2026 de uitgave 1.7.2 (MSO, doelschema 770 zoals 1.7.0 en 1.7.1). `BIJWERKEN.md` van release 1.7.2 noemt nog de 1.7.1-pin; neem de 1.7.2-pin uit de tabel. Gebruik die pins. Begin na heel 02 en na 03 met de inventaris. Houd Emby bereikbaar en houd de kijkgeschiedenis per gebruiker en de actuele MediaGuard-voortgang leesbaar, ook tijdens het onderhoud. Werk één app tegelijk bij.
 
 ### Wat je doet
 
@@ -754,7 +754,7 @@ De installatiebladen I01 t/m I26 staan in de repo ai-server-manager onder `docs/
 | <a name="bron-mg"></a>`media-guard-ultimate` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../media-guard-ultimate/deploy/truenas/CUSTOM_APP.md) |
 | <a name="bron-mgterug"></a>`media-guard-ultimate` | `deploy/truenas/CUSTOM_APP.md` — Terugzetten na een mislukte upgrade (alleen als achtergrond, sla stap 2 over) | [Open lokaal](../../../../media-guard-ultimate/deploy/truenas/CUSTOM_APP.md#terugzetten-na-een-mislukte-upgrade) |
 | <a name="bron-mg-bijwerken"></a>`media-guard-ultimate` | `deploy/truenas/BIJWERKEN.md` — beslisboom per opzet, gegevensvergelijking en terugweg | [Open lokaal](../../../../media-guard-ultimate/deploy/truenas/BIJWERKEN.md) · [Release 1.4.7](https://github.com/lvos04/media-guard-ultimate/blob/v1.4.7/deploy/truenas/BIJWERKEN.md) |
-| <a name="bron-mso-bijwerken"></a>`media-source-optimizer` | `deploy/truenas/BIJWERKEN.md` — herkenning, herstelpunten, bijwerken en terugweg | [Open lokaal](../../../../media-source-optimizer/deploy/truenas/BIJWERKEN.md) · [Release 1.7.1 met pin](https://github.com/lvos04/media-source-optimizer/blob/346f42c97d3d7b0601165b315d66c8b1cb5602d1/deploy/truenas/BIJWERKEN.md) |
+| <a name="bron-mso-bijwerken"></a>`media-source-optimizer` | `deploy/truenas/BIJWERKEN.md` — herkenning, herstelpunten, bijwerken en terugweg | [Open lokaal](../../../../media-source-optimizer/deploy/truenas/BIJWERKEN.md) · [Release 1.7.2 (pin uit de tabel)](https://github.com/lvos04/media-source-optimizer/blob/v1.7.2/deploy/truenas/BIJWERKEN.md) |
 | <a name="bron-mso"></a>`media-source-optimizer` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../media-source-optimizer/deploy/truenas/CUSTOM_APP.md) |
 | <a name="bron-msoherstel"></a>`media-source-optimizer` | `docs/TRUENAS_CUSTOM_APP.md` — achtergrond bij terugdraaien | [Open lokaal](../../../../media-source-optimizer/docs/TRUENAS_CUSTOM_APP.md#terugdraaien-via-truenas) · [Uitvoering volgens de beslisboom][mso-bijwerken] |
 | <a name="bron-huis"></a>`my_house` | `deploy/truenas/CUSTOM_APP.md` | [Open lokaal](../../../../my_house/deploy/truenas/CUSTOM_APP.md) |

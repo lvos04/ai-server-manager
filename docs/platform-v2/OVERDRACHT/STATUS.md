@@ -678,7 +678,7 @@ uit GHCR teruggelezen en gelijk aan de onderstaande pins. Ze staan in de release
 | Jelly Leon met webclient 12.4.0-jl.2 | `ghcr.io/lvos04/jelly-leon:12.4.0-jl.3` | `sha256:15bc1fc32bbe668caa5e59a2547efb654eaa67bc9c89861d1974bd48016e6a36` | `851115b` (web `7f16017`) |
 | Jelly Leon apparaatclients | release `v0.2.0` (geen image) | n.v.t. | jelly-leon-clients `532b91e` |
 | MediaGuard | `ghcr.io/lvos04/mediaguard-core:1.4.7-aio` | `sha256:fddfc1a78439e4305b7422eb1169377bf726e844f698b8ef8e6ba40260d56d32` | `47d3b90` |
-| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer:1.7.1` | `sha256:c8e87d836b5cb6ff1f4bbabe124edc9227fda1bdeac0898e0a4ba3a6580c557b` | `18cd692` |
+| Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer:1.7.2` | `sha256:c816d33bab85eae8527890cb2b6abe387b0b74e00664923af9128b01a6f43665` | `e1c9a9a` |
 | my_house | `ghcr.io/lvos04/my_house:0.3.4` | `sha256:29a252be5107e89caf2ab1874e3f1060eff25db8f6ba1408d1e84eda72c5211b` | `94c9665` |
 | Gateway (nieuw, releasekandidaat) | `ghcr.io/lvos04/gateway-truenas:1.0.0-rc1-aio` | `sha256:f93a0128aa1de1405854a8ee7abd09c63b54aafab3350e850a2ef546ed42bb8f` | `22f0180` |
 | TV-bronarchitect (nieuw) | `ghcr.io/lvos04/tv-source-architect:0.1.0` | `sha256:a546d31160e297441169f41d150cd8376a101cc6e3bb5a772831621e46af81fc` | `22564d2` |
@@ -693,6 +693,15 @@ anoniem uit GHCR teruggelezen. jelly-leon-platform leest nu de bestandsmetadata 
 triviale NFSv4-ACL en zet bij het opstarten de eigen mappen en bestanden veilig terug naar `0700`/`0600`, zonder
 symlinks of hardlinks te volgen; een bestaande Hub-koppeling blijft behouden. MSO doet hetzelfde voor `/appdata/web` en
 geeft een duidelijke melding als de websleutelrechten niet te zetten zijn. Het doelschema van MSO blijft 770.
+
+**MSO 1.7.2 (11 december 2026).** MSO 1.7.2 vervangt 1.7.1 in de tabel hierboven, in het draaiboek en in
+`EVIDENCE_PROGRAMMA.json`; de digest is op 11 december 2026 anoniem uit GHCR teruggelezen en gelijk aan `digests.json`
+van de release. Torrent-indexers werken nu zelfstandig zonder Prowlarr: vijf eigen definities (Nyaa, SubsPlease,
+EZTV, Torrents-CSV en YTS), zes open torrentbronnen in de catalogus (ook AnimeTosho via Torznab), RSS-definities met
+automatische magnetlink uit een infohash, de indexerdialoog voor alle adapters en het inlezen van een eigen
+YAML-definitie, Prowlarr-migratie voor catalogusbronnen zonder Torznab, en activeren vanuit de catalogus overschrijft
+nooit een eigen indexer of sleutel. Het doelschema blijft 770 en de bijwerkprocedure is ongewijzigd; `BIJWERKEN.md`
+van release 1.7.2 noemt nog de 1.7.1-pin, het draaiboek neemt de 1.7.2-pin uit de eigen tabel.
 
 ### NIET GEVALIDEERD op de echte omgeving
 

@@ -52,7 +52,7 @@
       "id": "P6",
       "status": "Bezig",
       "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account)",
-      "bewijs": "Eindreleases van platform V2 uitgebracht en met anoniem teruggelezen GHCR-digest vastgelegd in OVERDRACHT/NAS_ACCEPTATIE.md (dertien pins) en onder releases hierboven (peildatum 2026-12-10): ai-server-manager 0.2.0 en executor 0.2.0, home-control-hub 0.2.0, appstore-en-fork 0.2.0, zoeken-en-persoonlijke-ai 0.2.0 met de vertaalapp mt 0.2.0 (alleen CPU), jelly-leon-platform 0.2.1 (hersteluitgave 2026-12-11), jelly-leon 12.4.0-jl.3 (webclient 12.4.0-jl.2, apparaatclients 0.2.0), mediaguard-core 1.4.7-aio, media-source-optimizer 1.7.1 (hersteluitgave 2026-12-11), my_house 0.3.4 en de nieuwe apps gateway-truenas 1.0.0-rc1-aio en tv-source-architect 0.1.0. Het NAS-acceptatiedraaiboek N-P6-01 t/m N-P6-14 en de installatie-instructies staan klaar voor de gebruiker; per ID staat de stand in de EVIDENCE.json van elke repo.",
+      "bewijs": "Eindreleases van platform V2 uitgebracht en met anoniem teruggelezen GHCR-digest vastgelegd in OVERDRACHT/NAS_ACCEPTATIE.md (dertien pins) en onder releases hierboven (peildatum 2026-12-10): ai-server-manager 0.2.0 en executor 0.2.0, home-control-hub 0.2.0, appstore-en-fork 0.2.0, zoeken-en-persoonlijke-ai 0.2.0 met de vertaalapp mt 0.2.0 (alleen CPU), jelly-leon-platform 0.2.1 (hersteluitgave 2026-12-11), jelly-leon 12.4.0-jl.3 (webclient 12.4.0-jl.2, apparaatclients 0.2.0), mediaguard-core 1.4.7-aio, media-source-optimizer 1.7.2 (2026-12-11), my_house 0.3.4 en de nieuwe apps gateway-truenas 1.0.0-rc1-aio en tv-source-architect 0.1.0. Het NAS-acceptatiedraaiboek N-P6-01 t/m N-P6-14 en de installatie-instructies staan klaar voor de gebruiker; per ID staat de stand in de EVIDENCE.json van elke repo.",
       "blokkade": "NIET GEVALIDEERD (echte NAS): geen enkele release is als Custom App op de NAS geïnstalleerd; de E2E-, herstel- en 72-uursproef (N-P6-01 t/m N-P6-14) zijn niet op de NAS uitgevoerd; de Emby-proefstop en overname zijn niet gedaan. NIET GEVALIDEERD (hardware): echte apparaten, GPU's en clients. NIET GEVALIDEERD (account): externe accounts en sleutels. Alleen de gebruiker voert het draaiboek uit en vinkt af in Excel.",
       "bijgewerkt": "2026-12-10"
     }
@@ -150,11 +150,11 @@
     },
     {
       "project": "Media Source Optimizer",
-      "gecontroleerde_stand": "1.7.1 (tag v1.7.1 → 18cd692)",
-      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/media-source-optimizer:1.7.1@sha256:c8e87d836b5cb6ff1f4bbabe124edc9227fda1bdeac0898e0a4ba3a6580c557b; hersteluitgave na de eerste NAS-uitrol (/appdata/web op triviale NFSv4-ACL); doelschema 770; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "gecontroleerde_stand": "1.7.2 (tag v1.7.2 → e1c9a9a)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/media-source-optimizer:1.7.2@sha256:c816d33bab85eae8527890cb2b6abe387b0b74e00664923af9128b01a6f43665; zelfstandige torrent-indexers zonder Prowlarr (eigen definities, catalogus, RSS, YAML-import); bevat de ACL-hersteluitgave 1.7.1; doelschema 770; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
       "peildatum": "2026-12-11",
-      "commit": "18cd692",
-      "bron": "https://github.com/lvos04/media-source-optimizer/releases/tag/v1.7.1",
+      "commit": "e1c9a9a",
+      "bron": "https://github.com/lvos04/media-source-optimizer/releases/tag/v1.7.2",
       "actie": "Bijwerken alleen via de beslisboom in N-P6-05 na databaseback-up en snapshots; doelschema 770 controleren"
     },
     {
