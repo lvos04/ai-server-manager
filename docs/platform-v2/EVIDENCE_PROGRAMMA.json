@@ -52,7 +52,7 @@
       "id": "P6",
       "status": "Bezig",
       "validatie": "Sim-getest; NIET GEVALIDEERD (echte NAS); NIET GEVALIDEERD (hardware); NIET GEVALIDEERD (account)",
-      "bewijs": "Eindreleases van platform V2 uitgebracht en met anoniem teruggelezen GHCR-digest vastgelegd in OVERDRACHT/NAS_ACCEPTATIE.md (dertien pins) en onder releases hierboven (peildatum 2026-12-10): ai-server-manager 0.2.0 en executor 0.2.0, home-control-hub 0.2.0, appstore-en-fork 0.2.0, zoeken-en-persoonlijke-ai 0.2.0 met de vertaalapp mt 0.2.0 (alleen CPU), jelly-leon-platform 0.2.1 (hersteluitgave 2026-12-11), jelly-leon 12.4.0-jl.3 (webclient 12.4.0-jl.2, apparaatclients 0.2.0), mediaguard-core 1.4.8-aio (2026-12-12), media-source-optimizer 1.7.2 (2026-12-11), my_house 0.3.4 en de nieuwe apps gateway-truenas 1.0.0-rc1-aio en tv-source-architect 0.1.0. Het NAS-acceptatiedraaiboek N-P6-01 t/m N-P6-14 en de installatie-instructies staan klaar voor de gebruiker; per ID staat de stand in de EVIDENCE.json van elke repo.",
+      "bewijs": "Eindreleases van platform V2 uitgebracht en met anoniem teruggelezen GHCR-digest vastgelegd in OVERDRACHT/NAS_ACCEPTATIE.md (dertien pins) en onder releases hierboven (peildatum 2026-12-10): ai-server-manager 0.2.0 en executor 0.2.0, home-control-hub 0.2.0, appstore-en-fork 0.2.0, zoeken-en-persoonlijke-ai 0.2.0 met de vertaalapp mt 0.2.0 (alleen CPU), jelly-leon-platform 0.2.1 (hersteluitgave 2026-12-11), jelly-leon 12.4.0-jl.3 (webclient 12.4.0-jl.2, apparaatclients 0.2.0), mediaguard-core 1.4.9-aio (2026-12-12), media-source-optimizer 1.7.2 (2026-12-11), my_house 0.3.4 en de nieuwe apps gateway-truenas 1.0.0-rc1-aio en tv-source-architect 0.1.0. Het NAS-acceptatiedraaiboek N-P6-01 t/m N-P6-14 en de installatie-instructies staan klaar voor de gebruiker; per ID staat de stand in de EVIDENCE.json van elke repo.",
       "blokkade": "NIET GEVALIDEERD (echte NAS): geen enkele release is als Custom App op de NAS geïnstalleerd; de E2E-, herstel- en 72-uursproef (N-P6-01 t/m N-P6-14) zijn niet op de NAS uitgevoerd; de Emby-proefstop en overname zijn niet gedaan. NIET GEVALIDEERD (hardware): echte apparaten, GPU's en clients. NIET GEVALIDEERD (account): externe accounts en sleutels. Alleen de gebruiker voert het draaiboek uit en vinkt af in Excel.",
       "bijgewerkt": "2026-12-12"
     }
@@ -141,11 +141,11 @@
     },
     {
       "project": "MediaGuard Ultimate",
-      "gecontroleerde_stand": "1.4.8-aio (tag v1.4.8 → e3e61bf)",
-      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/mediaguard-core:1.4.8-aio@sha256:be9f3d91611ed419f31a87b39fb89a8693fabd0638324552a17cb00f98c0bf1b; GitHub-releaserun 48966700690: success; Forgejo-CI run 669: 16/16 success (PostgreSQL 18, upgradebewijs 1.4.7 → 1.4.8); alleen met mocks, CI en upgradebewijs geverifieerd, niet gemeten op de echte NAS of Emby; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
+      "gecontroleerde_stand": "1.4.9-aio (tag v1.4.9 → 85851c4)",
+      "bewijsstatus": "GitHub-release; GHCR-digest anoniem teruggelezen: ghcr.io/lvos04/mediaguard-core:1.4.9-aio@sha256:3fd643873f38d5b4a114a1edb9de45fff663754f16d1636a4bc503d93dbd1957; GitHub-releaserun 48992355252: success; Forgejo-CI run 677: 16/16 success (PostgreSQL 18, upgradebewijs 1.4.8 → 1.4.9); review ronde 2 goedgekeurd (0 KRITIEK/HOOG/MIDDEL, 78/78 tests op PostgreSQL 18); alleen met mocks, PostgreSQL 18-tests, CI en upgradebewijs geverifieerd, niet gemeten op de echte NAS of via de tunnel; versie op NAS onbekend; NIET GEVALIDEERD (echte NAS)",
       "peildatum": "2026-12-12",
-      "commit": "e3e61bf",
-      "bron": "https://github.com/lvos04/media-guard-ultimate/releases/tag/v1.4.8",
+      "commit": "85851c4",
+      "bron": "https://github.com/lvos04/media-guard-ultimate/releases/tag/v1.4.9",
       "actie": "Bijwerken alleen via de beslisboom in N-P6-05 na een verse herstelset; voortgang en kijkgegevens vóór en na vergelijken"
     },
     {
