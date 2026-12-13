@@ -677,7 +677,7 @@ uit GHCR teruggelezen en gelijk aan de onderstaande pins. Ze staan in de release
 | jelly-leon-platform | `ghcr.io/lvos04/jelly-leon-platform:0.2.1` | `sha256:cccf35b749c099d708af138e5d790c26852a90520922ca7585eae8047e5a852c` | `e6ddcab` (pin `08cbaae`) |
 | Jelly Leon met webclient 12.4.0-jl.2 | `ghcr.io/lvos04/jelly-leon:12.4.0-jl.3` | `sha256:15bc1fc32bbe668caa5e59a2547efb654eaa67bc9c89861d1974bd48016e6a36` | `851115b` (web `7f16017`) |
 | Jelly Leon apparaatclients | release `v0.2.0` (geen image) | n.v.t. | jelly-leon-clients `532b91e` |
-| MediaGuard | `ghcr.io/lvos04/mediaguard-core:1.4.9-aio` | `sha256:3fd643873f38d5b4a114a1edb9de45fff663754f16d1636a4bc503d93dbd1957` | `85851c4` |
+| MediaGuard | `ghcr.io/lvos04/mediaguard-core:1.4.10-aio` | `sha256:96ea19563afd5e92ed489accba213fd3809888b1499cb13141c483cda1fa234e` | `264aead` |
 | Media Source Optimizer | `ghcr.io/lvos04/media-source-optimizer:1.7.2` | `sha256:c816d33bab85eae8527890cb2b6abe387b0b74e00664923af9128b01a6f43665` | `e1c9a9a` |
 | my_house | `ghcr.io/lvos04/my_house:0.3.4` | `sha256:29a252be5107e89caf2ab1874e3f1060eff25db8f6ba1408d1e84eda72c5211b` | `94c9665` |
 | Gateway (nieuw, releasekandidaat) | `ghcr.io/lvos04/gateway-truenas:1.0.0-rc1-aio` | `sha256:f93a0128aa1de1405854a8ee7abd09c63b54aafab3350e850a2ef546ed42bb8f` | `22f0180` |
@@ -727,6 +727,19 @@ veilig met 2FA, met CSRF-bescherming en rate-limit; de herstelcode staat direct 
 wakker); en de logmelding noemt het exacte commando. Dit is alleen met mocks, de PostgreSQL 18-tests, CI en het
 upgradebewijs geverifieerd; op de echte NAS en via de tunnel is niets gemeten. `BIJWERKEN.md` van release 1.4.9 noemt
 nog de 1.4.8-pin; het draaiboek neemt de 1.4.9-pin uit de eigen tabel.
+
+**MediaGuard 1.4.10 (13 december 2026).** MediaGuard 1.4.10-aio (tag `v1.4.10`, `264aead`) vervangt 1.4.9-aio in de
+tabel hierboven, in het draaiboek en in `EVIDENCE_PROGRAMMA.json`; de digest is op 13 december 2026 anoniem uit GHCR
+teruggelezen (`HTTP/2 200`). GitHub-releaserun `49039726670` eindigde met `success` en de volledige Forgejo-CI (run `687`) met
+16/16 `success`, inclusief PostgreSQL 18 en het upgradebewijs 1.4.9 → 1.4.10. De onafhankelijke review keurde ronde 1
+af (twee HOOG, drie MIDDEL, zeven LAAG) en na herstel ronde 2 goed (0 KRITIEK, 0 HOOG, 0 MIDDEL; 2.708/2.708 tests groen,
+waarvan 21/21 nieuwe). Inhoud: padscans blokkeren de app niet meer; ze lopen in begrensde daemon-werkdraden met een
+timeout van 5 seconden per pad, een mount-cooldown (hoogstens één hangende draad per mount) en harde maxima per ronde.
+EACCES, ESTALE en EIO worden veilig afgehandeld zonder een item onterecht als `not_recoverable` te markeren; het sluiten
+van een client vanuit een andere event-loop werkt weer; `/healthz` doet geen I/O meer en `/readyz` heeft één eigen budget
+van 2 seconden, los van de achtergrondtaken. Dit is alleen met mocks, een blokkeerproef van 60 seconden, CI en het
+upgradebewijs geverifieerd; op een echte NFS- of SMB-mount en op de echte NAS is niets gemeten. `BIJWERKEN.md` van
+release 1.4.10 noemt nog de 1.4.9-pin; het draaiboek neemt de 1.4.10-pin uit de eigen tabel.
 
 ### NIET GEVALIDEERD op de echte omgeving
 
